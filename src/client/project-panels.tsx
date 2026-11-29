@@ -310,8 +310,26 @@ export function MeetingPanel({
               </div>
               {m.location && (
                 <div>
-                  <dt>Lokasi / tautan</dt>
-                  <dd>{m.location}</dd>
+                  <dt>Lokasi / Google Meet</dt>
+                  <dd>
+                    {m.location.includes("https://") ? (
+                      <a
+                        href={
+                          m.location.match(/https:\/\/[^\s]+/)?.[0] ||
+                          m.location
+                        }
+                        target="_blank"
+                        rel="noreferrer"
+                        className="text-button"
+                      >
+                        {m.location.includes("meet.google.com")
+                          ? "🎥 Gabung Google Meet ↗"
+                          : m.location}
+                      </a>
+                    ) : (
+                      m.location
+                    )}
+                  </dd>
                 </div>
               )}
               {m.completed_at && (
@@ -328,14 +346,27 @@ export function MeetingPanel({
               </div>
             )}
             {m.attendees?.length > 0 && (
-              <p className="muted small">
-                Peserta:{" "}
-                {m.attendees
-                  .map((a: any) =>
-                    a.displayName ? `${a.displayName} (${a.email})` : a.email,
-                  )
-                  .join(", ")}
-              </p>
+              <div className="meeting-attendees-row">
+                <small className="muted">Undangan Terintegrasi:</small>
+                <div className="inline-actions" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                  {m.attendees.map((a: any) => (
+                    <Badge
+                      key={a.email}
+                      tone={
+                        a.email === "sales@lindungihutan.com"
+                          ? "success"
+                          : a.email.endsWith("@lindungihutan.com")
+                            ? "warning"
+                            : ""
+                      }
+                    >
+                      {a.displayName
+                        ? `${a.displayName} (${a.email})`
+                        : a.email}
+                    </Badge>
+                  ))}
+                </div>
+              </div>
             )}
             <div className="inline-actions">
               {writable && (
@@ -358,10 +389,23 @@ export function MeetingPanel({
                     onClick={() => sync(m)}
                   >
                     {m.calendar_state === "synced"
-                      ? "Sinkronkan ulang"
-                      : "Sinkronkan Calendar"}
+                      ? "Sinkronkan ulang GMeet"
+                      : "Buat GMeet & Sinkronkan"}
                   </Button>
                 </>
+              )}
+              {m.location?.includes("meet.google.com") && (
+                <a
+                  href={
+                    m.location.match(/https:\/\/meet\.google\.com\/[^\s]+/)?.[0] ||
+                    m.location
+                  }
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-button"
+                >
+                  🎥 Buka Google Meet ↗
+                </a>
               )}
               {m.calendar_link && (
                 <a
@@ -373,6 +417,14 @@ export function MeetingPanel({
                   Buka Calendar ↗
                 </a>
               )}
+              <a
+                href={buildGoogleCalendarTemplateUrl(m, r)}
+                target="_blank"
+                rel="noreferrer"
+                className="text-button"
+              >
+                📅 Quick GCal & GMeet ↗
+              </a>
             </div>
           </article>
         ))}
@@ -382,11 +434,14 @@ export function MeetingPanel({
           record={r}
           current={editing}
           defaultPurpose={initialPurpose}
+          calendarConnected={!!calendar.data?.connected}
           onClose={() => setEditing(undefined)}
-          onDone={async () => {
+          onDone={async (synced?: boolean) => {
             await refresh();
             toast(
-              "Meeting tersimpan & otomatis tercatat pada ringkasan proyek.",
+              synced
+                ? "Jadwal tersimpan, Google Meet dibuat & undangan terkirim!"
+                : "Meeting tersimpan & otomatis tercatat pada ringkasan proyek.",
             );
             setEditing(undefined);
           }}
@@ -395,19 +450,52 @@ export function MeetingPanel({
     </section>
   );
 }
+const ALWAYS_SALES_EMAIL = "sales@lindungihutan.com";
+function buildGoogleCalendarTemplateUrl(m: any, r: RecordItem) {
+  const fmt = (iso: string) =>
+    new Date(iso)
+      .toISOString()
+      .replace(/[-:]/g, "")
+      .replace(/\.\d{3}Z$/, "Z");
+  const guestEmails = Array.from(
+    new Set([
+      ALWAYS_SALES_EMAIL,
+      ...(m.attendees || []).map((a: any) => String(a.email || "").trim()).filter(Boolean),
+    ]),
+  );
+  const params = new URLSearchParams({
+    action: "TEMPLATE",
+    text: m.title || `${r.company} / ${m.purpose}`,
+    dates: `${fmt(m.starts_at)}/${fmt(m.ends_at)}`,
+    details: `CRM Project: ${r.code} (${r.company})\nPIC Client: ${m.client_name}\n${m.notes || ""}`.trim(),
+    location: m.location || "Google Meet",
+    add: guestEmails.join(","),
+  });
+  return `https://calendar.google.com/calendar/render?${params.toString()}`;
+}
 function MeetingForm({
   record: r,
   current,
   defaultPurpose = "Initial Meeting",
+  calendarConnected = false,
   onClose,
   onDone,
 }: {
   record: RecordItem;
   current: any;
   defaultPurpose?: string;
+  calendarConnected?: boolean;
   onClose: () => void;
-  onDone: () => void | Promise<void>;
+  onDone: (synced?: boolean) => void | Promise<void>;
 }) {
+  const catalog = useCatalog();
+  const { user: currentUser } = useAuth();
+  const teamUsers: Array<{
+    id: string;
+    name: string;
+    email?: string | null;
+    role: string;
+  }> = catalog.data?.users || [];
   const zone = current?.timezone || "Asia/Makassar";
   const defaultSlot = () => {
     const now = new Date();
@@ -420,24 +508,65 @@ function MeetingForm({
     };
   };
   const slot = defaultSlot();
+  const existingAttendeeEmails: string[] = (current?.attendees || [])
+    .map((a: any) => String(a.email || "").trim().toLowerCase())
+    .filter((e: string) => e && e !== ALWAYS_SALES_EMAIL && e !== "sales@lindungihuta.com");
+  const teamEmailSet = new Set(
+    teamUsers
+      .map((u) => (u.email || "").trim().toLowerCase())
+      .filter(Boolean),
+  );
+  const initialClientEmails = current
+    ? existingAttendeeEmails.filter((e) => !teamEmailSet.has(e)).join(", ")
+    : String(r.data.email || "");
+  const initialTeammateEmails = current
+    ? existingAttendeeEmails.filter((e) => teamEmailSet.has(e))
+    : currentUser?.email
+      ? [currentUser.email.toLowerCase()]
+      : [];
+
   const [v, set] = useState({
     purpose: current?.purpose || defaultPurpose,
     title: current?.title || `${r.company} / ${defaultPurpose}`,
     clientName:
       current?.client_name ||
       String(r.data.contact || r.data.authority || r.company || ""),
+    clientEmail: initialClientEmails,
     starts: current ? localTime(current.starts_at, zone) : slot.starts,
     ends: current ? localTime(current.ends_at, zone) : slot.ends,
     timezone: zone,
-    location: current?.location || String(r.data.lastMeetingLocation || ""),
+    location:
+      current?.location ||
+      String(r.data.lastMeetingLocation || "Google Meet (Auto-Create)"),
     notes: current?.notes || "",
-    attendees:
-      current?.attendees.map((a: any) => a.email).join(", ") ||
-      String(r.data.email || ""),
     status: current?.status || "Scheduled",
   }),
+    [selectedTeammates, setSelectedTeammates] = useState<string[]>(
+      initialTeammateEmails,
+    ),
+    [customTeammateEmail, setCustomTeammateEmail] = useState(""),
+    [autoGmeet, setAutoGmeet] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
+
+  useEffect(() => {
+    if (current && teamUsers.length > 0) {
+      const tSet = new Set(
+        teamUsers
+          .map((u) => (u.email || "").trim().toLowerCase())
+          .filter(Boolean),
+      );
+      const tEmails = existingAttendeeEmails.filter((e) => tSet.has(e));
+      const cEmails = existingAttendeeEmails.filter((e) => !tSet.has(e));
+      if (tEmails.length > 0) {
+        setSelectedTeammates((prev) =>
+          Array.from(new Set([...prev, ...tEmails])),
+        );
+        set((old) => ({ ...old, clientEmail: cEmails.join(", ") }));
+      }
+    }
+  }, [teamUsers.length]);
+
   const update = (key: keyof typeof v, value: string) =>
     set((old) => {
       const next = { ...old, [key]: value };
@@ -458,6 +587,24 @@ function MeetingForm({
       }
       return next;
     });
+
+  function toggleTeammateEmail(email: string) {
+    const clean = email.trim().toLowerCase();
+    if (!clean) return;
+    setSelectedTeammates((prev) =>
+      prev.includes(clean) ? prev.filter((e) => e !== clean) : [...prev, clean],
+    );
+  }
+
+  function addCustomTeammate() {
+    const clean = customTeammateEmail.trim().toLowerCase();
+    if (!clean) return;
+    if (!selectedTeammates.includes(clean)) {
+      setSelectedTeammates((prev) => [...prev, clean]);
+    }
+    setCustomTeammateEmail("");
+  }
+
   function applyQuickPreset(daysOffset: number, hour: number) {
     const d = new Date();
     d.setDate(d.getDate() + daysOffset);
@@ -469,14 +616,67 @@ function MeetingForm({
       ends: `${dayStr}T${pad(hour + 1)}:00`,
     }));
   }
+
+  const startParts = (v.starts || "").split("T");
+  const startDate = startParts[0] || "";
+  const startTime = startParts[1] || "10:00";
+  const endParts = (v.ends || "").split("T");
+  const endTime = endParts[1] || "11:00";
+
+  function setDateAndTimes(newDate: string, newStartTime: string, newEndTime?: string) {
+    if (!newDate) return;
+    const st = newStartTime || "10:00";
+    let et = newEndTime || endTime || "11:00";
+    if (et <= st) {
+      const [h, m] = st.split(":").map(Number);
+      const nextH = Math.min(23, (Number.isFinite(h) ? h : 10) + 1);
+      et = `${String(nextH).padStart(2, "0")}:${String(Number.isFinite(m) ? m : 0).padStart(2, "0")}`;
+    }
+    set((old) => ({
+      ...old,
+      starts: `${newDate}T${st}`,
+      ends: `${newDate}T${et}`,
+    }));
+  }
+
   async function save(e: React.FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);
     try {
-      if (!v.starts || !v.ends) throw new Error("Isi waktu mulai dan selesai.");
-      const { starts, ends, attendees, ...body } = v;
-      await api(
+      if (!v.starts || !v.ends) throw new Error("Isi tanggal dan jam meeting.");
+      const { starts, ends, clientEmail, ...body } = v;
+      const clientList = clientEmail
+        .split(/[,;\n]/)
+        .map((s) => s.trim().toLowerCase())
+        .filter(Boolean)
+        .map((email) => ({
+          email,
+          ...(v.clientName ? { displayName: v.clientName } : {}),
+        }));
+      const teammateList = selectedTeammates.map((email) => {
+        const found = teamUsers.find(
+          (u) => (u.email || "").trim().toLowerCase() === email,
+        );
+        return {
+          email,
+          ...(found?.name ? { displayName: found.name } : {}),
+        };
+      });
+      const combinedMap = new Map<
+        string,
+        { email: string; displayName?: string }
+      >();
+      for (const item of [
+        ...clientList,
+        ...teammateList,
+        { email: ALWAYS_SALES_EMAIL, displayName: "Sales LindungiHutan" },
+      ]) {
+        if (!combinedMap.has(item.email)) {
+          combinedMap.set(item.email, item);
+        }
+      }
+      const saved = await api(
         `/api/v1/projects/${r.id}/meetings${current ? "/" + current.id : ""}`,
         {
           method: current ? "PATCH" : "POST",
@@ -484,16 +684,15 @@ function MeetingForm({
             ...body,
             startsAt: starts + ":00" + offsets[v.timezone],
             endsAt: ends + ":00" + offsets[v.timezone],
-            attendees: attendees
-              .split(/[,;\n]/)
-              .map((s: string) => s.trim())
-              .filter(Boolean)
-              .map((email: string) => ({ email })),
+            attendees: Array.from(combinedMap.values()),
+            autoSync: autoGmeet,
+            sendInvites: autoGmeet,
+            createMeet: autoGmeet,
             ...(current ? { version: current.version } : {}),
           }),
         },
       );
-      await onDone();
+      await onDone(saved?.calendar_state === "synced");
     } catch (e) {
       setError(e);
     } finally {
@@ -502,132 +701,283 @@ function MeetingForm({
   }
   return (
     <Modal
-      title={current ? "Edit meeting" : "Jadwalkan meeting"}
-      description="Simpan jadwal di CRM, kemudian sinkronkan ke Calendar. Perubahan jadwal tidak otomatis mengubah stage."
+      title={current ? "Edit Meeting & Google Meet" : "Set Up Google Meet & Jadwal"}
+      description="Tinggal ketik email PIC Client, pilih tanggal & jam, serta pilih rekan tim. Otomatis tag sales@lindungihutan.com dan membuat room Google Meet."
       onClose={() => {
         if (!busy) onClose();
       }}
     >
       <form noValidate className="action-form" onSubmit={save}>
         <FormError error={error} />
-        <label>
-          Jenis meeting
-          <Select
-            aria-label="Jenis meeting"
-            value={v.purpose}
-            onChange={(e) => update("purpose", e.target.value)}
-          >
-            {MEETING_TYPES.map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-        </label>
-        {[
-          ["title", "Judul meeting"],
-          ["clientName", "Nama PIC client"],
-          ["location", "Lokasi / tautan meeting"],
-        ].map(([key, label]) => (
-          <label key={key}>
-            {label}
-            <Input
-              aria-label={label}
-              value={(v as any)[key]}
-              onChange={(e) => update(key as any, e.target.value)}
-            />
-          </label>
-        ))}
-        <label>
-          Zona waktu
-          <Select
-            aria-label="Zona waktu meeting"
-            value={v.timezone}
-            onChange={(e) => update("timezone", e.target.value)}
-          >
-            {Object.keys(offsets).map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
-        </label>
-        <div className="quick-slot-bar">
-          <small className="muted">Preset waktu cepat (otomatis 1 jam):</small>
-          <div className="inline-actions">
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => applyQuickPreset(0, 10)}
-            >
-              Hari ini 10:00
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => applyQuickPreset(0, 14)}
-            >
-              Hari ini 14:00
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => applyQuickPreset(1, 10)}
-            >
-              Besok 10:00
-            </button>
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => applyQuickPreset(1, 14)}
-            >
-              Besok 14:00
-            </button>
-          </div>
-        </div>
         <div className="form-grid">
           <label>
-            Mulai
-            <Input
-              aria-label="Meeting mulai"
-              type="datetime-local"
-              value={v.starts}
-              onChange={(e) => update("starts", e.target.value)}
-            />
+            Jenis meeting
+            <Select
+              aria-label="Jenis meeting"
+              value={v.purpose}
+              onChange={(e) => update("purpose", e.target.value)}
+            >
+              {MEETING_TYPES.map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
           </label>
           <label>
-            Selesai
+            Judul meeting
             <Input
-              aria-label="Meeting selesai"
-              type="datetime-local"
-              value={v.ends}
-              onChange={(e) => update("ends", e.target.value)}
+              aria-label="Judul meeting"
+              value={v.title}
+              onChange={(e) => update("title", e.target.value)}
             />
           </label>
         </div>
-        <label>
-          Email peserta
-          <Input
-            aria-label="Email peserta meeting"
-            value={v.attendees}
-            onChange={(e) => update("attendees", e.target.value)}
-            placeholder="Pisahkan dengan koma"
-          />
-        </label>
-        <label>
-          Status meeting
-          <Select
-            aria-label="Status meeting"
-            value={v.status}
-            onChange={(e) => update("status", e.target.value)}
+
+        <div className="form-grid">
+          <label>
+            Nama PIC Client
+            <Input
+              aria-label="Nama PIC client"
+              value={v.clientName}
+              onChange={(e) => update("clientName", e.target.value)}
+              placeholder="Contoh: Budi Santoso"
+            />
+          </label>
+          <label>
+            Email PIC Client (Auto-Invite)
+            <Input
+              aria-label="Email peserta meeting"
+              type="email"
+              value={v.clientEmail}
+              onChange={(e) => update("clientEmail", e.target.value)}
+              placeholder="pic@perusahaanklien.com (bisa lebih dari 1, pisahkan koma)"
+            />
+          </label>
+        </div>
+
+        <div className="quick-slot-bar">
+          <div className="section-heading" style={{ marginBottom: 6 }}>
+            <small className="muted">
+              <strong>Tanggal & Jam Meeting</strong> (Zona: {v.timezone})
+            </small>
+            <div className="inline-actions">
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => applyQuickPreset(0, 10)}
+              >
+                Hari ini 10:00
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => applyQuickPreset(0, 14)}
+              >
+                Hari ini 14:00
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => applyQuickPreset(1, 10)}
+              >
+                Besok 10:00
+              </button>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => applyQuickPreset(1, 14)}
+              >
+                Besok 14:00
+              </button>
+            </div>
+          </div>
+          <div className="form-grid" style={{ gridTemplateColumns: "1.3fr 1fr 1fr 1fr" }}>
+            <label>
+              Tanggal
+              <Input
+                aria-label="Tanggal meeting"
+                type="date"
+                value={startDate}
+                onChange={(e) =>
+                  setDateAndTimes(e.target.value, startTime, endTime)
+                }
+              />
+            </label>
+            <label>
+              Jam Mulai
+              <Input
+                aria-label="Jam mulai meeting"
+                type="time"
+                value={startTime}
+                onChange={(e) =>
+                  setDateAndTimes(startDate, e.target.value, undefined)
+                }
+              />
+            </label>
+            <label>
+              Jam Selesai
+              <Input
+                aria-label="Jam selesai meeting"
+                type="time"
+                value={endTime}
+                onChange={(e) =>
+                  setDateAndTimes(startDate, startTime, e.target.value)
+                }
+              />
+            </label>
+            <label>
+              Zona Waktu
+              <Select
+                aria-label="Zona waktu meeting"
+                value={v.timezone}
+                onChange={(e) => update("timezone", e.target.value)}
+              >
+                {Object.keys(offsets).map((s) => (
+                  <option key={s}>{s}</option>
+                ))}
+              </Select>
+            </label>
+          </div>
+        </div>
+
+        <div className="quick-slot-bar">
+          <div className="section-heading" style={{ marginBottom: 6 }}>
+            <small className="muted">
+              <strong>Tag Otomatis & Pilih Rekan Tim (Auto-Invite Email)</strong>
+            </small>
+            <Badge tone="success">✓ Auto-tag: {ALWAYS_SALES_EMAIL}</Badge>
+          </div>
+          <div
+            className="inline-actions"
+            style={{ flexWrap: "wrap", gap: 6, marginBottom: 8 }}
           >
-            {["Scheduled", "Completed", "Cancelled"].map((s) => (
-              <option key={s}>{s}</option>
-            ))}
-          </Select>
+            {teamUsers.map((u) => {
+              const uEmail = (u.email || "").trim().toLowerCase();
+              const active = uEmail && selectedTeammates.includes(uEmail);
+              return (
+                <button
+                  key={u.id}
+                  type="button"
+                  className={active ? "button primary small" : "button secondary small"}
+                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  onClick={() => {
+                    if (uEmail) {
+                      toggleTeammateEmail(uEmail);
+                    } else {
+                      const fallback = `${u.name.toLowerCase().replace(/[^a-z0-9]/g, "")}@lindungihutan.com`;
+                      toggleTeammateEmail(fallback);
+                    }
+                  }}
+                >
+                  {active ? "✓ " : "+ "}
+                  {u.name} ({u.role})
+                  {u.email ? ` · ${u.email}` : ""}
+                </button>
+              );
+            })}
+          </div>
+          <div className="inline-actions" style={{ gap: 8 }}>
+            <Input
+              aria-label="Tambah email rekan tim"
+              type="email"
+              value={customTeammateEmail}
+              onChange={(e) => setCustomTeammateEmail(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  addCustomTeammate();
+                }
+              }}
+              placeholder="Ketik email rekan tambahan (mis. rekan@lindungihutan.com) lalu klik + Tambah"
+            />
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={addCustomTeammate}
+            >
+              + Tambah Rekan
+            </Button>
+          </div>
+          {selectedTeammates.length > 0 && (
+            <div
+              className="inline-actions"
+              style={{ flexWrap: "wrap", gap: 6, marginTop: 8 }}
+            >
+              {selectedTeammates.map((email) => (
+                <Badge key={email} tone="warning">
+                  {email}{" "}
+                  <button
+                    type="button"
+                    onClick={() => toggleTeammateEmail(email)}
+                    style={{
+                      background: "none",
+                      border: "none",
+                      color: "inherit",
+                      cursor: "pointer",
+                      marginLeft: 4,
+                      fontWeight: 700,
+                    }}
+                  >
+                    ×
+                  </button>
+                </Badge>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="form-grid">
+          <label>
+            Lokasi / Tautan Google Meet
+            <Input
+              aria-label="Lokasi / tautan meeting"
+              value={v.location}
+              onChange={(e) => update("location", e.target.value)}
+              placeholder="Otomatis terisi link Google Meet saat tersinkron"
+            />
+          </label>
+          <label>
+            Status meeting
+            <Select
+              aria-label="Status meeting"
+              value={v.status}
+              onChange={(e) => update("status", e.target.value)}
+            >
+              {["Scheduled", "Completed", "Cancelled"].map((s) => (
+                <option key={s}>{s}</option>
+              ))}
+            </Select>
+          </label>
+        </div>
+
+        <label
+          style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 8,
+            cursor: "pointer",
+            fontSize: 13,
+          }}
+        >
+          <input
+            type="checkbox"
+            checked={autoGmeet}
+            onChange={(e) => setAutoGmeet(e.target.checked)}
+          />
+          <span>
+            <strong>Auto-Create Google Meet & Kirim Undangan Email</strong> ke{" "}
+            <code>{ALWAYS_SALES_EMAIL}</code>, rekan terpilih, dan PIC Client
+            {!calendarConnected &&
+              " (akan langsung aktif begitu Google Calendar dihubungkan di Integrasi)"}
+          </span>
         </label>
+
         <label>
-          Catatan / evaluasi
+          Agenda / Catatan & Evaluasi Meeting
           <textarea
             aria-label="Catatan meeting"
             value={v.notes}
             onChange={(e) => update("notes", e.target.value)}
+            placeholder="Agenda pembahasan atau hasil evaluasi meeting..."
           />
         </label>
         <div className="dialog-footer">
@@ -639,7 +989,11 @@ function MeetingForm({
           >
             Batal
           </Button>
-          <Button busy={busy}>Simpan meeting</Button>
+          <Button busy={busy}>
+            {autoGmeet && calendarConnected
+              ? "Simpan & Buat Google Meet"
+              : "Simpan & Jadwalkan Meeting"}
+          </Button>
         </div>
       </form>
     </Modal>

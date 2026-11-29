@@ -80,19 +80,72 @@ const meetingSchema = z
     status: z
       .enum(["Scheduled", "Completed", "Cancelled"])
       .default("Scheduled"),
+    autoSync: z.boolean().optional(),
+    sendInvites: z.boolean().optional(),
+    createMeet: z.boolean().optional(),
   })
   .strict();
+export const SALES_ALWAYS_TAG_EMAIL = "sales@lindungihutan.com";
+function extractMeetLink(result: any): string {
+  if (!result) return "";
+  if (typeof result.hangoutLink === "string" && result.hangoutLink)
+    return result.hangoutLink;
+  const videoEntry = result.conferenceData?.entryPoints?.find(
+    (e: any) => e?.entryPointType === "video" && typeof e?.uri === "string",
+  );
+  return videoEntry?.uri || "";
+}
+function ensureSalesTagAndClientEmail(
+  attendees: Array<{ email: string; displayName?: string }>,
+  recordEmail?: string,
+) {
+  const seen = new Set<string>();
+  const normalized: Array<{ email: string; displayName?: string }> = [];
+  for (const a of attendees) {
+    const lower = a.email.trim().toLowerCase();
+    if (!lower || seen.has(lower)) continue;
+    seen.add(lower);
+    normalized.push({
+      email: lower,
+      ...(a.displayName ? { displayName: a.displayName } : {}),
+    });
+  }
+  let primaryClientEmail = "";
+  for (const a of normalized) {
+    if (
+      a.email !== SALES_ALWAYS_TAG_EMAIL &&
+      a.email !== "sales@lindungihuta.com" &&
+      !a.email.endsWith("@lindungihutan.com") &&
+      !a.email.endsWith("@lindungihuta.com")
+    ) {
+      primaryClientEmail = a.email;
+      break;
+    }
+  }
+  if (!primaryClientEmail && recordEmail) primaryClientEmail = recordEmail;
+  if (!seen.has(SALES_ALWAYS_TAG_EMAIL)) {
+    normalized.push({
+      email: SALES_ALWAYS_TAG_EMAIL,
+      displayName: "Sales LindungiHutan",
+    });
+  }
+  return { attendees: normalized, primaryClientEmail };
+}
 export async function saveMeeting(
   recordId: string,
   id: string | null,
   raw: any,
   actor: Actor,
+  remote = writeCalendarEvent,
 ) {
   raw = z.record(z.string(), z.unknown()).parse(raw);
   if (id) z.uuid().parse(id);
   const version = id ? z.number().int().positive().parse(raw.version) : null;
   const { version: _, ...fields } = raw;
-  const b = meetingSchema.parse(fields);
+  const parsed = meetingSchema.parse(fields);
+  const { attendees: taggedAttendees, primaryClientEmail } =
+    ensureSalesTagAndClientEmail(parsed.attendees);
+  const b = { ...parsed, attendees: taggedAttendees };
   if (new Date(b.endsAt) <= new Date(b.startsAt))
     throw new AppError(
       422,
@@ -207,8 +260,8 @@ export async function saveMeeting(
       nextData.negoMeetNotes = latestNego.notes || nextData.negoMeetNotes || "";
     }
     if (b.clientName && !nextData.contact) nextData.contact = b.clientName;
-    if (b.attendees?.[0]?.email && !nextData.email)
-      nextData.email = b.attendees[0].email;
+    if (primaryClientEmail && !nextData.email)
+      nextData.email = primaryClientEmail;
     const meetDay = new Intl.DateTimeFormat("en-CA", {
       timeZone: b.timezone || "Asia/Makassar",
     }).format(new Date(b.startsAt));
@@ -246,6 +299,25 @@ export async function saveMeeting(
       `${b.purpose}: ${b.title} / ${b.status}${b.notes ? " — " + b.notes.slice(0, 120) : ""}`,
     );
     return savedMeeting;
+  }).then(async (savedMeeting) => {
+    if (parsed.autoSync) {
+      try {
+        return await syncMeeting(
+          recordId,
+          savedMeeting.id,
+          {
+            version: savedMeeting.version,
+            sendInvites: parsed.sendInvites ?? true,
+            createMeet: parsed.createMeet ?? true,
+          },
+          actor,
+          remote,
+        );
+      } catch {
+        return savedMeeting;
+      }
+    }
+    return savedMeeting;
   });
 }
 export async function syncMeeting(
@@ -260,6 +332,7 @@ export async function syncMeeting(
     .object({
       version: z.number().int().positive(),
       sendInvites: z.boolean().default(false),
+      createMeet: z.boolean().default(true),
     })
     .strict()
     .parse(raw);
@@ -284,17 +357,35 @@ export async function syncMeeting(
           "VERSION_CONFLICT",
           "Meeting berubah. Muat ulang.",
         );
-      const result = await remote(m, b.sendInvites);
+      const result = await remote(m, b.sendInvites, b.createMeet);
+      const meetUri = extractMeetLink(result);
+      const nextLocation =
+        meetUri && !String(m.location || "").includes("meet.google.com")
+          ? m.location
+            ? `${m.location} · ${meetUri}`
+            : meetUri
+          : m.location || "";
       const saved = await db.query(
-        "UPDATE crm_lh.meetings SET calendar_state='synced',calendar_link=$1,sync_error=NULL,version=version+1,updated_at=now() WHERE id=$2 RETURNING *",
-        [result.htmlLink || null, id],
+        "UPDATE crm_lh.meetings SET calendar_state='synced',calendar_link=$1,location=$2,sync_error=NULL,version=version+1,updated_at=now() WHERE id=$3 RETURNING *",
+        [result.htmlLink || null, nextLocation, id],
       );
+      if (meetUri) {
+        const nextRecordData = {
+          ...r.data,
+          lastMeetingLocation: nextLocation,
+          lastMeetLink: meetUri,
+        };
+        await db.query("UPDATE crm_lh.records SET data=$1 WHERE id=$2", [
+          JSON.stringify(nextRecordData),
+          r.id,
+        ]);
+      }
       await log(
         db,
         actor,
         r,
         "meeting.calendar.synced",
-        `Google Calendar tersinkron: ${m.title}`,
+        `Google Calendar${meetUri ? " & Google Meet" : ""} tersinkron: ${m.title}${meetUri ? ` (${meetUri})` : ""}`,
       );
       return saved.rows[0];
     });

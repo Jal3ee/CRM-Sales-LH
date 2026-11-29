@@ -350,7 +350,10 @@ export function registerV04Tests(ctx: any) {
       );
       assert.equal(calls[0].method, "POST");
       assert.equal(calls[1].method, "PATCH");
-      assert.match(calls[1].url, /abc12345\?sendUpdates=all$/);
+      assert.match(
+        calls[1].url,
+        /abc12345\?sendUpdates=all(&conferenceDataVersion=1)?$/,
+      );
       assert.equal(calls[1].body.status, "cancelled");
       assert.equal(calls[1].body.start.timeZone, "Asia/Makassar");
       assert.equal(calls[1].body.id, undefined);

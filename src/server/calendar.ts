@@ -61,9 +61,13 @@ async function accessToken() {
   return tokens.accessToken as string;
 }
 // Stable client-generated IDs make retries safe after a network timeout.
-export async function writeCalendarEvent(meeting: any, sendInvites: boolean) {
+export async function writeCalendarEvent(
+  meeting: any,
+  sendInvites: boolean,
+  createMeet = true,
+) {
   const token = await accessToken();
-  const body = {
+  const body: Record<string, any> = {
     id: meeting.calendar_event_id,
     summary: meeting.title,
     description: `CRM ${meeting.record_id}\nPIC Client: ${meeting.client_name}\n${meeting.notes}`,
@@ -79,6 +83,16 @@ export async function writeCalendarEvent(meeting: any, sendInvites: boolean) {
     attendees: meeting.attendees,
     status: meeting.status === "Cancelled" ? "cancelled" : "confirmed",
     extendedProperties: { private: { crmMeetingId: meeting.id } },
+    ...(createMeet
+      ? {
+          conferenceData: {
+            createRequest: {
+              requestId: `gmeet-${meeting.calendar_event_id}`,
+              conferenceSolutionKey: { type: "hangoutsMeet" },
+            },
+          },
+        }
+      : {}),
   };
   const root =
     "https://www.googleapis.com/calendar/v3/calendars/primary/events";
@@ -86,7 +100,7 @@ export async function writeCalendarEvent(meeting: any, sendInvites: boolean) {
     Authorization: `Bearer ${token}`,
     "Content-Type": "application/json",
   };
-  const query = `?sendUpdates=${sendInvites ? "all" : "none"}`;
+  const query = `?sendUpdates=${sendInvites ? "all" : "none"}${createMeet ? "&conferenceDataVersion=1" : ""}`;
   const request = async (url: string, method: string, payload: unknown) => {
     try {
       return await fetch(url, {
@@ -114,7 +128,14 @@ export async function writeCalendarEvent(meeting: any, sendInvites: boolean) {
       "CALENDAR_SYNC_FAILED",
       "Google Calendar belum menerima perubahan. Meeting tersimpan; coba sinkronkan lagi setelah memeriksa integrasi.",
     );
-  return (await res.json()) as { id: string; htmlLink?: string };
+  return (await res.json()) as {
+    id: string;
+    htmlLink?: string;
+    hangoutLink?: string;
+    conferenceData?: {
+      entryPoints?: Array<{ entryPointType?: string; uri?: string }>;
+    };
+  };
 }
 export const calendarRoutes = new Hono<AppEnv>();
 calendarRoutes.get("/status", async (c) => c.json(await calendarStatus()));

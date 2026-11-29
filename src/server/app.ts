@@ -124,13 +124,13 @@ app.get("/api/v1/catalog", async (c) =>
     stages: await setting<string[]>("pipeline.stages"),
     users: (
       await pool.query(
-        "SELECT id,name,role,account_type FROM crm_lh.users WHERE active AND (access_expires_at IS NULL OR access_expires_at>now()) AND ($1::uuid IS NULL OR id=$1) ORDER BY name",
+        "SELECT id,name,email,role,account_type FROM crm_lh.users WHERE active AND (access_expires_at IS NULL OR access_expires_at>now()) AND ($1::uuid IS NULL OR id=$1) ORDER BY name",
         [c.get("user").accountType === "intern" ? c.get("user").id : null],
       )
     ).rows,
     salespeople: (
       await pool.query(
-        "SELECT id,name,active,role FROM crm_lh.users WHERE ($1::uuid IS NULL OR id=$1) ORDER BY name",
+        "SELECT id,name,email,active,role FROM crm_lh.users WHERE ($1::uuid IS NULL OR id=$1) ORDER BY name",
         [c.get("user").accountType === "intern" ? c.get("user").id : null],
       )
     ).rows,
