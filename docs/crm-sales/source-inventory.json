@@ -1,0 +1,687 @@
+[
+  {
+    "file": "CRM Sales 2026 - Configuration.xlsx",
+    "sha256": "3cf138a8b290fc3017339038fabd674eba06785bcebd6dbb4fddc66b3844f940",
+    "sheets": [
+      {
+        "sheet": "Configuration",
+        "header_rows": 1,
+        "headers": {
+          "A1": "Person",
+          "B1": "In/out",
+          "C1": "Status Reject",
+          "D1": "Rumah Produk",
+          "E1": "Stage",
+          "F1": "Status Handle",
+          "G1": "Closer",
+          "H1": "Sector",
+          "I1": "Source awal",
+          "J1": "Source Q4"
+        },
+        "nonempty_rows_including_templates": 51,
+        "anchor_columns": [
+          "A"
+        ],
+        "cached_anchor_rows": 10,
+        "literal_anchor_rows": 10,
+        "first_anchor_row": 2,
+        "last_anchor_row": 11,
+        "formula_count": 0,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {}
+      }
+    ]
+  },
+  {
+    "file": "sani's journal 2025 - 2026 - (pake ini per w35) Request Documents.xlsx",
+    "sha256": "9231ec8dbb90c6bb90a3557bf0385276b26ef8820f6a07f96e875245f11601cc",
+    "sheets": [
+      {
+        "sheet": "(pake ini per w35) Request Docu",
+        "header_rows": 1,
+        "headers": {
+          "A1": "No",
+          "B1": "Pemohon (Company)",
+          "C1": "Catatan",
+          "D1": "Lampiran",
+          "E1": "PIC",
+          "F1": "Docs",
+          "G1": "Type Request",
+          "H1": "RAB/Invoice",
+          "I1": "Req date",
+          "J1": "Date Sent",
+          "K1": "Days to Deliver 'jarak' (Hari kerja)",
+          "L1": "Status",
+          "M1": "SLA Status",
+          "N1": "Week"
+        },
+        "nonempty_rows_including_templates": 1004,
+        "anchor_columns": [
+          "B"
+        ],
+        "cached_anchor_rows": 300,
+        "literal_anchor_rows": 300,
+        "first_anchor_row": 2,
+        "last_anchor_row": 595,
+        "formula_count": 1619,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "F": {
+            "Invoice": 96,
+            "MoU": 67,
+            "Piutang": 32,
+            "Vendor Docs ": 28,
+            "BAST/BAPP": 20,
+            "Panel Admin ": 14,
+            "RAB": 10,
+            "Revenue": 4,
+            "CS": 4
+          },
+          "G": {
+            "Request": 68,
+            "Generate": 39,
+            "Revisi": 23,
+            "Review Internal": 10,
+            "Pengiriman": 9,
+            "Review Eksternal": 9,
+            "Penandatanganan": 7,
+            "Draft": 7,
+            "Review w/ Divisi lain": 5,
+            "Tanda Tangan Digital": 2
+          },
+          "L": {
+            "Selesai": 252,
+            "Backlog": 9,
+            "Dibatalkan": 5,
+            "Menunggu dari Company": 1,
+            "In Progress": 1
+          },
+          "M": {
+            "✅ Sesuai SLA": 240,
+            "Tidak ada SLA": 2,
+            "⏳ Pending (Target: 12/08/2026)": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "Sales Deals - [PAKAI] Piutang 2026.xlsx",
+    "sha256": "8a55e43f204334f4e2006069eb22710096d6964ec7f015f4788d7f1751cfdaad",
+    "sheets": [
+      {
+        "sheet": "PAKAI Piutang 2026",
+        "header_rows": 2,
+        "headers": {
+          "B1": "How it work: Pilih Company-No dari Sales Deal maka kolom C dan D akan terisi otomatis, tidak akan berubah kecuali data sales deal berubah. Concern: Kenapa sistem diganti dari list otomatis menjadi pilih manual? karena sales deal beberapa kali terjadi berubah urutan dan nilai data piutang tidak matching karena terjadi perubahan dan penghapusan row ",
+          "E1": "2026-10-16 00:00:00",
+          "G1": "TOTAL PIUTANG:",
+          "I1": "=SUM(I3:I1478)",
+          "M1": "2026-10-08 00:00:00",
+          "A2": "ID Tanam",
+          "B2": "Nama Perusahaan",
+          "C2": "Tanggal Penanaman",
+          "D2": "Nilai Project",
+          "E2": "Termin",
+          "F2": "Piutang",
+          "G2": "Sudah bayar",
+          "H2": "Pajak",
+          "I2": "Kurang bayar",
+          "J2": "Status KPI Lag payment on time",
+          "K2": "Bulan Payment",
+          "L2": "Ket.",
+          "M2": "Estimasi Pembayaran",
+          "N2": "Kualitas Next Action Aging",
+          "O2": "Aging"
+        },
+        "nonempty_rows_including_templates": 464,
+        "anchor_columns": [
+          "B"
+        ],
+        "cached_anchor_rows": 55,
+        "literal_anchor_rows": 55,
+        "first_anchor_row": 3,
+        "last_anchor_row": 57,
+        "formula_count": 1398,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "E": {
+            "One Time Payment": 52,
+            "2 Termin": 3
+          },
+          "F": {
+            "Termin 2": 3
+          },
+          "J": {
+            "On-Time": 33,
+            "On-going": 15,
+            "Cek Mutasi": 4,
+            "Telat": 3
+          },
+          "K": {
+            "October": 12,
+            "August": 10,
+            "September": 9,
+            "July": 6,
+            "May": 6,
+            "June": 4,
+            "November": 3,
+            "February": 3,
+            "April": 2
+          },
+          "N": {
+            "Done, solved": 43,
+            "Not yet": 9,
+            "Ongoing Next Action": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "Sales Deals - Admin 2026.xlsx",
+    "sha256": "c8835f2255c76f62de5ad9813e2adbc4662129df48dfeb887b193846b953f707",
+    "sheets": [
+      {
+        "sheet": "Admin 2026",
+        "header_rows": 1,
+        "headers": {
+          "A1": "No",
+          "B1": "Nama perusahaan",
+          "C1": "Nominal deal",
+          "D1": "Product",
+          "E1": "Provide doc apa aja",
+          "F1": "Doc dari mereka",
+          "G1": "Catatan",
+          "H1": "MOU Drafting terkirim",
+          "I1": "MOU tertandatangani",
+          "J1": "Invoicing",
+          "K1": "Bukti Transfer",
+          "L1": "Vendor Docs",
+          "M1": "Quotation",
+          "N1": "BAST",
+          "O1": "Misc. ",
+          "P1": "Link arsip",
+          "Q1": "% Dokumen Beres",
+          "R1": "RAB Panel",
+          "S1": "note to sani, bisa ditandain yg mana yg ga pake vendor docs",
+          "U1": "jawaban dari sani"
+        },
+        "nonempty_rows_including_templates": 996,
+        "anchor_columns": [
+          "B"
+        ],
+        "cached_anchor_rows": 79,
+        "literal_anchor_rows": 0,
+        "first_anchor_row": 2,
+        "last_anchor_row": 80,
+        "formula_count": 703,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {}
+      }
+    ]
+  },
+  {
+    "file": "Sales Deals - All Deal Client 2026.xlsx",
+    "sha256": "c4946d8d65fa43f3e6f8b25b8489dd8d89669964f2bd976b51a33e0a40fb9f28",
+    "sheets": [
+      {
+        "sheet": "All Deal Client 2026",
+        "header_rows": 1,
+        "headers": {
+          "A1": "Column 1",
+          "B1": "Tanggal Deal",
+          "C1": "QL",
+          "D1": "CL",
+          "E1": "BD",
+          "F1": "Nama Perusahaan",
+          "G1": "Sektor",
+          "H1": "Source",
+          "I1": "Region",
+          "J1": "Product",
+          "K1": "Lokasi Project",
+          "L1": "Durasi Kerjasama",
+          "M1": "Jumlah Pohon",
+          "N1": "Jumlah Partisipan*",
+          "O1": "Tanggal Penanaman",
+          "P1": "Reportase Monitoring",
+          "Q1": "Nilai Projek",
+          "R1": "Skema",
+          "S1": "% Dokumen Beres",
+          "T1": "Link Kerjasama",
+          "U1": "Campaign Partner",
+          "V1": "Page Partner",
+          "W1": "RAB",
+          "X1": "CSAT",
+          "Y1": "Quartal",
+          "Z1": "Bulan",
+          "AA1": "Alasan Deal",
+          "AB1": "Kategori",
+          "AC1": "Upsell",
+          "AD1": "Kategori Upsell",
+          "AE1": "Konteks Upsell",
+          "AF1": "Intervensi Leads",
+          "AG1": "Konteks Intervensi",
+          "AH1": "Margin",
+          "AI1": "Week",
+          "AJ1": "Bundled Offering",
+          "AK1": "Project Random",
+          "AL1": "Ideation Activities",
+          "AM1": "Column 39"
+        },
+        "nonempty_rows_including_templates": 990,
+        "anchor_columns": [
+          "F"
+        ],
+        "cached_anchor_rows": 79,
+        "literal_anchor_rows": 79,
+        "first_anchor_row": 2,
+        "last_anchor_row": 80,
+        "formula_count": 1452,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "H": {
+            "Retensi": 36,
+            "Inbound": 23,
+            "New Leads 2026": 12,
+            "Referral": 4,
+            "Outbound": 2,
+            "Lost Deal": 1
+          },
+          "J": {
+            "CollabolaTree": 24,
+            "CorporaTree Tier A": 15,
+            "CorporaTree Tier B": 15,
+            "Gabung Aksi": 11,
+            "CSR Lite": 9,
+            "SustainabiliTree": 3,
+            "Add on Monitoring": 1,
+            "Imbangi B2B": 1
+          },
+          "AB": {
+            "Financial & Timing Driven Deal": 20,
+            "Relationship Driven Deal": 18,
+            "Lifecycle Driven Deal": 3
+          },
+          "AD": {
+            "Upgrade add ons items": 25,
+            "Upgrade Budget": 4,
+            "Nambah Product": 4,
+            "Upgrade Product": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "CRM Sales 2026 - Dashboard Ideation.xlsx",
+    "sha256": "2e84b01c28786b9e5d02ef9f79212b96cc938464284fa39b5344e0ffef6052d5",
+    "sheets": [
+      {
+        "sheet": "Dashboard Ideation",
+        "header_rows": 1,
+        "headers": {
+          "A1": "No",
+          "B1": "Company",
+          "C1": "PIC",
+          "D1": "Product Interest",
+          "E1": "Data Masuk",
+          "F1": "Budget (Prakiraan)",
+          "G1": "Needs",
+          "H1": "Catatan",
+          "I1": "Status",
+          "J1": "Ideation Project",
+          "K1": "Budget",
+          "L1": "Tanggal",
+          "M1": "Keterangan",
+          "N1": "Status Ide",
+          "O1": "Deck",
+          "P1": "Week",
+          "Q1": "column 1"
+        },
+        "nonempty_rows_including_templates": 159,
+        "anchor_columns": [
+          "B"
+        ],
+        "cached_anchor_rows": 107,
+        "literal_anchor_rows": 107,
+        "first_anchor_row": 2,
+        "last_anchor_row": 110,
+        "formula_count": 422,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "I": {
+            "done offline meeting, dan tambahan feedback tertulis": 4,
+            "Initial Meeting - Warm": 4,
+            "CS/MoU - Deal": 2,
+            "sudah kirim proposal": 2,
+            "sedang penyusunan proposal": 1,
+            "sudah menjadwalkan meeting": 1,
+            "sudah melakukan diskusi": 1
+          },
+          "N": {
+            "On Progress": 64,
+            "Deck by BD": 23,
+            "Not Started": 9,
+            "Deliver to PROD": 3
+          },
+          "Q": {
+            "On Progress": 25,
+            "Lost Deal": 15,
+            "Lost Deal ": 4,
+            "Deal": 3,
+            "Progres lanjut": 1,
+            "Move to PAT": 1,
+            "Deal dengan LS\ntapi tidak deal Colla": 1,
+            "Belum ada feedback dari DDD\nkarena ada Prio lain": 1,
+            "nanti bikin deck buat KOL Gift & Produk Bundling": 1
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "CRM Sales 2026 - Dashboard BD.xlsx",
+    "sha256": "69d53881ff199f704799177461d805211a89fb8e299c10ebefef722f048ad215",
+    "sheets": [
+      {
+        "sheet": "Dashboard BD",
+        "header_rows": 2,
+        "headers": {
+          "A1": "No",
+          "B1": "PIC",
+          "C1": "Data",
+          "F1": "Kontak",
+          "J1": "Result",
+          "L1": "Tanggal",
+          "M1": "Week",
+          "C2": "Nama",
+          "D2": "Organisasi/Komunitas",
+          "E2": "Kategori",
+          "F2": "Email",
+          "G2": "WA",
+          "H2": "IG",
+          "I2": "Linkedin",
+          "J2": "Action",
+          "K2": "Status"
+        },
+        "nonempty_rows_including_templates": 474,
+        "anchor_columns": [
+          "C",
+          "D"
+        ],
+        "cached_anchor_rows": 153,
+        "literal_anchor_rows": 153,
+        "first_anchor_row": 3,
+        "last_anchor_row": 158,
+        "formula_count": 807,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "E": {
+            "Connector": 76,
+            "Inner Circle": 37,
+            "NGO/Komunitas": 15
+          },
+          "J": {
+            "sudah di approach untuk meeting next week": 1
+          },
+          "K": {
+            "Direct Prospect": 118,
+            "Lost": 4,
+            "Proposal": 2
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "CRM Sales 2026 - All Leads.xlsx",
+    "sha256": "2d882d765d5e8dd7f45b611810c09c38425d5a17830df09233fece9c18b1ce2c",
+    "sheets": [
+      {
+        "sheet": "All Leads",
+        "header_rows": 1,
+        "headers": {
+          "A1": "No",
+          "B1": "Company ID",
+          "C1": "Nama Perusahaan",
+          "D1": "Industri",
+          "E1": "Skala Perusahaan",
+          "F1": "Alamat kantor",
+          "G1": "Know Us From",
+          "H1": "First Channel",
+          "I1": "Kota",
+          "J1": "Source Awal",
+          "K1": "In/Out",
+          "L1": "Update",
+          "M1": "Catatan",
+          "N1": "Data Masuk",
+          "O1": "PIC"
+        },
+        "nonempty_rows_including_templates": 2007,
+        "anchor_columns": [
+          "C"
+        ],
+        "cached_anchor_rows": 1116,
+        "literal_anchor_rows": 1116,
+        "first_anchor_row": 2,
+        "last_anchor_row": 1125,
+        "formula_count": 5633,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "E": {
+            "Enterprise": 480,
+            "Mid Market": 293,
+            "SME/UMKM": 186
+          },
+          "J": {
+            "Outbound": 186,
+            "Sign in Colla": 93,
+            "Meta Ads Collaboratree": 77,
+            "Omni": 56,
+            "Sign in CSR": 53,
+            "Refferal Tim LH": 51,
+            "Move dari Tim LH": 50,
+            "Ads": 35,
+            "Lead Magnet": 32,
+            "LinkedIn B2B": 26,
+            "Tim Partnership": 26,
+            "Event": 21,
+            "LP Sustain": 12,
+            "Refferal Client": 9,
+            "Refferal AffiliaTree": 7,
+            "BD Outbound": 6,
+            "Meta Ads": 5,
+            "DM IG": 3,
+            "Sign In Colla": 3,
+            "Sign In Carbon Offset": 2,
+            "Event Partnership": 1
+          },
+          "K": {
+            "Inbound": 505,
+            "Outbound": 249
+          },
+          "L": {
+            "Diskusi": 297,
+            "Approach": 265,
+            "Belum Balas": 166,
+            "Menubook": 79,
+            "Move to Other Div": 36
+          }
+        }
+      }
+    ]
+  },
+  {
+    "file": "CRM Sales 2026 - Potential (1).xlsx",
+    "sha256": "60279205009f6e15afe4180b12a0d303cb4c727a1b79c156e796697ddc0f7d47",
+    "sheets": [
+      {
+        "sheet": "Potential",
+        "header_rows": 1,
+        "headers": {
+          "B1": "ID Potential",
+          "C1": "PIC LH",
+          "D1": "Company ID",
+          "E1": "Nama Perusahaan",
+          "F1": "Funnel Stage",
+          "G1": "Product Interest",
+          "H1": "PIC Client",
+          "I1": "WA",
+          "J1": "Email",
+          "K1": "Budget (Prakiraan)",
+          "L1": "Authority",
+          "M1": "Needs",
+          "N1": "Timeline",
+          "O1": "Initial Meeting",
+          "P1": "Negotiation Meeting",
+          "Q1": "Proposal Req (Tgl)",
+          "R1": "Proposal Sent (Tgl)",
+          "S1": "LoI Req (Tgl)",
+          "T1": "LoI Sent (Tgl)",
+          "U1": "Needs tidak terpenuhi",
+          "V1": "Last Status",
+          "W1": "Alasan Lost Deal / Reject",
+          "X1": "Assigned Closer",
+          "Y1": "Status Handover",
+          "Z1": "Catatan Next Action",
+          "AA1": "Data Masuk",
+          "AB1": "Prev. Status",
+          "AC1": "Stagnant",
+          "AD1": "Rotten Days",
+          "AE1": "Evaluasi Meet",
+          "AF1": "Ekstrak stagnant",
+          "AG1": "Intervensi Lead",
+          "AH1": "Intervensi Manager",
+          "AI1": "Konteks intervensi",
+          "AJ1": "Last Edit/update",
+          "AK1": "Tanggal Intervensi",
+          "AL1": "Stages Date",
+          "AM1": "Next Stages",
+          "AN1": "Status SLA",
+          "AO1": "Tanggal HO"
+        },
+        "nonempty_rows_including_templates": 3082,
+        "anchor_columns": [
+          "E"
+        ],
+        "cached_anchor_rows": 588,
+        "literal_anchor_rows": 588,
+        "first_anchor_row": 2,
+        "last_anchor_row": 601,
+        "formula_count": 6607,
+        "cached_errors": {},
+        "category_top_n": 35,
+        "categories": {
+          "F": {
+            "Prospect": 430,
+            "Decision": 146
+          },
+          "G": {
+            "CollabolaTree": 152,
+            "CorporaTree": 141,
+            "Additional Request": 78,
+            "SustainabiliTree": 45,
+            "SustainabiliTree, Additional Request": 27,
+            "CollabolaTree, Imbangi for B2B": 20,
+            "Gabung Aksi": 16,
+            "CorporaTree, CSR Lite": 12,
+            "CSR Lite": 11,
+            "CollabolaTree, Additional Request": 11,
+            "EducaTree": 8,
+            "Additional Request, SustainabiliTree": 8,
+            "CorporaTree, SustainabiliTree": 7,
+            "CorporaTree, CollabolaTree": 7,
+            "CorporaTree, Gabung Aksi": 7,
+            "CorporaTree, EducaTree": 3,
+            "CollabolaTree, Gabung Aksi": 3,
+            "CSR Lite, CorporaTree": 3,
+            "CollabolaTree, CSR Lite": 2,
+            "Gabung Aksi, CollabolaTree": 2,
+            "CorporaTree, SustainabiliTree, Additional Request": 2,
+            "Service Prototype": 2,
+            "CorporaTree, Additional Request": 2,
+            "CorporaTree, SustainabiliTree, EducaTree": 1,
+            "EducaTree, CSR Lite": 1,
+            "PublicaTree": 1,
+            "CSR Lite, Gabung Aksi, CorporaTree": 1,
+            "Imbangi for B2B": 1,
+            "CorporaTree, CSR Lite, CollabolaTree": 1,
+            "Gabung Aksi, CSR Lite": 1,
+            "Additional Request, CorporaTree": 1,
+            "CorporaTree, CollabolaTree, SustainabiliTree": 1,
+            "Imbangi for B2B, Additional Request, CorporaTree": 1,
+            "CorporaTree, CSR Lite, Gabung Aksi": 1
+          },
+          "V": {
+            "Pre-Meeting - Lost Deal": 176,
+            "Proposal Sent - Lost Deal": 86,
+            "CS/MoU - Deal": 64,
+            "Initial Meeting - Lost Deal": 50,
+            "Move to Other Division": 35,
+            "Proposal Sent - Rejected": 28,
+            "Pre-Meeting - Cold": 23,
+            "Negotiaton - Lost Deal": 19,
+            "Initial Meeting - Rejected": 16,
+            "Pre-Meeting - Warm": 15,
+            "Proposal Sent - Cold": 14,
+            "Pre-Meeting - Rejected": 12,
+            "Negotiaton - Rejected": 6,
+            "Proposal Sent - Warm": 6,
+            "Pre-Meeting - Cold, Pre-Meeting - Lost Deal": 6,
+            "Initial Meeting - Warm, CS/MoU - Deal": 5,
+            "Initial Meeting - Cold": 4,
+            "Initial Meeting - Warm": 4,
+            "Negotiaton - Warm": 3,
+            "CS/MoU - Hot": 3,
+            "Negotiaton - Hot": 3,
+            "CS/MoU - Lost Deal": 2,
+            "LOI - Lost Deal": 2,
+            "LOI - Warm": 2,
+            "Rejected": 1,
+            "Move to Other Division , Pre-Meeting - Cold": 1,
+            "Proposal Sent - Hot": 1,
+            "Proposal Sent - Cold, Proposal Sent - Warm": 1
+          },
+          "W": {
+            "No Respon": 92,
+            "Ghosting": 35,
+            "Belum Butuh": 19,
+            "Budget Tidak Sesuai": 15,
+            "Waktu Tidak Tepat": 15,
+            "Ketidakcocokan Minat": 12,
+            "Sedang Bermitra Dengan yang Lain": 10,
+            "Management": 9,
+            "Produk Tidak Tersedia": 7,
+            "No-Handle": 6,
+            "Lokasi Tidak Ada": 3,
+            "Stagnant": 3,
+            "Move to other ID project": 1
+          },
+          "Y": {
+            "Done": 89,
+            "Partial Handover": 12,
+            "Belum": 2
+          },
+          "AN": {
+            "🏁 Selesai / Ditutup": 509,
+            "✅ Aman": 25,
+            "🚨 Over SLA (7 Hari)": 25,
+            "🚨 Over SLA (1 Hari)": 18,
+            "⚠️ Menunggu Tanggal": 7,
+            "🚨 Over SLA (8 Hari)": 3,
+            "🚨 Over SLA (6 Hari)": 1
+          }
+        }
+      }
+    ]
+  }
+]

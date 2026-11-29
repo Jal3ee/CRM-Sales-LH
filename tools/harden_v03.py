@@ -1,0 +1,13 @@
+from pathlib import Path
+p=Path('src/server/records.ts');t=p.read_text(encoding='utf-8')
+t=t.replace('const r = await recordById(id, actor, db, true);','const r = await recordById(id, actor, db, true);\n    if(r.archived_at)throw new AppError(422,"RECORD_ARCHIVED","Pulihkan data sebelum melanjutkan proses.");')
+t=t.replace('if (lead.type !== "leads")','if (lead.type !== "leads" || lead.archived_at)')
+t=t.replace('if (o.type !== "potential")','if (o.type !== "potential" || o.archived_at)')
+t=t.replace('if (deal.type !== "deals" || deal.status === "Cancelled")','if (deal.type !== "deals" || deal.status === "Cancelled" || deal.archived_at)')
+t=t.replace('if (p.outcome !== "open")','if (p.outcome !== "open" || p.archived_at)')
+t=t.replace('WHERE id=$1 AND active=true','WHERE id=$1 AND active=true AND (access_expires_at IS NULL OR access_expires_at>now())')
+t=t.replace('WHERE id=$1 AND active"','WHERE id=$1 AND active AND (access_expires_at IS NULL OR access_expires_at>now())"')
+p.write_text(t,encoding='utf-8')
+p=Path('src/server/app.ts');t=p.read_text(encoding='utf-8')
+t=t.replace('canAccessModule(actor.user.role, m.key),',"canAccessModule(actor.user.role, m.key)&&!(actor.user.accountType==='intern'&&['deals','deal-admin','receivables'].includes(m.key)),")
+p.write_text(t,encoding='utf-8')

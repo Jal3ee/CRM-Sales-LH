@@ -1,0 +1,516 @@
+/* Bento surfaces share spacing and remain independent of legacy card selectors. */
+.report-bento {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.record-form,
+.record-form .dialog-footer {
+  background: var(--elevated);
+}
+.record-input-grid {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 20px 16px;
+  align-items: start;
+  min-width: 0;
+}
+.record-input-grid > .field,
+.record-input-grid > .field-slot {
+  grid-column: span 6;
+  min-width: 0;
+}
+.record-input-grid .field-slot > .field {
+  min-width: 0;
+}
+.record-input-grid > [data-field="company"],
+.record-input-grid > [data-field="title"],
+.record-input-grid > [data-field="address"],
+.record-input-grid > [data-field="nextAction"] {
+  grid-column: span 8;
+}
+.record-input-grid > [data-field="city"],
+.record-input-grid > [data-field="source"],
+.record-input-grid > [data-field="channel"],
+.record-input-grid > [data-field="discovery"],
+.record-input-grid > [data-field="funnel"],
+.record-input-grid > [data-field="owner"],
+.record-input-grid > [data-field="dueOn"],
+.record-input-grid--leads > [data-field="contact"],
+.record-input-grid--leads > [data-field="phone"],
+.record-input-grid--leads > [data-field="email"] {
+  grid-column: span 4;
+}
+.record-input-grid > .full,
+.record-input-grid > [data-field="leadId"],
+.record-input-grid > [data-field="opportunityId"],
+.record-input-grid > [data-field="dealId"],
+.record-input-grid > [data-field="notes"],
+.record-input-grid > [data-field="products"],
+.record-input-grid > .stage-intensity-grid {
+  grid-column: 1/-1;
+}
+.record-input-grid > [data-field="address"] {
+  grid-column: span 8;
+}
+.record-input-grid--potential[data-form-tab="identity"]
+  > [data-field="funnel"],
+.record-input-grid--potential[data-form-tab="identity"]
+  > [data-field="contact"],
+.record-input-grid--potential[data-form-tab="identity"] > [data-field="phone"],
+.record-input-grid--potential[data-form-tab="identity"] > [data-field="email"] {
+  grid-column: span 6;
+}
+.record-input-grid--potential[data-form-tab="bant"] > [data-field="timeline"] {
+  grid-column: 1/-1;
+}
+.record-input-grid .field > label {
+  font-size: 13px;
+  line-height: 1.5;
+  margin-bottom: 8px;
+}
+.record-form .record-facts > span {
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.record-form .record-facts {
+  padding-bottom: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.record-form .automatic-strip {
+  padding: 12px 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.record-form .bant-panel {
+  padding: 0 0 20px;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+}
+.record-form .bant-panel p {
+  font-size: 13px;
+}
+.record-form .form-step-tabs {
+  margin-bottom: 24px;
+}
+.record-form .product-options {
+  gap: 8px;
+}
+.record-form .field textarea {
+  min-height: 96px;
+}
+.stage-intensity-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  min-width: 0;
+}
+.stage-intensity-grid > .field {
+  grid-column: auto;
+  min-width: 0;
+}
+.stage-intensity-grid label {
+  min-width: 0;
+}
+.stage-intensity-grid .select-trigger {
+  min-width: 0;
+}
+.record-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin: 0 0 18px;
+}
+.record-facts > span {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 13px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  color: var(--muted);
+  font-size: 11px;
+  min-width: 0;
+}
+.record-facts strong {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.confirmation-dialog.app-modal {
+  width: min(440px, calc(100vw - 32px));
+  height: auto;
+  min-height: 0;
+  border-radius: 16px;
+}
+.confirmation-dialog .dialog-head {
+  padding: 24px 24px 18px;
+  border: 0;
+  gap: 16px;
+}
+.confirmation-dialog .dialog-head h2 {
+  font-size: 19px;
+  line-height: 1.3;
+  margin: 0 0 10px;
+}
+.confirmation-dialog .dialog-head p {
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+  max-width: 34ch;
+}
+.confirmation-actions {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px 24px 24px;
+  align-items: center;
+}
+.confirmation-actions .button {
+  min-height: 42px;
+  white-space: normal;
+}
+.report-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin: 22px 0 16px;
+}
+@media (min-width: 1024px) {
+  .report-metrics--health {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.report-metric {
+  min-width: 0;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.report-metric > div {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  font-size: 12px;
+  color: var(--muted);
+  line-height: 1.4;
+  min-height: 34px;
+}
+.report-metric svg {
+  flex-shrink: 0;
+  color: var(--brand);
+}
+.report-metric > strong {
+  font-size: clamp(20px, 2vw, 29px);
+  font-weight: 650;
+  line-height: 1.2;
+  letter-spacing: -0.6px;
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.report-salespeople {
+  margin: 20px 0;
+  border-radius: 14px;
+  overflow: hidden;
+  min-width: 0;
+}
+.report-salespeople > .section-heading {
+  padding: 22px 22px 0;
+  align-items: flex-start;
+}
+.report-salespeople .section-heading p {
+  max-width: 68ch;
+  line-height: 1.5;
+  margin-bottom: 0;
+}
+.report-bento {
+  gap: 16px;
+  margin: 20px 0;
+  align-items: stretch;
+}
+.report-module.panel {
+  padding: 20px;
+  border-radius: 14px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.report-module .section-heading {
+  align-items: flex-start;
+  gap: 12px;
+  margin-bottom: 22px;
+}
+.report-module h2 {
+  font-size: 16px;
+  line-height: 1.3;
+}
+.report-module .section-heading > a {
+  font-size: 12px;
+  white-space: nowrap;
+}
+.report-module .report-row {
+  display: grid;
+  grid-template-columns: minmax(100px, 1fr) minmax(30px, 1.3fr) 30px;
+  gap: 12px;
+  margin: 0 0 14px;
+  min-width: 0;
+}
+.report-module .report-row .badge {
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.report-module > small {
+  padding-top: 16px;
+  margin-top: auto;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+.report-module > p {
+  margin: 0 0 22px;
+  font-size: 13px;
+}
+.report-durations {
+  margin-top: 20px;
+  border-radius: 14px;
+  min-width: 0;
+}
+.report-durations > h2 {
+  font-size: 17px;
+  margin: 0 0 10px;
+}
+.report-durations > p {
+  line-height: 1.5;
+  margin-bottom: 20px;
+}
+.record-data {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px;
+}
+.record-data > div {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.record-data dt {
+  font-size: 11px;
+}
+.record-data dd {
+  margin: 0;
+  line-height: 1.5;
+}
+.sidebar-brand {
+  position: relative;
+}
+.sidebar-hide {
+  position: absolute;
+  right: 10px;
+  top: 15px;
+  width: 28px;
+  height: 28px;
+}
+.sidebar-show {
+  display: none;
+}
+@media (min-width: 1024px) {
+  .sidebar-collapsed .sidebar {
+    transform: translateX(-100%);
+  }
+  .sidebar-collapsed .main-layout {
+    margin-left: 0;
+    width: 100%;
+  }
+  .sidebar-show {
+    display: inline-flex;
+  }
+  .main-layout {
+    transition:
+      margin-left 0.2s ease,
+      width 0.2s ease;
+  }
+  .sidebar {
+    transition: transform 0.2s ease;
+  }
+}
+@media (max-width: 1023px) {
+  .sidebar-hide,
+  .sidebar-show {
+    display: none;
+  }
+  .report-metrics {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .record-bento,
+  .report-bento {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .form-bento-card {
+    padding: 16px;
+  }
+  .record-form {
+    padding: 18px 16px;
+  }
+  .stage-intensity-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .record-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .record-facts > span:last-child {
+    grid-column: 1/-1;
+  }
+  .report-metric {
+    padding: 16px;
+    gap: 14px;
+  }
+  .report-metric > strong {
+    font-size: 23px;
+  }
+  .report-salespeople > .section-heading {
+    padding: 18px 16px 0;
+    flex-wrap: wrap;
+  }
+  .report-module.panel,
+  .report-durations {
+    padding: 18px 16px;
+  }
+  .record-data {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .confirmation-actions {
+    padding: 12px 20px 20px;
+  }
+  .confirmation-dialog .dialog-head {
+    padding: 20px 20px 16px;
+  }
+  .confirmation-actions > .button {
+    max-width: 60%;
+  }
+}
+
+/* Equal stacking levels respect portal order for nested dialog overlays. */
+.app-modal {
+  z-index: 200;
+}
+
+.main-layout,
+.page {
+  min-width: 0;
+}
+@media (max-width: 640px) {
+  .report-metric:first-child,
+  .report-metric:last-child {
+    grid-column: 1/-1;
+  }
+  .report-metric:first-child > div,
+  .report-metric:last-child > div {
+    min-height: 0;
+  }
+  .report-metric:last-child > strong {
+    font-size: clamp(18px, 5.5vw, 26px);
+    white-space: nowrap;
+    overflow-wrap: normal;
+  }
+}
+
+@media (max-width: 640px) {
+  .record-input-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px 12px;
+  }
+  .record-input-grid > .field,
+  .record-input-grid > .field-slot,
+  .record-input-grid--potential[data-form-tab="identity"]
+    > [data-field="contact"],
+  .record-input-grid--potential[data-form-tab="identity"]
+    > [data-field="email"],
+  .record-input-grid--potential[data-form-tab="identity"]
+    > [data-field="phone"] {
+    grid-column: 1/-1;
+  }
+  .record-input-grid > [data-field="industry"],
+  .record-input-grid > [data-field="scale"],
+  .record-input-grid > [data-field="funnel"],
+  .record-input-grid > [data-field="owner"],
+  .record-input-grid > [data-field="amount"],
+  .record-input-grid > [data-field="authority"],
+  .record-input-grid > [data-field="status"],
+  .record-input-grid > [data-field="contactStatus"] {
+    grid-column: span 1;
+  }
+  .record-input-grid .app-select,
+  .record-input-grid input {
+    min-height: 44px;
+  }
+  .record-form .dialog-footer {
+    padding-bottom: max(8px, env(safe-area-inset-bottom));
+  }
+}
+
+/* Keep the single form surface and its actions visible while fields scroll. */
+.app-modal:has(> .record-form) {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.app-modal:has(> .record-form) > .dialog-head {
+  flex-shrink: 0;
+}
+.record-form {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0;
+}
+.record-form-body {
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 24px;
+}
+.record-form > .dialog-footer {
+  position: static;
+  flex-shrink: 0;
+  padding: 16px 24px;
+  margin: 0;
+  border-top: 1px solid var(--line);
+  background: var(--elevated);
+}
+@media (max-width: 640px) {
+  .record-form-body {
+    padding: 20px 16px;
+  }
+  .record-form > .dialog-footer {
+    padding: 14px 16px max(14px, env(safe-area-inset-bottom));
+  }
+  .record-input-grid > [data-field="owner"] {
+    grid-column: 1/-1;
+  }
+  .record-input-grid--potential[data-form-tab="identity"]
+    > [data-field="owner"] {
+    grid-column: span 1;
+  }
+}

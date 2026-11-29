@@ -1,0 +1,22 @@
+[Unit]
+Description=CRM encrypted Google Drive backup eligibility check
+Wants=network-online.target
+After=network-online.target postgresql@16-crm.service
+Requires=postgresql@16-crm.service
+
+[Service]
+Type=oneshot
+User=crm-sales-lh
+Group=crm-sales-lh
+WorkingDirectory=/opt/crm-sales-lh/current
+EnvironmentFile=/etc/crm-sales-lh/production.env
+Environment=CRM_ENV_FILE=/etc/crm-sales-lh/production.env
+ExecStartPre=/opt/crm-sales-lh/runtime/node/bin/node dist/server/production-preflight.js
+ExecStart=/opt/crm-sales-lh/runtime/node/bin/node --import tsx tools/backup.ts scheduled
+TimeoutStartSec=900
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true

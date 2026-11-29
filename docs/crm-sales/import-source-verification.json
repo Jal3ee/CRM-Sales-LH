@@ -1,0 +1,88 @@
+{
+  "checkedAt": "2026-10-18T16:46:17.457Z",
+  "readOnly": true,
+  "formulasExecuted": false,
+  "results": [
+    {
+      "module": "configuration",
+      "sheet": "Configuration",
+      "sha256": "3cf138a8b290fc3017339038fabd674eba06785bcebd6dbb4fddc66b3844f940",
+      "rows": 169,
+      "anchored": 169,
+      "needsCorrection": 0,
+      "templateSkipped": 0
+    },
+    {
+      "module": "documents",
+      "sheet": "(pake ini per w35) Request Docu",
+      "sha256": "9231ec8dbb90c6bb90a3557bf0385276b26ef8820f6a07f96e875245f11601cc",
+      "rows": 301,
+      "anchored": 300,
+      "needsCorrection": 1,
+      "templateSkipped": 702
+    },
+    {
+      "module": "receivables",
+      "sheet": "PAKAI Piutang 2026",
+      "sha256": "8a55e43f204334f4e2006069eb22710096d6964ec7f015f4788d7f1751cfdaad",
+      "rows": 55,
+      "anchored": 55,
+      "needsCorrection": 0,
+      "templateSkipped": 1421
+    },
+    {
+      "module": "deal-admin",
+      "sheet": "Admin 2026",
+      "sha256": "c8835f2255c76f62de5ad9813e2adbc4662129df48dfeb887b193846b953f707",
+      "rows": 79,
+      "anchored": 79,
+      "needsCorrection": 0,
+      "templateSkipped": 916
+    },
+    {
+      "module": "deals",
+      "sheet": "All Deal Client 2026",
+      "sha256": "c4946d8d65fa43f3e6f8b25b8489dd8d89669964f2bd976b51a33e0a40fb9f28",
+      "rows": 79,
+      "anchored": 79,
+      "needsCorrection": 1,
+      "templateSkipped": 910
+    },
+    {
+      "module": "ideation",
+      "sheet": "Dashboard Ideation",
+      "sha256": "2e84b01c28786b9e5d02ef9f79212b96cc938464284fa39b5344e0ffef6052d5",
+      "rows": 109,
+      "anchored": 107,
+      "needsCorrection": 2,
+      "templateSkipped": 52
+    },
+    {
+      "module": "bd",
+      "sheet": "Dashboard BD",
+      "sha256": "69d53881ff199f704799177461d805211a89fb8e299c10ebefef722f048ad215",
+      "rows": 153,
+      "anchored": 153,
+      "needsCorrection": 0,
+      "templateSkipped": 683
+    },
+    {
+      "module": "leads",
+      "sheet": "All Leads",
+      "sha256": "2d882d765d5e8dd7f45b611810c09c38425d5a17830df09233fece9c18b1ce2c",
+      "rows": 1117,
+      "anchored": 1116,
+      "needsCorrection": 1,
+      "templateSkipped": 889
+    },
+    {
+      "module": "potential",
+      "sheet": "Potential",
+      "sha256": "60279205009f6e15afe4180b12a0d303cb4c727a1b79c156e796697ddc0f7d47",
+      "rows": 613,
+      "anchored": 588,
+      "needsCorrection": 25,
+      "templateSkipped": 2468
+    }
+  ]
+}

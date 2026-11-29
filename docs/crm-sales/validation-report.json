@@ -1,0 +1,462 @@
+{
+  "validated_on": "2026-10-19",
+  "markdown_files": 16,
+  "source_hashes": [
+    {
+      "file": "CRM Sales 2026 - Configuration.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "sani's journal 2025 - 2026 - (pake ini per w35) Request Documents.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "Sales Deals - [PAKAI] Piutang 2026.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "Sales Deals - Admin 2026.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "Sales Deals - All Deal Client 2026.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "CRM Sales 2026 - Dashboard Ideation.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "CRM Sales 2026 - Dashboard BD.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "CRM Sales 2026 - All Leads.xlsx",
+      "unchanged": true
+    },
+    {
+      "file": "CRM Sales 2026 - Potential (1).xlsx",
+      "unchanged": true
+    }
+  ],
+  "contrast_pairs": [
+    {
+      "theme": "light",
+      "pair": "text/canvas",
+      "ratio": 15.06,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "text/surface",
+      "ratio": 16.18,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "text/elevated",
+      "ratio": 16.18,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "text/inset",
+      "ratio": 14.32,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "muted/canvas",
+      "ratio": 6.08,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "muted/surface",
+      "ratio": 6.54,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "muted/elevated",
+      "ratio": 6.54,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "muted/inset",
+      "ratio": 5.78,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "on-brand/brand",
+      "ratio": 6.44,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "on-brand/brand-hover",
+      "ratio": 8.66,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "selected-text/selected",
+      "ratio": 7.28,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "success-text/success-bg",
+      "ratio": 6.46,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "warning-text/warning-bg",
+      "ratio": 5.9,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "danger-text/danger-bg",
+      "ratio": 5.61,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "info-text/info-bg",
+      "ratio": 6.03,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "control/canvas",
+      "ratio": 3.34,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "control/surface",
+      "ratio": 3.59,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "control/elevated",
+      "ratio": 3.59,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "control/inset",
+      "ratio": 3.18,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "focus/canvas",
+      "ratio": 6.37,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "focus/surface",
+      "ratio": 6.85,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "focus/elevated",
+      "ratio": 6.85,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "light",
+      "pair": "focus/inset",
+      "ratio": 6.06,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "text/canvas",
+      "ratio": 16.13,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "text/surface",
+      "ratio": 14.49,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "text/elevated",
+      "ratio": 12.89,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "text/inset",
+      "ratio": 15.44,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "muted/canvas",
+      "ratio": 9.14,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "muted/surface",
+      "ratio": 8.2,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "muted/elevated",
+      "ratio": 7.3,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "muted/inset",
+      "ratio": 8.75,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "on-brand/brand",
+      "ratio": 9.69,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "on-brand/brand-hover",
+      "ratio": 11.61,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "selected-text/selected",
+      "ratio": 8.7,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "success-text/success-bg",
+      "ratio": 8.68,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "warning-text/warning-bg",
+      "ratio": 8.83,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "danger-text/danger-bg",
+      "ratio": 8.26,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "info-text/info-bg",
+      "ratio": 8.54,
+      "minimum": 4.5,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "control/canvas",
+      "ratio": 4.65,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "control/surface",
+      "ratio": 4.18,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "control/elevated",
+      "ratio": 3.72,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "control/inset",
+      "ratio": 4.46,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "focus/canvas",
+      "ratio": 10.84,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "focus/surface",
+      "ratio": 9.73,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "focus/elevated",
+      "ratio": 8.66,
+      "minimum": 3,
+      "pass": true
+    },
+    {
+      "theme": "dark",
+      "pair": "focus/inset",
+      "ratio": 10.38,
+      "minimum": 3,
+      "pass": true
+    }
+  ],
+  "issues": [],
+  "scope": "Static document/link/table/theme validation only; runtime verification is documented separately in IMPLEMENTATION.md and IMPORT.md.",
+  "production_vps": {
+    "date": "2026-10-19",
+    "origin": "https://crm-43-157-224-125.sslip.io",
+    "node": "24.14.1",
+    "postgres": "16.15",
+    "database_tls_verified": true,
+    "migrations": 10,
+    "tables": 22,
+    "all_migration_counts_matched": true,
+    "users": 1,
+    "business_records": 0,
+    "linux_unit_passed": 15,
+    "backup_run": "ddf65d8b-9326-456a-95f4-27c9dbe3a268",
+    "drive_backup_readback_decrypt_verified": true,
+    "systemd_backup_enabled": true,
+    "windows_backup_disabled": true,
+    "db_tls_maintenance_enabled": true,
+    "public_browser": {
+      "publicHttps": true,
+      "existingManagerLogin": true,
+      "secureHttpOnlySession": true,
+      "checks": [
+        {
+          "path": "/leads",
+          "mainVisible": true,
+          "horizontalOverflow": false,
+          "sidebarClear": true
+        },
+        {
+          "path": "/potential",
+          "mainVisible": true,
+          "horizontalOverflow": false,
+          "sidebarClear": true
+        },
+        {
+          "path": "/tracking",
+          "mainVisible": true,
+          "horizontalOverflow": false,
+          "sidebarClear": true
+        },
+        {
+          "path": "/reports",
+          "mainVisible": true,
+          "horizontalOverflow": false,
+          "sidebarClear": true
+        }
+      ],
+      "api": [
+        {
+          "path": "/api/v1/catalog",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/drive/status",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/records/receivables",
+          "status": 200
+        },
+        {
+          "path": "/api/v1/no-such-endpoint",
+          "status": 404
+        }
+      ],
+      "sidebarHideShow": true,
+      "mobileNoOverflow": true,
+      "pageErrors": [],
+      "qaSessionLoggedOut": true
+    },
+    "calendar_oauth_registered": false,
+    "original_excel_business_imported": false,
+    "existing_apps_http_200": true
+  },
+  "opportunity_health": {
+    "release": "v0.6-health-20261019",
+    "production_active": true,
+    "migrations": 11,
+    "definitions": {
+      "stagnant": "full elapsed days in current stage",
+      "rotten": "full elapsed days without recorded client activity"
+    },
+    "default_thresholds_days": {
+      "stagnant": 7,
+      "rotten": 14
+    },
+    "unit_passed": 15,
+    "integration_passed": 32,
+    "browser_passed_aggregate": 11,
+    "browser_run_note": "9 unchanged workspace checks passed in initial run; report assertion updated for six cards, report+newhealth checks passed in final run.",
+    "production_public_login_health_report_verified": true,
+    "predeploy_backup_verified": true,
+    "production_dummy_records_created": false
+  }
+}

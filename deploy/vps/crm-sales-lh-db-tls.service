@@ -1,0 +1,10 @@
+[Unit]
+Description=CRM PostgreSQL certificate renewal check
+After=postgresql@16-crm.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/crm-sales-lh-renew-db-certificate
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true

@@ -1,0 +1,29 @@
+[Unit]
+Description=CRM Sales LH application
+Wants=network-online.target
+After=network-online.target postgresql@16-crm.service
+Requires=postgresql@16-crm.service
+StartLimitIntervalSec=300
+StartLimitBurst=3
+
+[Service]
+Type=simple
+User=crm-sales-lh
+Group=crm-sales-lh
+WorkingDirectory=/opt/crm-sales-lh/current
+EnvironmentFile=/etc/crm-sales-lh/production.env
+Environment=CRM_ENV_FILE=/etc/crm-sales-lh/production.env
+ExecStartPre=/opt/crm-sales-lh/runtime/node/bin/node dist/server/production-preflight.js
+ExecStart=/opt/crm-sales-lh/runtime/node/bin/node dist/server/index.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+UMask=0077
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+RestrictSUIDSGID=true
+
+[Install]
+WantedBy=multi-user.target

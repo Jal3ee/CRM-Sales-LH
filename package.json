@@ -1,0 +1,72 @@
+{
+  "name": "crm-sales-lh",
+  "version": "0.6.0",
+  "private": true,
+  "overrides": {
+    "exceljs": {
+      "uuid": "11.1.1"
+    }
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "concurrently -k -n api,web \"node --import tsx --watch src/server/index.ts\" \"vite --host 127.0.0.1\"",
+    "dev:api": "node --import tsx --watch src/server/index.ts",
+    "dev:web": "vite --host 127.0.0.1",
+    "typecheck": "tsc --noEmit",
+    "build": "npm run typecheck && vite build && tsup --config tsup.config.ts",
+    "start": "node dist/server/index.js",
+    "db:check": "tsx tools/db.ts check",
+    "db:migrate": "tsx tools/db.ts migrate",
+    "backup:run": "tsx tools/backup.ts run",
+    "backup:verify": "tsx tools/backup.ts verify",
+    "backup:drill": "tsx tools/backup.ts drill",
+    "backup:schedule": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/schedule_backup.ps1",
+    "user:invite": "tsx tools/invite.ts",
+    "test": "tsx --test tests/*.test.ts",
+    "test:integration": "tsx --test tests/integration/*.test.ts",
+    "test:e2e": "playwright test",
+    "deploy:check": "node dist/server/production-preflight.js",
+    "start:checked": "npm run deploy:check && npm start"
+  },
+  "dependencies": {
+    "@dnd-kit/core": "6.3.1",
+    "@fontsource-variable/source-sans-3": "5.3.1",
+    "@hono/node-server": "2.1.5",
+    "@radix-ui/react-dialog": "1.3.1",
+    "@radix-ui/react-popover": "1.3.1",
+    "@radix-ui/react-select": "2.4.1",
+    "@tanstack/react-query": "5.104.4",
+    "dotenv": "18.0.8",
+    "exceljs": "4.4.0",
+    "hono": "4.13.13",
+    "lucide-react": "1.59.0",
+    "otpauth": "9.5.2",
+    "pg": "8.23.1",
+    "qrcode": "1.5.4",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "react-router-dom": "7.18.4",
+    "saxes": "6.0.0",
+    "yauzl": "3.4.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.64.1",
+    "@types/node": "26.6.5",
+    "@types/pg": "8.23.1",
+    "@types/qrcode": "1.5.6",
+    "@types/react": "19.3.0",
+    "@types/react-dom": "19.3.0",
+    "@types/yauzl": "3.4.0",
+    "@vitejs/plugin-react": "6.1.2",
+    "concurrently": "10.0.6",
+    "prettier": "3.9.10",
+    "tsup": "9.0.0",
+    "tsx": "4.23.15",
+    "typescript": "7.0.2",
+    "vite": "8.3.4"
+  }
+}

@@ -1,0 +1,229 @@
+{
+  "all_leads": {
+    "anchored_rows": 1116,
+    "distinct_normalized_company_names": 1076,
+    "repeated_name_groups": 38,
+    "missing_source": 362,
+    "missing_entered_date": 371
+  },
+  "potential": {
+    "anchored_rows": 588,
+    "distinct_normalized_company_names": 548,
+    "repeated_name_groups": 28,
+    "company_name_matches_one_all_leads_row": 540,
+    "company_name_ambiguous_in_all_leads": 44,
+    "company_name_missing_in_all_leads": 4,
+    "missing_company_id_cache": 7,
+    "multi_status_values": 13,
+    "cs_mou_deal_exact": 64
+  },
+  "sales_deals": {
+    "anchored_rows": 79,
+    "missing_planting_date": 29,
+    "missing_value": 1
+  },
+  "configuration": {
+    "Person": {
+      "count": 10
+    },
+    "In/out": {
+      "count": 7,
+      "values": [
+        "Inbound",
+        "Retensi",
+        "Outbound Sales",
+        "Refferal Client",
+        "Refferal Affiliatree",
+        "Lost Deal 2024",
+        "Lost Deal 2025"
+      ]
+    },
+    "Status Reject": {
+      "count": 14,
+      "values": [
+        "Un-identified",
+        "Management",
+        "Waktu Tidak Tepat",
+        "Budget Tidak Sesuai",
+        "Lokasi Tidak Ada",
+        "Produk Tidak Tersedia",
+        "Belum Butuh",
+        "Ketidakcocokan Minat",
+        "Sedang Bermitra Dengan yang Lain",
+        "No Respon",
+        "Ghosting",
+        "Stagnant",
+        "No-Handle",
+        "Move to other ID project"
+      ]
+    },
+    "Rumah Produk": {
+      "count": 12,
+      "values": [
+        "CorporaTree",
+        "CollabolaTree",
+        "Imbangi for B2B",
+        "SustainabiliTree",
+        "EducaTree",
+        "Gabung Aksi",
+        "PublicaTree",
+        "CSR Lite",
+        "Service Prototype",
+        "Additional Request",
+        "New Star",
+        "Reff Claim"
+      ]
+    },
+    "Stage": {
+      "count": 29,
+      "values": [
+        "Pre-Meeting - Cold",
+        "Pre-Meeting - Warm",
+        "Pre-Meeting - Hot",
+        "Pre-Meeting - Lost Deal",
+        "Pre-Meeting - Rejected",
+        "Initial Meeting - Cold",
+        "Initial Meeting - Warm",
+        "Initial Meeting - Hot",
+        "Initial Meeting - Lost Deal",
+        "Initial Meeting - Rejected",
+        "Proposal Sent - Cold",
+        "Proposal Sent - Warm",
+        "Proposal Sent - Hot",
+        "Proposal Sent - Lost Deal",
+        "Proposal Sent - Rejected",
+        "Negotiaton - Warm",
+        "Negotiaton - Hot",
+        "Negotiaton - Lost Deal",
+        "Negotiaton - Rejected",
+        "LOI - Warm",
+        "LOI - Hot",
+        "LOI - Lost Deal",
+        "LOI - Rejected",
+        "CS/MoU - Hot",
+        "CS/MoU - Lost Deal",
+        "CS/MoU - Rejected",
+        "CS/MoU - Deal",
+        "Move to Other Division ",
+        "Feedback"
+      ]
+    },
+    "Status Handle": {
+      "count": 4,
+      "values": [
+        "Move to Sales Closer",
+        "Move to CSS",
+        "Move to PAT",
+        "Lost Deal / Reject"
+      ]
+    },
+    "Closer": {
+      "count": 3
+    },
+    "Sector": {
+      "count": 50,
+      "values": [
+        "Pertanian, Kehutanan & Perikanan",
+        "Pertambangan & Energi",
+        "Manufaktur / Industri Pengolahan",
+        "Konstruksi & Properti",
+        "Perdagangan (Wholesale & Retail)",
+        "Transportasi & Logistik",
+        "Pergudangan",
+        "Akomodasi & Pariwisata",
+        "Makanan & Minuman (F&B)",
+        "Telekomunikasi & Teknologi Informasi",
+        "Media, Periklanan & Kreatif",
+        "Keuangan & Asuransi",
+        "Perbankan",
+        "Investasi & Manajemen Aset",
+        "Fintech",
+        "Pendidikan",
+        "Kesehatan & Farmasi",
+        "Jasa Profesional (Konsultan, Legal, Audit, dll)",
+        "Sumber Daya Manusia (HR & Recruitment)",
+        "Keamanan & Facility Services",
+        "Energi Terbarukan & Lingkungan",
+        "Air Bersih & Pengelolaan Limbah",
+        "Telekomunikasi & Internet Service Provider",
+        "E-Commerce & Marketplace",
+        "Startup & Teknologi Digital",
+        "Otomotif & Transportasi Darat",
+        "Penerbangan & Aviasi",
+        "Maritim & Pelabuhan",
+        "Tekstil & Fashion",
+        "Kecantikan & Personal Care",
+        "Barang Konsumsi (FMCG)",
+        "Elektronik & Peralatan Listrik",
+        "Agribisnis",
+        "Perikanan & Kelautan",
+        "Peternakan",
+        "Organisasi Non-Profit / NGO",
+        "Pemerintahan & BUMN",
+        "Militer & Pertahanan",
+        "Event, Exhibition & MICE",
+        "Olahraga & Hiburan",
+        "Gaming & Esports",
+        "Real Estate & Manajemen Properti",
+        "Riset & Pengembangan (R&D)",
+        "Manufaktur Berat",
+        "Manufaktur Ringan",
+        "Energi & Utilitas",
+        "Supply Chain & Distribusi",
+        "Printing & Publishing",
+        "Telemarketing & Call Center",
+        "Jasa Umum / Lainnya"
+      ]
+    },
+    "Source awal": {
+      "count": 16,
+      "values": [
+        "LinkedIn B2B",
+        "Meta Ads Collaboratree",
+        "Lead Magnet",
+        "Refferal Client",
+        "Refferal AffiliaTree",
+        "Refferal Tim LH",
+        "Event",
+        "Sign in CSR",
+        "Sign in Colla",
+        "Tim Partnership",
+        "Omni",
+        "Move dari Tim LH",
+        "LP Sustain",
+        "DM IG",
+        "Outbound",
+        "Linkedin Ads"
+      ]
+    },
+    "Source Q4": {
+      "count": 24,
+      "values": [
+        "Event / Sponsorship Partnership",
+        "Campaigner / Donatur B2C",
+        "Refferal Inner Circle",
+        "Refferal Magang",
+        "Refferal Client",
+        "Refferal AffiliaTree",
+        "Organic LinkedIn",
+        "Linkedin Ads",
+        "Meta Ads",
+        "Google Ads",
+        "Lead Magnet",
+        "DM Social Media",
+        "Other Marketing Source",
+        "LP Sustain",
+        "BD Outbound",
+        "Sign In Carbon Offset",
+        "Instant Form dari paid ads",
+        "RAB Tools website",
+        "Green Buddy with Dubby",
+        "Green Company Assessment",
+        "DM IG",
+        "Sign In Corpo",
+        "Sign In Colla",
+        "Omni"
+      ]
+    }
+  }
+}

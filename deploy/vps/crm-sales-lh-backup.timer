@@ -1,0 +1,11 @@
+[Unit]
+Description=Check CRM daily backup schedule hourly
+
+[Timer]
+OnCalendar=hourly
+RandomizedDelaySec=120
+Persistent=true
+Unit=crm-sales-lh-backup.service
+
+[Install]
+WantedBy=timers.target

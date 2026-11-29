@@ -1,0 +1,111 @@
+import { pool } from "./db";
+import type { AuthUser } from "./context";
+import { recordFilter } from "./query";
+import { canFinance } from "../shared/permissions";
+import { driveStatus } from "./drive";
+export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
+  const { where, params, modules, f } = await recordFilter(raw, user);
+  const grouped = (
+    await pool.query(
+      `SELECT r.type,r.status,count(*)::int AS count,coalesce(sum(r.amount),0)::text AS value FROM crm_lh.records r WHERE ${where} GROUP BY r.type,r.status ORDER BY r.type,r.status`,
+      params,
+    )
+  ).rows;
+  const people = (
+    await pool.query(
+      `SELECT u.id,u.name,u.role,
+  count(*) FILTER(WHERE r.type='leads')::int AS leads,count(*) FILTER(WHERE r.type='potential')::int AS potential,
+  count(*) FILTER(WHERE r.type='potential' AND r.outcome='won')::int AS won,
+  count(*) FILTER(WHERE r.type='potential' AND r.outcome='lost')::int AS lost,
+  count(*) FILTER(WHERE r.type='potential' AND r.outcome='rejected')::int AS rejected,
+  count(*) FILTER(WHERE r.type='potential' AND r.handover_at IS NOT NULL)::int AS handovers,
+  count(*) FILTER(WHERE r.type='potential' AND r.outcome='open' AND r.sla_due_at<now())::int AS overdue,
+  count(*) FILTER(WHERE h.stagnant)::int AS stagnant,
+  count(*) FILTER(WHERE h.rotten)::int AS rotten,
+  coalesce(sum(r.amount) FILTER(WHERE r.type='deals' AND r.status<>'Cancelled'),0)::text AS won_value,
+  round(avg(extract(epoch FROM r.closed_at-r.entered_at)/3600) FILTER(WHERE r.type='potential' AND r.outcome='won'),1)::text AS avg_cycle_hours
+  FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id LEFT JOIN crm_lh.opportunity_health h ON h.id=r.id WHERE ${where} GROUP BY u.id,u.name,u.role ORDER BY u.name,u.id`,
+      params,
+    )
+  ).rows;
+  const stages = (
+    await pool.query(
+      `SELECT h.from_stage AS stage,count(*)::int AS transitions,round(avg(h.elapsed_seconds)/3600,1)::text AS avg_hours FROM crm_lh.stage_history h JOIN crm_lh.records r ON r.id=h.record_id WHERE ${where} AND h.from_stage IS NOT NULL AND h.from_stage IS DISTINCT FROM h.to_stage GROUP BY h.from_stage ORDER BY h.from_stage`,
+      params,
+    )
+  ).rows;
+  const totals = (
+    await pool.query(
+      `SELECT count(*)::int AS records,count(*) FILTER(WHERE r.type='potential' AND r.outcome='won')::int AS won,count(*) FILTER(WHERE r.type='potential' AND r.outcome='open' AND r.sla_due_at<now())::int AS overdue,coalesce(sum(r.amount) FILTER(WHERE r.type='deals' AND r.status<>'Cancelled'),0)::text AS won_value FROM crm_lh.records r WHERE ${where}`,
+      params,
+    )
+  ).rows[0];
+  let outstanding: string | null = null;
+  if (canFinance(user.role) && user.accountType !== "intern")
+    outstanding = (
+      await pool.query(
+        `SELECT coalesce(sum(r.amount-coalesce(a.settled,0)),0)::text AS value FROM crm_lh.records r LEFT JOIN(SELECT invoice_id,sum(amount) AS settled FROM crm_lh.allocations GROUP BY invoice_id)a ON a.invoice_id=r.id WHERE ${where} AND r.type='receivables' AND r.status IN ('Issued','Partially Paid','Legacy Opening')`,
+        params,
+      )
+    ).rows[0].value;
+  return {
+    filters: f,
+    groups: modules.map((module) => ({
+      module,
+      rows: grouped.filter(
+        (r) => r.type === (module === "tracking" ? "potential" : module),
+      ),
+      total: grouped
+        .filter(
+          (r) => r.type === (module === "tracking" ? "potential" : module),
+        )
+        .reduce((n, r) => n + r.count, 0),
+    })),
+    salespeople: people,
+    stages,
+    totals: { ...totals, outstanding },
+    health: (
+      await pool.query(
+        `SELECT count(*) FILTER(WHERE h.stagnant)::int AS stagnant,count(*) FILTER(WHERE h.rotten)::int AS rotten FROM crm_lh.records r JOIN crm_lh.opportunity_health h ON h.id=r.id WHERE ${where}`,
+        params,
+      )
+    ).rows[0],
+    dateBasis: f.dateField,
+    generatedAt: new Date().toISOString(),
+  };
+}
+export async function dashboardData(user: AuthUser) {
+  const { params, where } = await recordFilter({}, user);
+  const counts = await pool.query(
+    `SELECT r.type,count(*)::int AS n FROM crm_lh.records r WHERE ${where} GROUP BY r.type`,
+    params,
+  );
+  const pending = await pool.query(
+    `SELECT r.*,u.name AS owner_name FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id WHERE ${where} AND r.type IN ('potential','tracking','documents') AND r.outcome='open' AND (r.due_on IS NOT NULL OR r.type='documents' OR r.sla_due_at<now()) ORDER BY r.due_on ASC NULLS LAST,r.updated_at DESC LIMIT 8`,
+    params,
+  );
+  const recent = await pool.query(
+    `SELECT e.id,e.summary,e.action,e.created_at,r.code,r.type,r.id AS record_id,u.name AS actor_name FROM crm_lh.record_events e JOIN crm_lh.records r ON r.id=e.record_id LEFT JOIN crm_lh.users u ON u.id=e.actor_id WHERE ${where} ORDER BY e.created_at DESC LIMIT 7`,
+    params,
+  );
+  const won = await pool.query(
+    `SELECT coalesce(sum(r.amount),0)::text AS amount FROM crm_lh.records r WHERE ${where} AND r.type='deals' AND r.status<>'Cancelled'`,
+    params,
+  );
+  let receivables = null;
+  if (canFinance(user.role) && user.accountType !== "intern")
+    receivables = (
+      await pool.query(
+        `SELECT coalesce(sum(r.amount-coalesce(p.settled,0)),0)::text AS amount FROM crm_lh.records r LEFT JOIN(SELECT invoice_id,sum(amount) AS settled FROM crm_lh.allocations GROUP BY invoice_id)p ON p.invoice_id=r.id WHERE ${where} AND r.type='receivables' AND r.status IN ('Issued','Partially Paid','Legacy Opening')`,
+        params,
+      )
+    ).rows[0].amount;
+  return {
+    counts: Object.fromEntries(counts.rows.map((r) => [r.type, r.n])),
+    pending: pending.rows,
+    recent: recent.rows,
+    wonValue: won.rows[0].amount,
+    receivables,
+    drive: await driveStatus(),
+  };
+}

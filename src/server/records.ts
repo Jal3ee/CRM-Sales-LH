@@ -1,0 +1,1302 @@
+import { randomUUID } from "node:crypto";
+import { withHealth } from "./opportunity-health";
+import { z } from "zod";
+import { pool, tx, type DB } from "./db";
+import { AppError, type AuthUser } from "./context";
+import {
+  canAccessModule,
+  canWriteModule,
+  canFinance,
+  type ModuleKey,
+} from "../shared/permissions";
+import { getModule, type RecordItem } from "../shared/modules";
+import { audit } from "./audit";
+import { setting } from "./settings";
+import { hashToken, toMinor, fromMinor, safeAuditData } from "./security";
+import { actorContext, assertBant, validateMasters } from "./pipeline";
+import { stageTemperature } from "../shared/pipeline";
+export type Actor = { user: AuthUser; requestId: string };
+const prefixes: Record<ModuleKey, string> = {
+  leads: "LD",
+  outbound: "OB",
+  potential: "OPP",
+  tracking: "ACT",
+  ideation: "IDE",
+  bd: "BD",
+  documents: "DOC",
+  deals: "DL",
+  "deal-admin": "ADM",
+  receivables: "INV",
+};
+const positiveAmount = z.string().refine((value) => {
+  try {
+    return toMinor(value) > 0n;
+  } catch {
+    return false;
+  }
+}, "Nominal harus angka positif, maksimal 16 digit dan dua desimal.");
+export async function recordById(
+  id: string,
+  actor: Actor,
+  db: DB = pool,
+  lock = false,
+): Promise<RecordItem> {
+  if (!z.uuid().safeParse(id).success)
+    throw new AppError(404, "NOT_FOUND", "Data tidak ditemukan.");
+  const { rows } = await db.query(
+    `SELECT r.*,u.name AS owner_name FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id WHERE r.id=$1 ${lock ? "FOR UPDATE OF r" : ""}`,
+    [id],
+  );
+  const r = rows[0];
+  if (!r) throw new AppError(404, "NOT_FOUND", "Data tidak ditemukan.");
+  if (!canAccessModule(actor.user.role, r.type))
+    throw new AppError(
+      403,
+      "MODULE_FORBIDDEN",
+      "Role kamu tidak memiliki akses ke modul ini.",
+    );
+  if (
+    actor.user.accountType === "intern" &&
+    (["deals", "deal-admin", "receivables"].includes(r.type) ||
+      (r.owner_id !== actor.user.id && r.created_by !== actor.user.id))
+  )
+    throw new AppError(
+      403,
+      "INTERN_SCOPE",
+      "Akun magang hanya dapat mengakses data operasional miliknya.",
+    );
+  return !lock && r.type === "potential" ? (await withHealth([r], db))[0] : r;
+}
+function canWrite(actor: Actor, type: ModuleKey) {
+  if (!canWriteModule(actor.user.role, type))
+    throw new AppError(
+      403,
+      "WRITE_FORBIDDEN",
+      "Role kamu tidak memiliki izin mengubah data ini.",
+    );
+}
+export async function event(
+  db: DB,
+  actor: Actor,
+  id: string,
+  action: string,
+  summary: string,
+  version: number,
+) {
+  await db.query(
+    "INSERT INTO crm_lh.record_events(id,record_id,actor_id,action,summary,version) VALUES($1,$2,$3,$4,$5,$6)",
+    [randomUUID(), id, actor.user.id, action, summary, version],
+  );
+}
+export async function insertRecord(
+  db: DB,
+  actor: Actor,
+  type: ModuleKey,
+  input: Record<string, any>,
+): Promise<RecordItem> {
+  await actorContext(db, actor, "record.create");
+  if (type === "leads") {
+    const source = String(input.data?.source || "Outbound");
+    const direction = (await import("../shared/crm-fields")).sourceDirection(
+      source,
+      await setting<string[]>("master.sourceDirections", db),
+    );
+    if (!direction)
+      throw new AppError(
+        422,
+        "SOURCE_MAPPING_REQUIRED",
+        "Source belum dipetakan ke In/Out.",
+      );
+    input.data = { ...input.data, source, direction };
+  }
+  if (type === "outbound")
+    input.data = { contactStatus: "Not contacted yet", ...input.data };
+  if (type === "potential") {
+    input.data = {
+      ...input.data,
+      temperature: input.data?.temperature || "Cold",
+      funnel: input.data?.funnel || "Prospect",
+    };
+    delete input.data.enteredOn;
+  }
+
+  const id = randomUUID(),
+    n = (await db.query("SELECT nextval('crm_lh.record_codes') AS n")).rows[0]
+      .n;
+  const r = await db.query(
+    `INSERT INTO crm_lh.records(id,code,type,title,company,status,amount,owner_id,lead_id,opportunity_id,deal_id,due_on,data,created_by) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+    [
+      id,
+      `${prefixes[type]}-${String(n).padStart(5, "0")}`,
+      type,
+      input.title,
+      input.company || "",
+      input.status,
+      input.amount ?? null,
+      input.ownerId || actor.user.id,
+      input.leadId || null,
+      input.opportunityId || null,
+      input.dealId || null,
+      input.dueOn || null,
+      JSON.stringify(input.data || {}),
+      actor.user.id,
+    ],
+  );
+  await event(
+    db,
+    actor,
+    id,
+    "created",
+    `${getModule(type)?.singular || "Data"} dibuat`,
+    1,
+  );
+  await audit(
+    {
+      requestId: actor.requestId,
+      actor: actor.user,
+      action: "record.create",
+      module: type,
+      target: id,
+      detail: { fields: Object.keys(input.data || {}) },
+    },
+    db,
+  );
+  if (input.ownerId && input.ownerId !== actor.user.id)
+    await notify(
+      db,
+      input.ownerId,
+      "Pekerjaan baru",
+      `${getModule(type)?.label}: ${input.title}`,
+      id,
+    );
+  return r.rows[0];
+}
+export async function notify(
+  db: DB,
+  userId: string,
+  title: string,
+  body: string,
+  recordId?: string,
+) {
+  if (!(await setting<boolean>("notifications.enabled", db))) return;
+  await db.query(
+    "INSERT INTO crm_lh.notifications(id,user_id,title,body,record_id) VALUES($1,$2,$3,$4,$5)",
+    [randomUUID(), userId, title, body, recordId || null],
+  );
+}
+function validateInput(type: ModuleKey, input: unknown, partial = false) {
+  const module = getModule(type);
+  if (!module)
+    throw new AppError(404, "MODULE_NOT_FOUND", "Modul tidak ditemukan.");
+  const shape: Record<string, z.ZodType> = {
+    ownerId: z.uuid().optional(),
+    status: z.string().max(100).optional(),
+  };
+  for (const f of module.fields) {
+    let validator: z.ZodType;
+    if (["lead", "potential", "deal"].includes(f.type || ""))
+      validator = z.uuid();
+    else if (f.type === "number")
+      validator = z.string().refine((v) => {
+        try {
+          return toMinor(v) >= 0n;
+        } catch {
+          return false;
+        }
+      }, "Format nilai uang tidak valid.");
+    else if (f.type === "date") validator = z.iso.date();
+    else if (f.type === "products")
+      validator = z.array(z.string().max(120)).max(30);
+    else if (f.type === "select" && f.options)
+      validator = z
+        .string()
+        .refine((v) => f.options?.includes(v), "Pilihan tidak valid.");
+    else if (f.type === "email") validator = z.email();
+    else
+      validator = z
+        .string()
+        .trim()
+        .min(f.required ? 1 : 0)
+        .max(f.type === "textarea" ? 10000 : 500);
+    shape[f.key] = !f.required
+      ? z.preprocess(
+          (v) => (v === "" ? null : v),
+          validator.nullable().optional(),
+        )
+      : partial
+        ? validator.optional()
+        : validator;
+  }
+  if (partial) shape.version = z.number().int().positive();
+  return z.object(shape).strict().parse(input) as Record<string, any>;
+}
+async function enrich(
+  db: DB,
+  actor: Actor,
+  type: ModuleKey,
+  input: Record<string, any>,
+) {
+  const data = { ...input };
+  delete data.version;
+  delete data.status;
+  delete data.ownerId;
+  const result: Record<string, any> = { ...input, data };
+  if (
+    input.ownerId &&
+    !(
+      await db.query(
+        "SELECT 1 FROM crm_lh.users WHERE id=$1 AND active=true AND (access_expires_at IS NULL OR access_expires_at>now())",
+        [input.ownerId],
+      )
+    ).rowCount
+  )
+    throw new AppError(
+      422,
+      "OWNER_INVALID",
+      "PIC tidak aktif atau tidak ditemukan.",
+    );
+  if (input.leadId) {
+    const lead = await recordById(input.leadId, actor, db);
+    if (lead.type !== "leads" || lead.archived_at)
+      throw new AppError(422, "LEAD_INVALID", "Pilih data dari All Leads.");
+    result.company = lead.company;
+    result.data = { ...lead.data, ...data };
+  }
+  if (input.opportunityId) {
+    const o = await recordById(input.opportunityId, actor, db);
+    if (o.type !== "potential" || o.archived_at)
+      throw new AppError(
+        422,
+        "OPPORTUNITY_INVALID",
+        "Pilih Potential yang valid.",
+      );
+    result.company = o.company;
+    result.leadId = o.lead_id;
+  }
+  if (input.dealId) {
+    const deal = await recordById(input.dealId, actor, db);
+    if (
+      deal.type !== "deals" ||
+      deal.status === "Cancelled" ||
+      deal.archived_at
+    )
+      throw new AppError(422, "DEAL_INVALID", "Pilih deal aktif.");
+    result.company = deal.company;
+    result.leadId = deal.lead_id;
+    result.opportunityId = deal.opportunity_id;
+  }
+  if (type === "leads" || type === "outbound") result.title = input.company;
+  if (type === "potential" && input.products) {
+    const products = await setting<string[]>("master.products", db);
+    if (input.products.some((p: string) => !products.includes(p)))
+      throw new AppError(
+        422,
+        "PRODUCT_INVALID",
+        "Produk tidak tersedia dalam master data.",
+      );
+  }
+  return result;
+}
+export async function createRecord(
+  type: ModuleKey,
+  raw: unknown,
+  actor: Actor,
+) {
+  canWrite(actor, type);
+  if (["deals", "deal-admin"].includes(type))
+    throw new AppError(
+      422,
+      "WORKFLOW_REQUIRED",
+      "Data ini dibuat melalui alur Sales Deal.",
+    );
+  const input = validateInput(type, {
+    ...(type === "potential"
+      ? { funnel: "Prospect", temperature: "Cold" }
+      : type === "outbound"
+        ? { contactStatus: "Not contacted yet" }
+        : {}),
+    ...(raw as any),
+  });
+  return tx(async (db) => {
+    if (
+      actor.user.accountType === "intern" &&
+      (["deals", "deal-admin", "receivables"].includes(type) ||
+        (input.ownerId && input.ownerId !== actor.user.id))
+    )
+      throw new AppError(
+        403,
+        "INTERN_SCOPE",
+        "Akun magang tidak dapat membuat / menugaskan data tersebut.",
+      );
+    await validateMasters(db, type, input);
+    const data = await enrich(db, actor, type, input),
+      statuses =
+        type === "potential"
+          ? await setting<string[]>("pipeline.stages", db)
+          : getModule(type)!.statuses;
+    data.status =
+      input.status && statuses.includes(input.status)
+        ? input.status
+        : statuses[0];
+    if (input.status && !statuses.includes(input.status))
+      throw new AppError(422, "STAGE_INVALID", "Tahap tidak tersedia.");
+    if (
+      type === "potential" &&
+      ["Warm", "Hot"].includes(data.data?.temperature)
+    )
+      assertBant({ amount: data.amount, data: data.data });
+    if (type === "tracking") data.status = "Selesai";
+    if (type === "receivables" && (!data.amount || toMinor(data.amount) <= 0n))
+      throw new AppError(
+        422,
+        "AMOUNT_INVALID",
+        "Nilai tagihan harus lebih dari nol.",
+      );
+    const row = await insertRecord(db, actor, type, data);
+    if (type === "receivables")
+      await db.query(
+        "INSERT INTO crm_lh.invoices(record_id,invoice_number) VALUES($1,$2)",
+        [row.id, input.invoiceNumber],
+      );
+    if (type === "tracking") {
+      const p = await recordById(data.opportunityId, actor, db, true);
+      if (p.outcome !== "open" || p.archived_at)
+        throw new AppError(
+          422,
+          "OPPORTUNITY_CLOSED",
+          "Potential sudah ditutup.",
+        );
+      const configuredStages = await setting<string[]>("pipeline.stages", db);
+      if (
+        input.stageUpdate &&
+        configuredStages.indexOf(input.stageUpdate) <
+          configuredStages.indexOf(p.status) &&
+        String(input.notes || "").trim().length < 5
+      )
+        throw new AppError(
+          422,
+          "REASON_REQUIRED",
+          "Isi catatan alasan sebelum kembali ke tahap sebelumnya.",
+        );
+      if (input.stageUpdate && !configuredStages.includes(input.stageUpdate))
+        throw new AppError(
+          422,
+          "STAGE_INVALID",
+          "Tahap Potential tidak tersedia.",
+        );
+      const occurredOn =
+        input.occurredOn ||
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: await setting<string>("workspace.timezone", db),
+        }).format(new Date());
+      if (
+        occurredOn >
+        new Intl.DateTimeFormat("en-CA", {
+          timeZone: await setting<string>("workspace.timezone", db),
+        }).format(new Date())
+      )
+        throw new AppError(
+          422,
+          "ACTIVITY_FUTURE",
+          "Aktivitas selesai tidak dapat bertanggal di masa depan. Gunakan tanggal tindak lanjut untuk rencana berikutnya.",
+        );
+      const last: Record<string, unknown> = {
+        ...p.data,
+        temperature: input.stageUpdate
+          ? stageTemperature(
+              input.stageUpdate,
+              String(p.data.temperature || "Cold"),
+            )
+          : p.data.temperature || "Cold",
+        nextAction: input.nextAction || p.data.nextAction,
+        lastMeaningfulActivityAt: new Date().toISOString(),
+      };
+      if (["Warm", "Hot"].includes(String(last.temperature)))
+        assertBant({ amount: p.amount, data: last });
+      await actorContext(
+        db,
+        actor,
+        "tracking.activity",
+        input.notes || input.title,
+      );
+      await db.query(
+        "UPDATE crm_lh.records SET data=$1,due_on=coalesce($2,due_on),status=$3,version=version+1,updated_at=now() WHERE id=$4",
+        [
+          JSON.stringify(last),
+          input.dueOn || null,
+          input.stageUpdate || p.status,
+          p.id,
+        ],
+      );
+      await event(db, actor, p.id, "activity", input.title, p.version + 1);
+    }
+    return row;
+  });
+}
+export async function updateRecord(id: string, raw: unknown, actor: Actor) {
+  return tx(async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    canWrite(actor, r.type);
+    if (["deals", "deal-admin", "receivables"].includes(r.type))
+      throw new AppError(
+        422,
+        "COMMAND_REQUIRED",
+        "Gunakan tindakan khusus untuk mengubah data ini.",
+      );
+    if (r.type === "potential" && r.outcome !== "open")
+      throw new AppError(
+        422,
+        "OPPORTUNITY_CLOSED",
+        "Potential sudah ditutup. Histori tetap tersedia.",
+      );
+    const input = validateInput(r.type, raw, true);
+    if (r.type === "potential" && input.status && input.status !== r.status)
+      throw new AppError(
+        422,
+        "STAGE_COMMAND_REQUIRED",
+        "Perpindahan tahap dilakukan melalui Leads Tracking agar alasan dan riwayat lengkap.",
+      );
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum mengedit.",
+      );
+    if (
+      actor.user.accountType === "intern" &&
+      input.ownerId &&
+      input.ownerId !== actor.user.id
+    )
+      throw new AppError(
+        403,
+        "INTERN_SCOPE",
+        "Magang tidak dapat melakukan handover.",
+      );
+    await validateMasters(db, r.type, input, r.data);
+    await actorContext(db, actor, "record.edit");
+    if (
+      input.ownerId &&
+      !(
+        await db.query(
+          "SELECT 1 FROM crm_lh.users WHERE id=$1 AND active AND (access_expires_at IS NULL OR access_expires_at>now())",
+          [input.ownerId],
+        )
+      ).rowCount
+    )
+      throw new AppError(
+        422,
+        "OWNER_INVALID",
+        "PIC tidak aktif atau tidak ditemukan.",
+      );
+    if (input.version !== r.version)
+      throw new AppError(
+        409,
+        "VERSION_CONFLICT",
+        "Data diperbarui oleh anggota tim lain. Muat ulang sebelum menyimpan.",
+      );
+    for (const field of ["leadId", "opportunityId", "dealId"])
+      if (
+        input[field] &&
+        input[field] !==
+          (
+            {
+              leadId: r.lead_id,
+              opportunityId: r.opportunity_id,
+              dealId: r.deal_id,
+            } as any
+          )[field]
+      )
+        throw new AppError(
+          422,
+          "RELATION_IMMUTABLE",
+          "Hubungan data tidak dapat dipindahkan lewat edit biasa.",
+        );
+    const allowed =
+      r.type === "potential"
+        ? await setting<string[]>("pipeline.stages", db)
+        : getModule(r.type)!.statuses;
+    if (
+      input.status &&
+      input.status !== r.status &&
+      !allowed.includes(input.status)
+    )
+      throw new AppError(422, "STATUS_INVALID", "Status tidak valid.");
+    if (r.type === "documents" && input.status === "Completed") {
+      const files = await db.query(
+        "SELECT 1 FROM crm_lh.files WHERE record_id=$1",
+        [r.id],
+      );
+      if (!files.rowCount)
+        throw new AppError(
+          422,
+          "DOCUMENT_OUTPUT_REQUIRED",
+          "Unggah hasil dokumen ke Google Drive sebelum menyelesaikan request.",
+        );
+    }
+    const data = { ...r.data };
+    for (const [k, v] of Object.entries(input))
+      if (!["version", "status", "ownerId"].includes(k) && v !== undefined)
+        data[k] = v;
+    if (r.type === "potential" && input.status && input.status !== r.status)
+      data.temperature = stageTemperature(
+        input.status,
+        String(data.temperature || "Cold"),
+      );
+    if (
+      r.type === "potential" &&
+      ["Warm", "Hot"].includes(String(data.temperature))
+    )
+      assertBant({
+        amount: Object.hasOwn(input, "amount") ? input.amount : r.amount,
+        data,
+      });
+    const updated = await db.query(
+      `UPDATE crm_lh.records SET title=$1,company=$2,status=$3,amount=$4,owner_id=$5,due_on=$6,data=$7,version=version+1,updated_at=now() WHERE id=$8 RETURNING *`,
+      [
+        input.title ||
+          (["leads", "outbound"].includes(r.type)
+            ? input.company
+            : undefined) ||
+          r.title,
+        input.company || r.company,
+        input.status || r.status,
+        Object.hasOwn(input, "amount") ? input.amount : r.amount,
+        input.ownerId || r.owner_id,
+        Object.hasOwn(input, "dueOn") ? input.dueOn : r.due_on,
+        JSON.stringify(data),
+        r.id,
+      ],
+    );
+    if (r.type === "leads" && input.company && input.company !== r.company) {
+      const propagated = await db.query(
+        "UPDATE crm_lh.records SET company=$1,version=version+1,updated_at=now() WHERE lead_id=$2 AND type NOT IN ('deals','deal-admin','receivables') RETURNING id,version",
+        [input.company, r.id],
+      );
+      for (const child of propagated.rows)
+        await event(
+          db,
+          actor,
+          child.id,
+          "master.updated",
+          "Identitas perusahaan diperbarui dari All Leads",
+          child.version,
+        );
+      await audit(
+        {
+          requestId: actor.requestId,
+          actor: actor.user,
+          action: "lead.master.propagate",
+          module: "leads",
+          target: r.id,
+          detail: { affected: propagated.rowCount },
+        },
+        db,
+      );
+    }
+    await event(
+      db,
+      actor,
+      r.id,
+      "updated",
+      input.status && input.status !== r.status
+        ? `Status: ${r.status} → ${input.status}`
+        : "Informasi diperbarui",
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "record.update",
+        module: r.type,
+        target: r.id,
+        detail: {
+          before: safeAuditData(r.data),
+          after: safeAuditData(data),
+          statusBefore: r.status,
+          statusAfter: input.status || r.status,
+        },
+      },
+      db,
+    );
+    if (input.ownerId && input.ownerId !== r.owner_id)
+      await notify(db, input.ownerId, "Assignment diperbarui", r.title, r.id);
+    if (r.type === "documents" && input.status === "Completed")
+      await notify(
+        db,
+        r.created_by as unknown as string,
+        "Dokumen selesai",
+        r.title,
+        r.id,
+      );
+    return updated.rows[0];
+  });
+}
+export async function idempotent<T>(
+  actor: Actor,
+  scope: string,
+  key: string,
+  body: unknown,
+  fn: (db: DB) => Promise<T>,
+): Promise<T> {
+  if (!z.uuid().safeParse(key).success)
+    throw new AppError(
+      422,
+      "IDEMPOTENCY_REQUIRED",
+      "Kunci aksi tidak valid. Muat ulang dan coba lagi.",
+    );
+  const hash = hashToken(JSON.stringify(body));
+  return tx(async (db) => {
+    await db.query(
+      "INSERT INTO crm_lh.command_keys(actor_id,key,scope,payload_hash) VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING",
+      [actor.user.id, key, scope, hash],
+    );
+    const { rows } = await db.query(
+      "SELECT * FROM crm_lh.command_keys WHERE actor_id=$1 AND key=$2 AND scope=$3 FOR UPDATE",
+      [actor.user.id, key, scope],
+    );
+    if (rows[0].payload_hash !== hash)
+      throw new AppError(
+        409,
+        "KEY_PAYLOAD_MISMATCH",
+        "Kunci aksi sudah dipakai untuk data berbeda.",
+      );
+    if (rows[0].result) return rows[0].result as T;
+    const result = await fn(db);
+    await db.query(
+      "UPDATE crm_lh.command_keys SET result=$1 WHERE actor_id=$2 AND key=$3 AND scope=$4",
+      [JSON.stringify(result), actor.user.id, key, scope],
+    );
+    return result;
+  });
+}
+export async function promoteRecord(
+  id: string,
+  target: ModuleKey,
+  title: string,
+  actor: Actor,
+  key: string,
+) {
+  return idempotent(
+    actor,
+    `promote:${id}`,
+    key,
+    { target, title },
+    async (db) => {
+      const r = await recordById(id, actor, db, true);
+      if (r.archived_at)
+        throw new AppError(
+          422,
+          "RECORD_ARCHIVED",
+          "Pulihkan data sebelum melanjutkan proses.",
+        );
+      canWrite(actor, r.type);
+      canWrite(actor, target);
+      const valid =
+        (r.type === "outbound" && target === "leads") ||
+        (r.type === "leads" &&
+          ["potential", "ideation", "bd"].includes(target)) ||
+        (["ideation", "bd"].includes(r.type) && target === "potential");
+      if (!valid)
+        throw new AppError(
+          422,
+          "TRANSITION_INVALID",
+          "Perpindahan ini tidak diperbolehkan.",
+        );
+      if (r.type === "outbound" && r.lead_id)
+        return recordById(r.lead_id, actor, db);
+      if (["ideation", "bd"].includes(r.type) && r.opportunity_id)
+        return recordById(r.opportunity_id, actor, db);
+      const leadId = r.type === "leads" ? r.id : r.lead_id;
+      const stages =
+        target === "potential"
+          ? await setting<string[]>("pipeline.stages", db)
+          : getModule(target)!.statuses;
+      const created = await insertRecord(db, actor, target, {
+        amount: r.amount,
+        company: r.company,
+        title:
+          target === "leads"
+            ? r.company
+            : title || `${r.company} / ${getModule(target)!.label}`,
+        status: stages[0],
+        leadId,
+        data: { ...r.data, originRecordId: r.id },
+        ownerId: r.owner_id,
+      });
+      if (r.type === "outbound")
+        await db.query(
+          "UPDATE crm_lh.records SET lead_id=$1,version=version+1,updated_at=now() WHERE id=$2",
+          [created.id, r.id],
+        );
+      if (["ideation", "bd"].includes(r.type))
+        await db.query(
+          "UPDATE crm_lh.records SET opportunity_id=$1,version=version+1,updated_at=now() WHERE id=$2",
+          [created.id, r.id],
+        );
+      await event(
+        db,
+        actor,
+        r.id,
+        "promoted",
+        `Terhubung ke ${created.code}`,
+        r.version + 1,
+      );
+      return created;
+    },
+  );
+}
+export async function won(id: string, raw: unknown, actor: Actor, key: string) {
+  if (!["Lead", "Manager"].includes(actor.user.role))
+    throw new AppError(
+      403,
+      "WON_FORBIDDEN",
+      "Hanya Lead atau Manager yang dapat menyetujui deal.",
+    );
+  const body = z
+    .object({
+      version: z.number().int(),
+      amount: positiveAmount,
+      proof: z.string().trim().min(5).max(2000),
+      dealOn: z.iso.date(),
+      scope: z.string().trim().min(5).max(10000),
+      plantingOn: z.iso.date().optional(),
+    })
+    .parse(raw);
+  if (toMinor(body.amount) <= 0n)
+    throw new AppError(
+      422,
+      "AMOUNT_INVALID",
+      "Nilai deal harus lebih dari nol.",
+    );
+  return idempotent(actor, `won:${id}`, key, body, async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    if (r.type !== "potential")
+      throw new AppError(422, "POTENTIAL_REQUIRED", "Pilih Potential.");
+    const existing = await db.query(
+      "SELECT * FROM crm_lh.records WHERE opportunity_id=$1 AND type='deals'",
+      [id],
+    );
+    if (existing.rowCount) return existing.rows[0];
+    if (r.version !== body.version)
+      throw new AppError(
+        409,
+        "VERSION_CONFLICT",
+        "Potential sudah berubah. Tinjau data terbaru.",
+      );
+    if (r.outcome !== "open")
+      throw new AppError(422, "OPPORTUNITY_CLOSED", "Potential sudah ditutup.");
+    if (!Array.isArray(r.data.products) || !r.data.products.length)
+      throw new AppError(
+        422,
+        "PRODUCT_REQUIRED",
+        "Lengkapi produk pada Potential terlebih dahulu.",
+      );
+    assertBant(r);
+    await actorContext(db, actor, "tracking.deal", "Deal disetujui");
+    const deal = await insertRecord(db, actor, "deals", {
+      title: r.title,
+      company: r.company,
+      status: "Active",
+      amount: body.amount,
+      leadId: r.lead_id,
+      opportunityId: r.id,
+      ownerId: r.owner_id,
+      data: {
+        ...r.data,
+        ...body,
+        billingPlan: { status: "Draft", terms: [] },
+        commercialSnapshot: {
+          company: r.company,
+          products: r.data.products,
+          amount: body.amount,
+        },
+      },
+    });
+    const required = await setting<string[]>("documents.requiredChecklist", db);
+    await insertRecord(db, actor, "deal-admin", {
+      title: r.title,
+      company: r.company,
+      status: "Belum Lengkap",
+      leadId: r.lead_id,
+      opportunityId: r.id,
+      dealId: deal.id,
+      data: {
+        checklist: required.map((label) => ({
+          label,
+          required: true,
+          status: "pending",
+          reason: "",
+        })),
+      },
+    });
+    await actorContext(db, actor, "tracking.deal", "Deal disetujui");
+    await db.query(
+      "UPDATE crm_lh.records SET outcome='won',data=$2,version=version+1,updated_at=now() WHERE id=$1",
+      [
+        r.id,
+        JSON.stringify({
+          ...r.data,
+          temperature: "Hot",
+          previousOpenStage: r.status,
+        }),
+      ],
+    );
+    await event(
+      db,
+      actor,
+      r.id,
+      "won",
+      `Deal ${deal.code} disetujui`,
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "opportunity.won",
+        module: "potential",
+        target: id,
+        detail: { dealId: deal.id, amount: body.amount },
+      },
+      db,
+    );
+    const recipients = await db.query(
+      "SELECT id FROM crm_lh.users WHERE active AND role IN ('Lead','Admin','Analyst','Manager')",
+    );
+    for (const u of recipients.rows)
+      await notify(
+        db,
+        u.id,
+        "Deal baru siap ditangani",
+        `${deal.code} · ${r.company}`,
+        deal.id,
+      );
+    return deal;
+  });
+}
+export async function closePotential(id: string, raw: unknown, actor: Actor) {
+  const b = z
+    .object({
+      version: z.number().int(),
+      outcome: z.enum(["lost", "rejected", "transferred", "open"]),
+      reason: z.string().trim().min(5).max(1000),
+      category: z.string().trim().max(120).optional(),
+    })
+    .parse(raw);
+  return tx(async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    canWrite(actor, r.type);
+    if (r.type !== "potential" || r.outcome === "won")
+      throw new AppError(
+        422,
+        "TRANSITION_INVALID",
+        "Status ini tidak dapat diubah lewat tindakan tersebut.",
+      );
+    if (b.outcome === "open" && !["Lead", "Manager"].includes(actor.user.role))
+      throw new AppError(
+        403,
+        "REOPEN_FORBIDDEN",
+        "Reopen memerlukan Lead atau Manager.",
+      );
+    if (r.version !== b.version)
+      throw new AppError(409, "VERSION_CONFLICT", "Data sudah berubah.");
+    if (
+      b.category &&
+      !(await setting<string[]>("master.lossReasons", db)).includes(b.category)
+    )
+      throw new AppError(
+        422,
+        "MASTER_INVALID",
+        "Pilih kategori penutupan dari Configuration.",
+      );
+    const data: Record<string, unknown> = {
+      ...r.data,
+      closureReason: b.reason,
+      closureCategory: b.category || "Lainnya",
+      ...(r.outcome === "open" ? { previousOpenStage: r.status } : {}),
+    };
+    if (["lost", "rejected"].includes(b.outcome) && !b.category)
+      throw new AppError(
+        422,
+        "CATEGORY_REQUIRED",
+        "Pilih kategori Lost / Rejected dari Configuration.",
+      );
+    if (b.outcome === "open") {
+      data.previousOpenStage = "Pre-Meeting";
+      data.temperature = "Cold";
+    }
+    await actorContext(db, actor, "tracking.outcome", b.reason);
+    const updated = await db.query(
+      "UPDATE crm_lh.records SET outcome=$1,data=$2,version=version+1,updated_at=now() WHERE id=$3 RETURNING *",
+      [b.outcome, JSON.stringify(data), id],
+    );
+    await event(
+      db,
+      actor,
+      id,
+      "outcome",
+      `Outcome: ${b.outcome}`,
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "opportunity.close",
+        module: "potential",
+        target: id,
+        detail: { outcome: b.outcome },
+      },
+      db,
+    );
+    return updated.rows[0];
+  });
+}
+export async function updateChecklist(id: string, raw: unknown, actor: Actor) {
+  const b = z
+    .object({
+      version: z.number().int(),
+      checklist: z
+        .array(
+          z.object({
+            label: z.string().min(1).max(200),
+            required: z.boolean(),
+            status: z.enum(["pending", "completed", "not_applicable"]),
+            reason: z.string().max(2000),
+          }),
+        )
+        .max(100),
+    })
+    .parse(raw);
+  if (!canFinance(actor.user.role) || actor.user.role === "Analyst")
+    throw new AppError(
+      403,
+      "WRITE_FORBIDDEN",
+      "Tidak memiliki izin mengubah checklist.",
+    );
+  if (
+    b.checklist.some(
+      (i) => i.status === "not_applicable" && i.reason.trim().length < 3,
+    )
+  )
+    throw new AppError(
+      422,
+      "NA_REASON_REQUIRED",
+      "Isi alasan untuk dokumen yang tidak berlaku.",
+    );
+  return tx(async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    if (r.type !== "deal-admin")
+      throw new AppError(
+        422,
+        "ADMIN_CASE_REQUIRED",
+        "Bukan kasus administrasi.",
+      );
+    if (r.version !== b.version)
+      throw new AppError(409, "VERSION_CONFLICT", "Checklist sudah berubah.");
+    const req = b.checklist.filter(
+        (i) => i.required && i.status !== "not_applicable",
+      ),
+      done = req.filter((i) => i.status === "completed").length;
+    const status =
+      req.length > 0 && done === req.length
+        ? "Lengkap"
+        : done > 0
+          ? "Dalam Proses"
+          : "Belum Lengkap";
+    const updated = await db.query(
+      "UPDATE crm_lh.records SET data=$1,status=$2,version=version+1,updated_at=now() WHERE id=$3 RETURNING *",
+      [JSON.stringify({ ...r.data, checklist: b.checklist }), status, id],
+    );
+    await event(
+      db,
+      actor,
+      id,
+      "checklist",
+      "Checklist dokumen diperbarui",
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "admin.checklist",
+        module: "deal-admin",
+        target: id,
+        detail: { required: req.length, completed: done },
+      },
+      db,
+    );
+    return updated.rows[0];
+  });
+}
+export async function balance(db: DB, id: string) {
+  const r = await db.query(
+    "SELECT coalesce(sum(amount),0)::text AS settled FROM crm_lh.allocations WHERE invoice_id=$1",
+    [id],
+  );
+  return r.rows[0].settled as string;
+}
+export async function issueInvoice(id: string, actor: Actor, key: string) {
+  canWrite(actor, "receivables");
+  return idempotent(actor, `issue:${id}`, key, {}, async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    if (
+      r.type !== "receivables" ||
+      r.status !== "Draft" ||
+      !r.due_on ||
+      !r.amount ||
+      toMinor(r.amount) <= 0n
+    )
+      throw new AppError(
+        422,
+        "INVOICE_INVALID",
+        "Tagihan tidak dapat diterbitkan. Periksa status, nilai, dan jatuh tempo.",
+      );
+    const deal = await recordById(r.deal_id!, actor, db, true);
+    const current = await db.query(
+      "SELECT coalesce(sum(amount),0)::text AS n FROM crm_lh.records WHERE deal_id=$1 AND type='receivables' AND status NOT IN ('Draft','Void')",
+      [deal.id],
+    );
+    if (toMinor(current.rows[0].n) + toMinor(r.amount) > toMinor(deal.amount!))
+      throw new AppError(
+        422,
+        "TERMS_EXCEED_DEAL",
+        "Total tagihan melebihi nilai kesepakatan.",
+      );
+    const issuedOn = new Intl.DateTimeFormat("en-CA", {
+      timeZone: await setting<string>("workspace.timezone", db),
+    }).format(new Date());
+    await db.query(
+      "UPDATE crm_lh.invoices SET issued_on=$1 WHERE record_id=$2",
+      [issuedOn, id],
+    );
+    const updated = await db.query(
+      "UPDATE crm_lh.records SET status='Issued',version=version+1,updated_at=now() WHERE id=$1 RETURNING *",
+      [id],
+    );
+    await event(
+      db,
+      actor,
+      id,
+      "invoice.issued",
+      "Tagihan diterbitkan",
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "invoice.issue",
+        module: "receivables",
+        target: id,
+      },
+      db,
+    );
+    return updated.rows[0];
+  });
+}
+export async function receivePayment(
+  id: string,
+  raw: unknown,
+  actor: Actor,
+  key: string,
+) {
+  canWrite(actor, "receivables");
+  const b = z
+    .object({
+      amount: positiveAmount,
+      reference: z.string().trim().min(3).max(200),
+      receivedOn: z.iso.date(),
+      evidenceFileId: z.uuid().optional(),
+    })
+    .parse(raw);
+  if (toMinor(b.amount) <= 0n)
+    throw new AppError(
+      422,
+      "AMOUNT_INVALID",
+      "Pembayaran harus lebih dari nol.",
+    );
+  return idempotent(actor, `payment:${id}`, key, b, async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum melanjutkan proses.",
+      );
+    if (
+      r.type !== "receivables" ||
+      !["Issued", "Partially Paid"].includes(r.status)
+    )
+      throw new AppError(
+        422,
+        "INVOICE_NOT_OPEN",
+        "Tagihan belum terbit atau sudah ditutup.",
+      );
+    const outstanding = toMinor(r.amount!) - toMinor(await balance(db, id));
+    if (toMinor(b.amount) > outstanding)
+      throw new AppError(
+        422,
+        "OVERPAYMENT",
+        "Pembayaran melebihi sisa tagihan.",
+      );
+    if (b.evidenceFileId) {
+      const file = await db.query(
+        "SELECT 1 FROM crm_lh.files WHERE id=$1 AND record_id IN ($2,$3)",
+        [b.evidenceFileId, id, r.deal_id],
+      );
+      if (!file.rowCount)
+        throw new AppError(
+          422,
+          "EVIDENCE_INVALID",
+          "Bukti pembayaran tidak terhubung ke tagihan/deal ini.",
+        );
+    }
+    const paymentId = randomUUID();
+    await db.query(
+      "INSERT INTO crm_lh.payments(id,reference,amount,received_on,evidence_file_id,actor_id) VALUES($1,$2,$3,$4,$5,$6)",
+      [
+        paymentId,
+        b.reference,
+        b.amount,
+        b.receivedOn,
+        b.evidenceFileId || null,
+        actor.user.id,
+      ],
+    );
+    await db.query(
+      "INSERT INTO crm_lh.allocations(id,payment_id,invoice_id,amount,actor_id) VALUES($1,$2,$3,$4,$5)",
+      [randomUUID(), paymentId, id, b.amount, actor.user.id],
+    );
+    const status =
+      toMinor(b.amount) === outstanding ? "Paid" : "Partially Paid";
+    await db.query(
+      "UPDATE crm_lh.records SET status=$1,version=version+1,updated_at=now() WHERE id=$2",
+      [status, id],
+    );
+    await event(
+      db,
+      actor,
+      id,
+      "payment.verified",
+      `Pembayaran terverifikasi: Rp${b.amount}`,
+      r.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "payment.verify",
+        module: "receivables",
+        target: id,
+        detail: { paymentId, amount: b.amount },
+      },
+      db,
+    );
+    return { paymentId, status };
+  });
+}
+export async function reverseAllocation(
+  id: string,
+  raw: unknown,
+  actor: Actor,
+  key: string,
+) {
+  canWrite(actor, "receivables");
+  const b = z.object({ reason: z.string().trim().min(5).max(1000) }).parse(raw);
+  return idempotent(actor, `reverse:${id}`, key, b, async (db) => {
+    const found = await db.query(
+      "SELECT * FROM crm_lh.allocations WHERE id=$1",
+      [id],
+    );
+    const a = found.rows[0];
+    if (!a || a.reversal_of)
+      throw new AppError(
+        404,
+        "ALLOCATION_NOT_FOUND",
+        "Alokasi tidak ditemukan.",
+      );
+    await db.query("SELECT id FROM crm_lh.payments WHERE id=$1 FOR UPDATE", [
+      a.payment_id,
+    ]);
+    const invoice = await recordById(a.invoice_id, actor, db, true);
+    if (
+      (
+        await db.query(
+          "SELECT 1 FROM crm_lh.allocations WHERE reversal_of=$1",
+          [id],
+        )
+      ).rowCount
+    )
+      throw new AppError(409, "ALREADY_REVERSED", "Pembayaran sudah dibalik.");
+    await db.query(
+      "INSERT INTO crm_lh.allocations(id,payment_id,invoice_id,amount,reversal_of,reason,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7)",
+      [
+        randomUUID(),
+        a.payment_id,
+        a.invoice_id,
+        fromMinor(-toMinor(a.amount)),
+        id,
+        b.reason,
+        actor.user.id,
+      ],
+    );
+    const settled = toMinor(await balance(db, a.invoice_id));
+    await db.query(
+      "UPDATE crm_lh.records SET status=$1,version=version+1,updated_at=now() WHERE id=$2",
+      [settled === 0n ? "Issued" : "Partially Paid", a.invoice_id],
+    );
+    await event(
+      db,
+      actor,
+      invoice.id,
+      "payment.reversed",
+      "Koreksi pembayaran tercatat",
+      invoice.version + 1,
+    );
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "payment.reverse",
+        module: "receivables",
+        target: invoice.id,
+        detail: { allocationId: id },
+      },
+      db,
+    );
+    return { ok: true };
+  });
+}
