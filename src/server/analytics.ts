@@ -50,7 +50,20 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
     ).rows[0].value;
   const weeklyRows = (
     await pool.query(
-      `WITH base AS (
+      `WITH week_series AS (
+        SELECT
+          d::date AS w_start,
+          (d + interval '6 days')::date AS w_end,
+          extract(isoyear FROM d)::int AS wy,
+          to_char(d, '"W"IW') AS wk,
+          to_char(d, 'IYYY-"W"IW') AS week_key
+        FROM generate_series(
+          date_trunc('week', (now() AT TIME ZONE 'Asia/Makassar'))::date - interval '6 weeks',
+          date_trunc('week', (now() AT TIME ZONE 'Asia/Makassar'))::date,
+          interval '1 week'
+        ) AS d
+      ),
+      base AS (
         SELECT
           r.*,
           coalesce(r.entered_week_year, extract(isoyear FROM r.entered_at AT TIME ZONE 'Asia/Makassar')::int) AS wy,
@@ -123,33 +136,33 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
       ),
       weekly_agg AS (
         SELECT
-          week_key,
-          wy AS week_year,
-          wk AS week_code,
-          min((entered_at AT TIME ZONE 'Asia/Makassar')::date)::text AS week_start,
-          max((entered_at AT TIME ZONE 'Asia/Makassar')::date)::text AS week_end,
-          coalesce(sum(amount) FILTER(WHERE type='deals' AND status<>'Cancelled'),0)::text AS total_deal_value,
-          count(*) FILTER(WHERE type='deals' AND status<>'Cancelled')::int AS total_deals,
-          coalesce(round(avg(amount) FILTER(WHERE type='deals' AND status<>'Cancelled'),2),0)::text AS avg_deal_value,
-          count(*) FILTER(WHERE type='potential')::int AS total_potentials,
-          count(*) FILTER(WHERE type='potential' AND outcome='won')::int AS won_count,
-          count(*) FILTER(WHERE type='potential' AND outcome='lost')::int AS lost_count,
-          count(*) FILTER(WHERE type='potential' AND outcome='rejected')::int AS rejected_outcome_count,
-          count(*) FILTER(WHERE type='potential' AND outcome='open')::int AS active_opportunities,
-          count(*) FILTER(WHERE type='potential' AND outcome='open' AND is_ideal_crm)::int AS compliant_active_opportunities,
-          count(*) FILTER(WHERE type='potential' AND is_ideal_crm)::int AS compliant_all_potentials,
+          ws.week_key,
+          ws.wy AS week_year,
+          ws.wk AS week_code,
+          ws.w_start::text AS week_start,
+          ws.w_end::text AS week_end,
+          coalesce(sum(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),0)::text AS total_deal_value,
+          count(c.id) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled')::int AS total_deals,
+          coalesce(round(avg(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),2),0)::text AS avg_deal_value,
+          count(c.id) FILTER(WHERE c.type='potential')::int AS total_potentials,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='won')::int AS won_count,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='lost')::int AS lost_count,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='rejected')::int AS rejected_outcome_count,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open')::int AS active_opportunities,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open' AND c.is_ideal_crm)::int AS compliant_active_opportunities,
+          count(c.id) FILTER(WHERE c.type='potential' AND c.is_ideal_crm)::int AS compliant_all_potentials,
           round(
-            (percentile_cont(0.5) WITHIN GROUP (ORDER BY sql_cycle_days) FILTER(WHERE sql_cycle_days IS NOT NULL))::numeric,
+            (percentile_cont(0.5) WITHIN GROUP (ORDER BY c.sql_cycle_days) FILTER(WHERE c.sql_cycle_days IS NOT NULL))::numeric,
             1
           )::text AS cohort_cycle_median_days,
-          count(*) FILTER(WHERE is_sql_submitted)::int AS sql_submitted,
-          count(*) FILTER(WHERE is_sql_accepted)::int AS sql_accepted,
-          count(*) FILTER(WHERE is_sql_rejected)::int AS sql_rejected,
-          count(*) FILTER(WHERE is_sql_submitted AND NOT is_ideal_crm)::int AS sql_punishment,
-          count(*) FILTER(WHERE is_sql_submitted AND coalesce(data->>'sqlManagerConfirmedAt','')<>'')::int AS manager_confirmed,
-          count(*) FILTER(WHERE is_sql_submitted AND coalesce(data->>'sqlLeadConfirmedAt','')<>'')::int AS lead_confirmed
-        FROM classified
-        GROUP BY week_key, wy, wk
+          count(c.id) FILTER(WHERE c.is_sql_submitted)::int AS sql_submitted,
+          count(c.id) FILTER(WHERE c.is_sql_accepted)::int AS sql_accepted,
+          count(c.id) FILTER(WHERE c.is_sql_rejected)::int AS sql_rejected,
+          count(c.id) FILTER(WHERE c.is_sql_submitted AND coalesce(c.data->>'sqlManagerConfirmedAt','')<>'')::int AS manager_confirmed,
+          count(c.id) FILTER(WHERE c.is_sql_submitted AND coalesce(c.data->>'sqlLeadConfirmedAt','')<>'')::int AS lead_confirmed
+        FROM week_series ws
+        LEFT JOIN classified c ON c.wy = ws.wy AND c.wk = ws.wk
+        GROUP BY ws.week_key, ws.wy, ws.wk, ws.w_start, ws.w_end
       )
       SELECT
         wa.*,
@@ -166,8 +179,7 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
             AND (c2.wy < wa.week_year OR (c2.wy = wa.week_year AND c2.wk <= wa.week_code))
         ) AS snapshot_closed_sql_count
       FROM weekly_agg wa
-      ORDER BY wa.week_year DESC, wa.week_code DESC
-      LIMIT 52`,
+      ORDER BY wa.week_year ASC, wa.week_code ASC`,
       params,
     )
   ).rows;

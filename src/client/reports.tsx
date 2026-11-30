@@ -11,11 +11,12 @@ import {
   Wallet,
 } from "lucide-react";
 import { api, post, money, date } from "./api";
-import { Input } from "./controls";
+import { Input, Select } from "./controls";
 import { AdvancedFilters } from "./filters";
 import {
   Button,
   Badge,
+  Avatar,
   StatusBadge,
   ErrorPanel,
   Skeleton,
@@ -31,6 +32,28 @@ export function ReportsPage() {
     term = useDebounce(search),
     [busy, setBusy] = useState(false),
     toast = useToast();
+  const catalog = useQuery({
+    queryKey: ["catalog"],
+    queryFn: () => api("/api/v1/catalog"),
+    staleTime: 60_000,
+  });
+  const salespeople: Array<{
+    id: string;
+    name: string;
+    role: string;
+    active?: boolean;
+  }> = catalog.data?.salespeople || catalog.data?.users || [];
+  const selectedOwner = params.get("owner") || "";
+  function setOwnerFilter(ownerId: string) {
+    setParams(
+      (p) => {
+        if (ownerId) p.set("owner", ownerId);
+        else p.delete("owner");
+        return p;
+      },
+      { replace: true },
+    );
+  }
   const filters = new URLSearchParams(params);
   filters.delete("record");
   if (term) filters.set("q", term);
@@ -72,24 +95,64 @@ export function ReportsPage() {
           Ekspor laporan
         </Button>
       </div>
-      <div className="search-field report-search">
-        <Search size={16} />
-        <Input
-          aria-label="Cari dalam laporan"
-          value={search}
-          placeholder="Cari perusahaan, proyek, kode, atau kontak…"
-          onChange={(e) => {
-            setSearch(e.target.value);
-            setParams(
-              (p) => {
-                e.target.value ? p.set("q", e.target.value) : p.delete("q");
-                return p;
-              },
-              { replace: true },
-            );
-          }}
-        />
+      <div className="report-top-controls">
+        <div className="search-field report-search" style={{ margin: 0 }}>
+          <Search size={16} />
+          <Input
+            aria-label="Cari dalam laporan"
+            value={search}
+            placeholder="Cari perusahaan, proyek, kode, atau kontak…"
+            onChange={(e) => {
+              setSearch(e.target.value);
+              setParams(
+                (p) => {
+                  e.target.value ? p.set("q", e.target.value) : p.delete("q");
+                  return p;
+                },
+                { replace: true },
+              );
+            }}
+          />
+        </div>
+        <Select
+          aria-label="Filter PIC / Salesperson"
+          value={selectedOwner}
+          onChange={(e) => setOwnerFilter(e.target.value)}
+        >
+          <option value="">Semua PIC / Salesperson</option>
+          {salespeople.map((u) => (
+            <option key={u.id} value={u.id}>
+              {u.name} ({u.role})
+            </option>
+          ))}
+        </Select>
       </div>
+      {salespeople.length > 0 && (
+        <div className="report-pic-bar" aria-label="Filter cepat PIC Salesperson">
+          <button
+            type="button"
+            className={`report-pic-chip ${!selectedOwner ? "active" : ""}`}
+            onClick={() => setOwnerFilter("")}
+          >
+            <Users size={13} />
+            Semua PIC
+          </button>
+          {salespeople.map((u) => (
+            <button
+              key={u.id}
+              type="button"
+              className={`report-pic-chip ${selectedOwner === u.id ? "active" : ""}`}
+              onClick={() =>
+                setOwnerFilter(selectedOwner === u.id ? "" : u.id)
+              }
+            >
+              <Avatar name={u.name} small />
+              <span>{u.name}</span>
+              <small className="muted">{u.role}</small>
+            </button>
+          ))}
+        </div>
+      )}
       <AdvancedFilters
         reports
         values={params}
@@ -132,12 +195,17 @@ export function ReportsPage() {
               saldo awal legacy yang belum direkonsiliasi.
             </p>
           )}
-          <section className="table-panel report-weekly-sql" style={{ marginBottom: 24 }}>
+          <section className="table-panel report-weekly-sql">
             <div className="section-heading">
               <div>
-                <h2>Tabel Statistik KPI Sales (Parameter di Sumbu Kiri × Mingguan / 7 Hari Terakhir di Sumbu X)</h2>
+                <h2>
+                  Matriks Statistik KPI Mingguan
+                  {selectedOwner &&
+                    salespeople.find((u) => u.id === selectedOwner) &&
+                    ` · PIC: ${salespeople.find((u) => u.id === selectedOwner)?.name}`}
+                </h2>
                 <p className="muted small">
-                  Parameter di sumbu Y (kiri) dan periode waktu di sumbu X (horizontal), dilengkapi Win Rate, Sales Cycle Time (Median Snapshot ≤90 Days), dan Pipeline Hygiene Compliance (Target ≥95%).
+                  Parameter KPI berada di sumbu kiri (Y) dan 7 periode terakhir berada di sumbu atas (X).
                 </p>
               </div>
               <div className="inline-actions">
@@ -159,9 +227,9 @@ export function ReportsPage() {
                 </div>
               </div>
             </div>
-            <details className="callout" style={{ margin: "0 0 16px 0", cursor: "pointer" }}>
+            <details className="kpi-rules-box" style={{ cursor: "pointer" }}>
               <summary style={{ fontWeight: 600 }}>
-                📘 Definisi & Rumus V3 Lock Maha: SQL, Sales Cycle Time (Median ≤90 Hari) & Pipeline Hygiene Compliance (≥95%)
+                📘 Definisi & Rumus KPI V3 (SQL, Sales Cycle Time Median ≤90 Hari & Pipeline Hygiene Compliance ≥95%)
               </summary>
               <div
                 style={{
@@ -210,14 +278,14 @@ export function ReportsPage() {
                       <strong>Target</strong>: <code>≥ 95%</code>.
                     </li>
                     <li>
-                      <strong>CRM Mandatory Field Checklist (Lock Maha 8 Okt 2026)</strong>: Tanpa <em>Rotten Days</em>, tidak lewat SLA, All Leads dengan <em>Source Tagged</em>, dan CRM Potentials kolom A–N, V, Z terisi lengkap (Produk, PIC, WA/Email, BANT lengkap, Stage, Next Action & Tanggal). Jika tidak ideal → <em>Punishment Tracker</em> berlaku.
+                      <strong>CRM Mandatory Field Checklist (Lock Maha 8 Okt 2026)</strong>: Tanpa <em>Rotten Days</em>, tidak lewat SLA, All Leads dengan <em>Source Tagged</em>, dan CRM Potentials kolom A–N, V, Z terisi lengkap (Produk, PIC, WA/Email, BANT lengkap, Stage, Next Action & Tanggal).
                     </li>
                   </ul>
                 </div>
               </div>
             </details>
             {(() => {
-              const rawWeeks: any[] = (q.data.weeklyStats || []).slice(0, 7).reverse();
+              const rawWeeks: any[] = (q.data.weeklyStats || []).slice(-7);
               const rawDays: any[] = q.data.last7DaysStats || [];
               const cols: any[] = xAxisMode === "weeks" ? rawWeeks : rawDays;
               const gk = q.data.globalKpi || {};
@@ -261,7 +329,7 @@ export function ReportsPage() {
               const globalHygienePct =
                 globalActiveOpp > 0
                   ? Math.round((globalCompliantOpp * 100) / globalActiveOpp)
-                  : 100;
+                  : null;
 
               const sumSub = cols.reduce(
                 (a, c) => a + Number(c.sql_submitted || 0),
@@ -275,115 +343,125 @@ export function ReportsPage() {
                 (a, c) => a + Number(c.sql_rejected || 0),
                 0,
               );
-              const sumPun = cols.reduce(
-                (a, c) => a + Number(c.sql_punishment || 0),
-                0,
-              );
 
               return (
                 <div className="table-scroll">
-                  <table className="data-table">
+                  <table className="kpi-matrix-table">
                     <thead>
                       <tr>
-                        <th style={{ minWidth: 230, position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 2 }}>
-                          Parameter KPI (Sumbu Y)
-                        </th>
-                        <th style={{ minWidth: 120 }}>Target / Rule</th>
+                        <th className="kpi-col-param">Parameter KPI</th>
+                        <th className="kpi-col-target">Target / Rule</th>
                         {cols.map((c: any) => (
-                          <th
-                            key={c.week_key || c.day_key}
-                            className="numeric"
-                            style={{ minWidth: 145 }}
-                          >
+                          <th key={c.week_key || c.day_key}>
                             {xAxisMode === "weeks" ? (
                               <>
-                                <strong>{c.week_key}</strong>
-                                <small className="cell-subtext" style={{ display: "block", fontWeight: 400 }}>
+                                <span>{c.week_key}</span>
+                                <span className="kpi-head-sub">
                                   {date(c.week_start)} – {date(c.week_end)}
-                                </small>
+                                </span>
                               </>
                             ) : (
                               <>
-                                <strong>{c.day_label}</strong>
-                                <small className="cell-subtext" style={{ display: "block", fontWeight: 400 }}>
+                                <span>{c.day_label}</span>
+                                <span className="kpi-head-sub">
                                   {c.week_key}
-                                </small>
+                                </span>
                               </>
                             )}
                           </th>
                         ))}
-                        <th className="numeric" style={{ minWidth: 165 }}>
-                          Snapshot / Akumulasi
+                        <th className="kpi-col-total">
+                          <span>Total / Snapshot</span>
+                          <span className="kpi-head-sub">7 Periode</span>
                         </th>
                       </tr>
                     </thead>
                     <tbody>
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Total Nilai Deal (Rp)</strong>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">
+                            Total Nilai Deal (Rp)
+                          </span>
+                          <span className="kpi-param-desc">
+                            Nominal kesepakatan
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Akumulasi Rp</small>
+                          <Badge>Nominal (Rp)</Badge>
                         </td>
                         {cols.map((c: any) => (
-                          <td key={c.week_key || c.day_key} className="numeric money-cell">
-                            <strong>{money(c.total_deal_value)}</strong>
+                          <td key={c.week_key || c.day_key}>
+                            <span className="kpi-cell-main">
+                              {money(c.total_deal_value)}
+                            </span>
                           </td>
                         ))}
-                        <td className="numeric money-cell">
-                          <strong>{money(String(sumDealVal.toFixed(2)))}</strong>
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">
+                            {money(String(sumDealVal.toFixed(2)))}
+                          </span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Total Deal</strong>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">Total Deal</span>
+                          <span className="kpi-param-desc">
+                            Jumlah project won
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Jumlah Deal</small>
+                          <Badge>Jumlah Deal</Badge>
                         </td>
                         {cols.map((c: any) => (
-                          <td key={c.week_key || c.day_key} className="numeric">
-                            <strong>{c.total_deals}</strong> deal
+                          <td key={c.week_key || c.day_key}>
+                            <span className="kpi-cell-main">
+                              {c.total_deals} deal
+                            </span>
                           </td>
                         ))}
-                        <td className="numeric">
-                          <strong>{sumDeals}</strong> deal
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">{sumDeals} deal</span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Avg Deal (Rp)</strong>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">Avg Deal (Rp)</span>
+                          <span className="kpi-param-desc">
+                            Nilai Deal ÷ Total Deal
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Nilai ÷ Deal</small>
+                          <Badge>Rata-rata Rp</Badge>
                         </td>
                         {cols.map((c: any) => (
-                          <td key={c.week_key || c.day_key} className="numeric money-cell">
-                            {Number(c.total_deals) > 0
-                              ? money(c.avg_deal_value)
-                              : "Rp0"}
+                          <td key={c.week_key || c.day_key}>
+                            <span className="kpi-cell-main">
+                              {Number(c.total_deals) > 0
+                                ? money(c.avg_deal_value)
+                                : "Rp 0"}
+                            </span>
                           </td>
                         ))}
-                        <td className="numeric money-cell">
-                          <strong>
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">
                             {sumDeals > 0
                               ? money(String(avgAll.toFixed(2)))
-                              : "Rp0"}
-                          </strong>
+                              : "Rp 0"}
+                          </span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Win Rate</strong>
-                          <small className="cell-subtext">
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">Win Rate</span>
+                          <span className="kpi-param-desc">
                             Deal ÷ (Deal + Lost + Rejected)
-                          </small>
+                          </span>
                         </td>
                         <td>
-                          <Badge>Persentase (%)</Badge>
+                          <Badge>Rasio (%)</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const w = Number(c.won_count || 0);
@@ -391,84 +469,105 @@ export function ReportsPage() {
                           const r = Number(c.rejected_outcome_count || 0);
                           const denom = w + l + r;
                           const pct =
-                            denom > 0 ? Math.round((w * 100) / denom) : null;
+                            denom > 0 ? Math.round((w * 100) / denom) : 0;
                           return (
-                            <td key={c.week_key || c.day_key} className="numeric">
-                              {pct !== null ? (
-                                <>
-                                  <strong>{pct}%</strong>
-                                  <small className="cell-subtext">
-                                    {w}W / {denom} closed
-                                  </small>
-                                </>
-                              ) : (
-                                <span className="muted">0% (0/0)</span>
-                              )}
+                            <td key={c.week_key || c.day_key}>
+                              <span className="kpi-cell-main">{pct}%</span>
+                              <span className="kpi-cell-sub">
+                                {w}W / {denom} closed
+                              </span>
                             </td>
                           );
                         })}
-                        <td className="numeric">
-                          <strong>{totalWinRate}</strong>
-                          <small className="cell-subtext">
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">{totalWinRate}</span>
+                          <span className="kpi-cell-sub">
                             {sumWon}W / {totalWinDenom} closed
-                          </small>
+                          </span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Sales Cycle Time</strong>
-                          <small className="cell-subtext">
-                            Median Durasi SQL Accepted → Closed (Snapshot)
-                          </small>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">
+                            Sales Cycle Time
+                          </span>
+                          <span className="kpi-param-desc">
+                            Median durasi SQL Accepted → Closed
+                          </span>
                         </td>
                         <td>
-                          <Badge tone="success">Target ≤ 90 Days</Badge>
+                          <Badge tone="success">≤ 90 Days</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const rawMed =
                             c.snapshot_cycle_median_days ??
                             c.cohort_cycle_median_days;
                           const days =
-                            rawMed !== null && rawMed !== undefined && rawMed !== ""
+                            rawMed !== null &&
+                            rawMed !== undefined &&
+                            rawMed !== ""
                               ? Number(rawMed)
                               : null;
                           const onTarget = days !== null && days <= 90;
                           return (
-                            <td key={c.week_key || c.day_key} className="numeric">
+                            <td key={c.week_key || c.day_key}>
                               {days !== null ? (
-                                <Badge tone={onTarget ? "success" : "danger"}>
-                                  {days} Days · {onTarget ? "On Target" : ">90d"}
-                                </Badge>
+                                <>
+                                  <Badge tone={onTarget ? "success" : "danger"}>
+                                    {days} Days
+                                  </Badge>
+                                  <span className="kpi-cell-sub">
+                                    {onTarget ? "On Target" : "> 90 Days"}
+                                  </span>
+                                </>
                               ) : (
-                                <span className="muted">0 Days (Belum ada closed)</span>
+                                <>
+                                  <span className="kpi-cell-main muted">—</span>
+                                  <span className="kpi-cell-sub">
+                                    0 closed
+                                  </span>
+                                </>
                               )}
                             </td>
                           );
                         })}
-                        <td className="numeric">
+                        <td className="kpi-col-total">
                           {globalCycleDays !== null ? (
-                            <Badge
-                              tone={globalCycleDays <= 90 ? "success" : "danger"}
-                            >
-                              {globalCycleDays} Days →{" "}
-                              {globalCycleDays <= 90 ? "On Target" : "Over Target"}
-                            </Badge>
+                            <>
+                              <Badge
+                                tone={
+                                  globalCycleDays <= 90 ? "success" : "danger"
+                                }
+                              >
+                                {globalCycleDays} Days
+                              </Badge>
+                              <span className="kpi-cell-sub">
+                                {globalCycleDays <= 90
+                                  ? "On Target"
+                                  : "Over Target"}
+                              </span>
+                            </>
                           ) : (
-                            <span className="muted">0 Days</span>
+                            <>
+                              <span className="kpi-cell-main muted">—</span>
+                              <span className="kpi-cell-sub">0 closed</span>
+                            </>
                           )}
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>PIPELINE HYGIENE COMPLIANCE</strong>
-                          <small className="cell-subtext">
-                            Compliant Active Opp ÷ Total Active Opp (A–N, V, Z & 0 Rotten)
-                          </small>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">
+                            Pipeline Hygiene Compliance
+                          </span>
+                          <span className="kpi-param-desc">
+                            Compliant Active Opp ÷ Total Active Opp
+                          </span>
                         </td>
                         <td>
-                          <Badge tone="success">Target ≥ 95%</Badge>
+                          <Badge tone="success">≥ 95%</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const active = Number(c.active_opportunities || 0);
@@ -479,68 +578,85 @@ export function ReportsPage() {
                             active > 0 ? Math.round((comp * 100) / active) : null;
                           const achieved = pct !== null && pct >= 95;
                           return (
-                            <td key={c.week_key || c.day_key} className="numeric">
+                            <td key={c.week_key || c.day_key}>
                               {pct !== null ? (
                                 <>
                                   <Badge tone={achieved ? "success" : "danger"}>
                                     {pct}% ({comp}/{active})
                                   </Badge>
-                                  <small className="cell-subtext">
-                                    {achieved ? "Target tercapai" : "Belum tercapai"}
-                                  </small>
+                                  <span className="kpi-cell-sub">
+                                    {achieved
+                                      ? "Target tercapai"
+                                      : "Belum tercapai"}
+                                  </span>
                                 </>
                               ) : (
-                                <span className="muted">— (0 active)</span>
+                                <>
+                                  <span className="kpi-cell-main muted">—</span>
+                                  <span className="kpi-cell-sub">0 active</span>
+                                </>
                               )}
                             </td>
                           );
                         })}
-                        <td className="numeric">
-                          <Badge
-                            tone={globalHygienePct >= 95 ? "success" : "danger"}
-                          >
-                            {globalHygienePct}% ({globalCompliantOpp}/
-                            {globalActiveOpp})
-                          </Badge>
-                          <small className="cell-subtext">
-                            {globalHygienePct >= 95
-                              ? "Target tercapai (≥95%)"
-                              : "Belum tercapai (<95%)"}
-                          </small>
+                        <td className="kpi-col-total">
+                          {globalHygienePct !== null ? (
+                            <>
+                              <Badge
+                                tone={
+                                  globalHygienePct >= 95 ? "success" : "danger"
+                                }
+                              >
+                                {globalHygienePct}% ({globalCompliantOpp}/
+                                {globalActiveOpp})
+                              </Badge>
+                              <span className="kpi-cell-sub">
+                                {globalHygienePct >= 95
+                                  ? "Target tercapai"
+                                  : "Belum tercapai"}
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="kpi-cell-main muted">—</span>
+                              <span className="kpi-cell-sub">0 active</span>
+                            </>
+                          )}
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>SQL Submitted</strong>
-                          <small className="cell-subtext">
-                            Funnel Decision + Stage ≥ Proposal Sent + Source Tagged
-                          </small>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">SQL Submitted</span>
+                          <span className="kpi-param-desc">
+                            Funnel Decision & Stage ≥ Proposal Sent
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Kualifikasi SQL</small>
+                          <Badge tone="warning">Kualifikasi</Badge>
                         </td>
-                        {cols.map((c: any) => (
-                          <td key={c.week_key || c.day_key} className="numeric">
-                            <Badge tone={Number(c.sql_submitted) > 0 ? "warning" : ""}>
-                              {c.sql_submitted} SQL
-                            </Badge>
-                          </td>
-                        ))}
-                        <td className="numeric">
-                          <strong>{sumSub} SQL</strong>
+                        {cols.map((c: any) => {
+                          const sub = Number(c.sql_submitted || 0);
+                          return (
+                            <td key={c.week_key || c.day_key}>
+                              <span className="kpi-cell-main">{sub} SQL</span>
+                            </td>
+                          );
+                        })}
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">{sumSub} SQL</span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>SQL Accepted</strong>
-                          <small className="cell-subtext">
-                            SQL Submitted + Status Handover min. Partial / Full
-                          </small>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">SQL Accepted</span>
+                          <span className="kpi-param-desc">
+                            Handover BD/CL min. Partial / Full
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Approach BD/CL</small>
+                          <Badge tone="success">Handover</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const sub = Number(c.sql_submitted || 0);
@@ -548,63 +664,44 @@ export function ReportsPage() {
                           const rate =
                             sub > 0 ? `${Math.round((acc * 100) / sub)}%` : "0%";
                           return (
-                            <td key={c.week_key || c.day_key} className="numeric">
-                              <Badge tone={acc > 0 ? "success" : ""}>
-                                {acc} ({rate})
-                              </Badge>
+                            <td key={c.week_key || c.day_key}>
+                              <span className="kpi-cell-main">{acc} SQL</span>
+                              <span className="kpi-cell-sub">{rate} accepted</span>
                             </td>
                           );
                         })}
-                        <td className="numeric">
-                          <strong>{sumAcc} Accepted</strong>
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">{sumAcc} SQL</span>
+                          <span className="kpi-cell-sub">
+                            {sumSub > 0
+                              ? `${Math.round((sumAcc * 100) / sumSub)}%`
+                              : "0%"}{" "}
+                            accepted
+                          </span>
                         </td>
                       </tr>
 
                       <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>SQL Rejected / Belum Kualifikasi</strong>
+                        <td className="kpi-col-param">
+                          <span className="kpi-param-title">
+                            SQL Rejected / Belum Kualifikasi
+                          </span>
+                          <span className="kpi-param-desc">
+                            Stage &lt; Proposal Sent / Funnel Prospect
+                          </span>
                         </td>
                         <td>
-                          <small className="muted">Belum memenuhi</small>
+                          <Badge>Filter Awal</Badge>
                         </td>
                         {cols.map((c: any) => (
-                          <td key={c.week_key || c.day_key} className="numeric">
-                            <Badge tone={Number(c.sql_rejected) > 0 ? "danger" : ""}>
+                          <td key={c.week_key || c.day_key}>
+                            <span className="kpi-cell-main">
                               {c.sql_rejected}
-                            </Badge>
+                            </span>
                           </td>
                         ))}
-                        <td className="numeric">
-                          <strong>{sumRej}</strong>
-                        </td>
-                      </tr>
-
-                      <tr>
-                        <td style={{ position: "sticky", left: 0, background: "var(--surface, #0e1e18)", zIndex: 1 }}>
-                          <strong>Punishment Tracker (Non-Ideal)</strong>
-                          <small className="cell-subtext">
-                            SQL dengan Rotten Days / Kolom A–N, V, Z belum lengkap
-                          </small>
-                        </td>
-                        <td>
-                          <Badge tone="warning">Target 0 Punishment</Badge>
-                        </td>
-                        {cols.map((c: any) => {
-                          const pun = Number(c.sql_punishment || 0);
-                          return (
-                            <td key={c.week_key || c.day_key} className="numeric">
-                              <Badge tone={pun > 0 ? "danger" : "success"}>
-                                {pun > 0 ? `⚠ ${pun} Punishment` : "✓ 0 (Ideal)"}
-                              </Badge>
-                            </td>
-                          );
-                        })}
-                        <td className="numeric">
-                          <Badge tone={sumPun > 0 ? "danger" : "success"}>
-                            {sumPun > 0
-                              ? `⚠ ${sumPun} Punishment`
-                              : "✓ 0 Punishment"}
-                          </Badge>
+                        <td className="kpi-col-total">
+                          <span className="kpi-cell-main">{sumRej}</span>
                         </td>
                       </tr>
                     </tbody>
