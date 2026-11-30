@@ -1058,15 +1058,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
       </div>
       <div className="workspace-tabs">
         <button
-          className={!mine && !params.get("health") ? "active" : ""}
-          onClick={() => {
-            setParams((p) => {
-              p.delete("mine");
-              p.delete("health");
-              p.delete("page");
-              return p;
-            });
-          }}
+          className={!mine ? "active" : ""}
+          onClick={() => filter("mine", "")}
         >
           Semua data
         </button>
@@ -1076,19 +1069,6 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         >
           Milik saya
         </button>
-        {module.key === "potential" && (
-          <button
-            className={params.get("health") === "rotten" ? "active" : ""}
-            onClick={() =>
-              filter(
-                "health",
-                params.get("health") === "rotten" ? "" : "rotten",
-              )
-            }
-          >
-            Rotten Days
-          </button>
-        )}
         <div className="tabs-spacer" />
         <span className="muted small">
           <span className="live-dot" />{" "}
