@@ -48,8 +48,90 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
         params,
       )
     ).rows[0].value;
+  const weeklyRows = (
+    await pool.query(
+      `WITH base AS (
+        SELECT
+          r.*,
+          coalesce(r.entered_week_year, extract(isoyear FROM r.entered_at AT TIME ZONE 'Asia/Makassar')::int) AS wy,
+          coalesce(r.entered_week, to_char(r.entered_at AT TIME ZONE 'Asia/Makassar', '"W"IW')) AS wk,
+          coalesce(h.rotten, false) AS is_rotten,
+          coalesce(l.data->>'source', r.data->>'source', 'Tagged') AS lead_source
+        FROM crm_lh.records r
+        LEFT JOIN crm_lh.opportunity_health h ON h.id=r.id
+        LEFT JOIN crm_lh.records l ON l.id=r.lead_id
+        WHERE ${where} AND r.type IN ('potential','deals')
+      ),
+      classified AS (
+        SELECT
+          base.*,
+          (wy::text || '-' || wk) AS week_key,
+          (
+            type='potential'
+            AND outcome<>'rejected'
+            AND (coalesce(data->>'funnel','')='Decision' OR coalesce(data->>'handoverStatus','Belum') IN ('Partial','Full') OR handover_at IS NOT NULL)
+            AND (outcome='won' OR status IN ('Proposal Sent','Negotiation','LOI','CS/MoU','Deal'))
+            AND owner_id IS NOT NULL
+            AND btrim(coalesce(lead_source,''))<>''
+          ) AS is_sql_submitted,
+          (
+            type='potential'
+            AND outcome<>'rejected'
+            AND (coalesce(data->>'funnel','')='Decision' OR coalesce(data->>'handoverStatus','Belum') IN ('Partial','Full') OR handover_at IS NOT NULL)
+            AND (outcome='won' OR status IN ('Proposal Sent','Negotiation','LOI','CS/MoU','Deal'))
+            AND owner_id IS NOT NULL
+            AND (coalesce(data->>'handoverStatus','Belum') IN ('Partial','Full') OR handover_at IS NOT NULL)
+          ) AS is_sql_accepted,
+          (
+            type='potential'
+            AND (
+              outcome='rejected'
+              OR NOT (
+                (coalesce(data->>'funnel','')='Decision' OR coalesce(data->>'handoverStatus','Belum') IN ('Partial','Full') OR handover_at IS NOT NULL)
+                AND (outcome='won' OR status IN ('Proposal Sent','Negotiation','LOI','CS/MoU','Deal'))
+                AND owner_id IS NOT NULL
+              )
+            )
+          ) AS is_sql_rejected,
+          (
+            NOT is_rotten
+            AND NOT (outcome='open' AND sla_due_at < now())
+            AND amount IS NOT NULL AND amount > 0
+            AND btrim(coalesce(data->>'authority',''))<>''
+            AND btrim(coalesce(data->>'needs',''))<>''
+            AND btrim(coalesce(data->>'timeline',''))<>''
+            AND btrim(coalesce(data->>'contact',''))<>''
+            AND btrim(coalesce(data->>'nextAction',''))<>''
+            AND due_on IS NOT NULL
+          ) AS is_ideal_crm
+        FROM base
+      )
+      SELECT
+        week_key,
+        wy AS week_year,
+        wk AS week_code,
+        min((entered_at AT TIME ZONE 'Asia/Makassar')::date)::text AS week_start,
+        max((entered_at AT TIME ZONE 'Asia/Makassar')::date)::text AS week_end,
+        coalesce(sum(amount) FILTER(WHERE type='deals' AND status<>'Cancelled'),0)::text AS total_deal_value,
+        count(*) FILTER(WHERE type='deals' AND status<>'Cancelled')::int AS total_deals,
+        coalesce(round(avg(amount) FILTER(WHERE type='deals' AND status<>'Cancelled'),2),0)::text AS avg_deal_value,
+        count(*) FILTER(WHERE type='potential')::int AS total_potentials,
+        count(*) FILTER(WHERE is_sql_submitted)::int AS sql_submitted,
+        count(*) FILTER(WHERE is_sql_accepted)::int AS sql_accepted,
+        count(*) FILTER(WHERE is_sql_rejected)::int AS sql_rejected,
+        count(*) FILTER(WHERE is_sql_submitted AND NOT is_ideal_crm)::int AS sql_punishment,
+        count(*) FILTER(WHERE is_sql_submitted AND coalesce(data->>'sqlManagerConfirmedAt','')<>'')::int AS manager_confirmed,
+        count(*) FILTER(WHERE is_sql_submitted AND coalesce(data->>'sqlLeadConfirmedAt','')<>'')::int AS lead_confirmed
+      FROM classified
+      GROUP BY week_key, wy, wk
+      ORDER BY wy DESC, wk DESC
+      LIMIT 52`,
+      params,
+    )
+  ).rows;
   return {
     filters: f,
+    weeklyStats: weeklyRows,
     groups: modules.map((module) => ({
       module,
       rows: grouped.filter(

@@ -17,6 +17,7 @@ import {
   MEETING_TYPES,
   HANDOVER_STATUSES,
   isoWeek,
+  evaluateSqlQualification,
 } from "../shared/crm-fields";
 import type { RecordItem } from "../shared/modules";
 import { canAdmin } from "../shared/permissions";
@@ -1290,20 +1291,172 @@ export function HandoverPanel({
 }) {
   const catalog = useCatalog(),
     refresh = useRefresh(),
-    toast = useToast();
+    toast = useToast(),
+    { user } = useAuth();
   const [status, setStatus] = useState(
     String(r.data.handoverStatus || "Belum"),
   ),
     [closer, setCloser] = useState(String(r.data.closerId || "")),
     [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
+    [confirmBusy, setConfirmBusy] = useState<string | null>(null),
     [error, setError] = useState<unknown>();
+  const sqlEval = evaluateSqlQualification(r as any);
   useEffect(() => {
     onBusyChange?.(busy);
     return () => onBusyChange?.(false);
   }, [busy, onBusyChange]);
+  async function confirmSql(kind: "manager" | "lead") {
+    setConfirmBusy(kind);
+    setError(undefined);
+    try {
+      await post(`/api/v1/projects/${r.id}/sql-confirm`, {
+        version: r.version,
+        kind,
+        note: "",
+      });
+      await refresh();
+      toast(
+        kind === "manager"
+          ? "Konfirmasi Manager (Forecast SQL) tercatat."
+          : "Konfirmasi Lead (Cycle Time & Next Action SQL) tercatat.",
+      );
+    } catch (e) {
+      setError(e);
+    } finally {
+      setConfirmBusy(null);
+    }
+  }
   return (
     <section className="workspace-section">
+      <div className="workspace-item" style={{ marginBottom: 16 }}>
+        <div className="section-heading">
+          <div>
+            <h4>Status Kualifikasi SQL (Konversi Otomatis CRM)</h4>
+            <p className="muted small">
+              Mengukur kelayakan SQL Submitted, SQL Accepted, Punishment Tracker,
+              serta konfirmasi Manager & Lead.
+            </p>
+          </div>
+          <div className="inline-actions">
+            <Badge
+              tone={
+                sqlEval.category === "SQL Accepted"
+                  ? "success"
+                  : sqlEval.category === "SQL Submitted"
+                    ? "warning"
+                    : "danger"
+              }
+            >
+              {sqlEval.category}
+            </Badge>
+            {sqlEval.submitted && (
+              <Badge tone={sqlEval.punishmentTracker ? "danger" : "success"}>
+                {sqlEval.punishmentTracker
+                  ? "⚠ Punishment Tracker Aktif (Non-Ideal)"
+                  : "✓ Kondisi Ideal (0 Rotten)"}
+              </Badge>
+            )}
+          </div>
+        </div>
+        <div
+          style={{
+            display: "grid",
+            gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))",
+            gap: 8,
+            margin: "10px 0",
+            fontSize: 13,
+          }}
+        >
+          <div>
+            {sqlEval.checks.funnelDecision ? "✓" : "✗"} Funnel:{" "}
+            <strong>{String(r.data.funnel || "Prospect")}</strong> (Wajib{" "}
+            <code>Decision</code>)
+          </div>
+          <div>
+            {sqlEval.checks.stageMinimumProposalSent ? "✓" : "✗"} Stage:{" "}
+            <strong>{r.status}</strong> (Min. <code>Proposal Sent</code>)
+          </div>
+          <div>
+            {sqlEval.checks.assignedSalesperson ? "✓" : "✗"} Assigned to:{" "}
+            <strong>{r.owner_name}</strong>
+          </div>
+          <div>
+            {sqlEval.checks.handoverAccepted ? "✓" : "✗"} Handover BD/CL:{" "}
+            <strong>{String(r.data.handoverStatus || "Belum")}</strong> (Min.{" "}
+            <code>Partial</code> u/ Accepted)
+          </div>
+          <div>
+            {sqlEval.checks.fieldsComplete ? "✓" : "✗"} Kelengkapan A–N, V, Z:{" "}
+            <strong>
+              {sqlEval.checks.fieldsComplete
+                ? "Lengkap"
+                : `Kurang ${sqlEval.missingFields.join(", ")}`}
+            </strong>
+          </div>
+          <div>
+            {sqlEval.checks.idealHealthAndSla ? "✓" : "✗"} Cycle Time & Rotten:{" "}
+            <strong>
+              {r.health?.rotten
+                ? `Rotten (${r.health.rotten_days} hr)`
+                : "Ideal (Tanpa Rotten)"}
+            </strong>
+          </div>
+        </div>
+        <div
+          className="inline-actions"
+          style={{
+            justifyContent: "space-between",
+            flexWrap: "wrap",
+            gap: 8,
+            paddingTop: 8,
+            borderTop: "1px solid var(--border)",
+          }}
+        >
+          <div style={{ fontSize: 12 }}>
+            <span style={{ marginRight: 12 }}>
+              Forecast Manager:{" "}
+              <strong>
+                {r.data.sqlManagerConfirmedAt
+                  ? `✓ ${r.data.sqlManagerConfirmedBy || "Manager"} (${date(String(r.data.sqlManagerConfirmedAt), true)})`
+                  : "Belum dikonfirmasi"}
+              </strong>
+            </span>
+            <span>
+              Next Action & Cycle Time Lead:{" "}
+              <strong>
+                {r.data.sqlLeadConfirmedAt
+                  ? `✓ ${r.data.sqlLeadConfirmedBy || "Lead"} (${date(String(r.data.sqlLeadConfirmedAt), true)})`
+                  : "Belum dikonfirmasi"}
+              </strong>
+            </span>
+          </div>
+          <div className="inline-actions">
+            {user?.role === "Manager" && (
+              <Button
+                variant="secondary"
+                busy={confirmBusy === "manager"}
+                onClick={() => confirmSql("manager")}
+              >
+                {r.data.sqlManagerConfirmedAt
+                  ? "✓ Perbarui Konfirmasi Forecast (Mgr)"
+                  : "Konfirmasi Forecast (Manager)"}
+              </Button>
+            )}
+            {user && ["Lead", "Manager"].includes(user.role) && (
+              <Button
+                variant="secondary"
+                busy={confirmBusy === "lead"}
+                onClick={() => confirmSql("lead")}
+              >
+                {r.data.sqlLeadConfirmedAt
+                  ? "✓ Perbarui Cek Next Action (Lead)"
+                  : "Konfirmasi Next Action (Lead)"}
+              </Button>
+            )}
+          </div>
+        </div>
+      </div>
       <h3>Handover ke CL</h3>
       <p className="muted">
         Partial mencatat kolaborasi dengan CL dan mempertahankan PIC saat ini.

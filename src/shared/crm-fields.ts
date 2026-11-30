@@ -109,3 +109,117 @@ export function isoWeek(date: string) {
   const year = d.getUTCFullYear();
   return `${year}-W${String(Math.ceil(((d.getTime() - Date.UTC(year, 0, 1)) / 86400000 + 1) / 7)).padStart(2, "0")}`;
 }
+export const SQL_QUALIFIED_STAGES = [
+  "Proposal Sent",
+  "Negotiation",
+  "LOI",
+  "CS/MoU",
+  "Deal",
+] as const;
+
+export type SqlQualificationSummary = {
+  category: "SQL Accepted" | "SQL Submitted" | "SQL Rejected";
+  submitted: boolean;
+  accepted: boolean;
+  punishmentTracker: boolean;
+  managerConfirmed: boolean;
+  leadConfirmed: boolean;
+  checks: {
+    funnelDecision: boolean;
+    stageMinimumProposalSent: boolean;
+    assignedSalesperson: boolean;
+    sourceTagged: boolean;
+    fieldsComplete: boolean;
+    handoverAccepted: boolean;
+    idealHealthAndSla: boolean;
+  };
+  missingFields: string[];
+};
+
+export function evaluateSqlQualification(
+  record: {
+    status: string;
+    outcome?: string;
+    amount?: string | null;
+    owner_id?: string | null;
+    due_on?: string | null;
+    handover_at?: string | null;
+    sla_due_at?: string | null;
+    data?: Record<string, any>;
+    health?: { rotten?: boolean; stagnant?: boolean } | null;
+  },
+  leadSource?: string | null,
+): SqlQualificationSummary {
+  const d = record.data || {};
+  const funnelDecision = String(d.funnel || "") === "Decision";
+  const stageMinimumProposalSent =
+    record.outcome === "won" ||
+    (SQL_QUALIFIED_STAGES as readonly string[]).includes(record.status);
+  const assignedSalesperson = Boolean(
+    record.owner_id || d.closerId || d.closerName,
+  );
+  const sourceVal = String(leadSource || d.source || "Tagged").trim();
+  const sourceTagged = Boolean(sourceVal);
+
+  const missingFields: string[] = [];
+  const products = Array.isArray(d.products) ? d.products : [];
+  if (!products.length) missingFields.push("Produk (G)");
+  if (!String(d.contact || "").trim()) missingFields.push("PIC Client (H)");
+  if (!String(d.phone || "").trim() && !String(d.email || "").trim())
+    missingFields.push("Kontak WA/Email (I/J)");
+  if (!record.amount || Number(record.amount) <= 0)
+    missingFields.push("Budget BANT (K)");
+  if (!String(d.authority || "").trim())
+    missingFields.push("Authority BANT (L)");
+  if (!String(d.needs || "").trim()) missingFields.push("Needs BANT (M)");
+  if (!String(d.timeline || "").trim())
+    missingFields.push("Timeline BANT (N)");
+  if (!String(d.nextAction || "").trim())
+    missingFields.push("Next Action (Z)");
+
+  const fieldsComplete = missingFields.length === 0;
+  const handoverStatus = String(d.handoverStatus || "Belum");
+  const handoverAccepted =
+    ["Partial", "Full"].includes(handoverStatus) || Boolean(record.handover_at);
+
+  const slaOverdue =
+    record.outcome === "open" &&
+    Boolean(record.sla_due_at && new Date(record.sla_due_at) < new Date());
+  const isRotten = Boolean(record.health?.rotten);
+  const idealHealthAndSla =
+    !isRotten && !slaOverdue && fieldsComplete && Boolean(record.due_on);
+
+  const submitted =
+    record.outcome !== "rejected" &&
+    (funnelDecision || handoverAccepted) &&
+    stageMinimumProposalSent &&
+    assignedSalesperson;
+
+  const accepted = submitted && handoverAccepted;
+  const punishmentTracker = submitted && !idealHealthAndSla;
+
+  const category: SqlQualificationSummary["category"] = accepted
+    ? "SQL Accepted"
+    : submitted
+      ? "SQL Submitted"
+      : "SQL Rejected";
+
+  return {
+    category,
+    submitted,
+    accepted,
+    punishmentTracker,
+    managerConfirmed: Boolean(d.sqlManagerConfirmedAt),
+    leadConfirmed: Boolean(d.sqlLeadConfirmedAt),
+    checks: {
+      funnelDecision,
+      stageMinimumProposalSent,
+      assignedSalesperson,
+      sourceTagged,
+      fieldsComplete,
+      handoverAccepted,
+      idealHealthAndSla,
+    },
+    missingFields,
+  };
+}

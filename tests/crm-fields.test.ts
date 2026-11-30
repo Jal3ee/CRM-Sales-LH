@@ -6,6 +6,7 @@ import {
   formatIndonesianPhone,
   isoWeek,
   sourceDirection,
+  evaluateSqlQualification,
 } from "../src/shared/crm-fields";
 test("phone normalization preserves international format and rejects malformed numbers", () => {
   for (const value of [
@@ -30,4 +31,54 @@ test("ISO entry weeks handle week-year boundaries and source mapping is explicit
     "Outbound",
   );
   assert.equal(sourceDirection("Unknown", []), undefined);
+});
+test("SQL Submitted, SQL Accepted, SQL Rejected, and Punishment Tracker map spreadsheet rules to CRM", () => {
+  const rejected = evaluateSqlQualification({
+    status: "Initial Meeting",
+    outcome: "open",
+    owner_id: "u1",
+    data: { funnel: "Prospect", handoverStatus: "Belum" },
+  });
+  assert.equal(rejected.category, "SQL Rejected");
+  assert.equal(rejected.submitted, false);
+  assert.equal(rejected.accepted, false);
+
+  const submittedWithPunishment = evaluateSqlQualification({
+    status: "Proposal Sent",
+    outcome: "open",
+    owner_id: "u1",
+    data: { funnel: "Decision", handoverStatus: "Belum" },
+  });
+  assert.equal(submittedWithPunishment.category, "SQL Submitted");
+  assert.equal(submittedWithPunishment.submitted, true);
+  assert.equal(submittedWithPunishment.accepted, false);
+  assert.equal(submittedWithPunishment.punishmentTracker, true);
+
+  const acceptedIdeal = evaluateSqlQualification({
+    status: "Negotiation",
+    outcome: "open",
+    owner_id: "u1",
+    amount: "25000000.00",
+    due_on: "2026-12-10",
+    data: {
+      funnel: "Decision",
+      handoverStatus: "Partial",
+      products: ["CorporaTree"],
+      contact: "Budi",
+      phone: "+6281234567890",
+      authority: "Director",
+      needs: "CSR Planting",
+      timeline: "Q4 2026",
+      nextAction: "Follow up proposal",
+      sqlManagerConfirmedAt: "2026-11-30T10:00:00Z",
+      sqlLeadConfirmedAt: "2026-11-30T10:05:00Z",
+    },
+    health: { rotten: false, stagnant: false },
+  });
+  assert.equal(acceptedIdeal.category, "SQL Accepted");
+  assert.equal(acceptedIdeal.submitted, true);
+  assert.equal(acceptedIdeal.accepted, true);
+  assert.equal(acceptedIdeal.punishmentTracker, false);
+  assert.equal(acceptedIdeal.managerConfirmed, true);
+  assert.equal(acceptedIdeal.leadConfirmed, true);
 });

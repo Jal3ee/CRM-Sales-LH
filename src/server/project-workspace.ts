@@ -656,6 +656,73 @@ export async function projectHandover(
     return saved.rows[0];
   });
 }
+export async function projectSqlConfirm(
+  recordId: string,
+  raw: unknown,
+  actor: Actor,
+) {
+  const b = z
+    .object({
+      version: z.number().int().positive(),
+      kind: z.enum(["manager", "lead"]),
+      note: z.string().trim().max(1000).default(""),
+    })
+    .strict()
+    .parse(raw);
+  if (b.kind === "manager" && actor.user.role !== "Manager")
+    throw new AppError(
+      403,
+      "SQL_CONFIRM_FORBIDDEN",
+      "Konfirmasi pembaruan forecast hanya dapat dilakukan oleh Manager.",
+    );
+  if (b.kind === "lead" && !["Lead", "Manager"].includes(actor.user.role))
+    throw new AppError(
+      403,
+      "SQL_CONFIRM_FORBIDDEN",
+      "Konfirmasi pengecekan Cycle Time & Next Action hanya dapat dilakukan oleh Lead atau Manager.",
+    );
+  return tx(async (db) => {
+    const r = await recordById(recordId, actor, db, true);
+    if (r.type !== "potential")
+      throw new AppError(422, "POTENTIAL_REQUIRED", "Pilih Potential.");
+    if (r.version !== b.version)
+      throw new AppError(
+        409,
+        "VERSION_CONFLICT",
+        "Potential berubah. Muat ulang.",
+      );
+    await actorContext(db, actor, "project.sql_confirm", b.note || b.kind);
+    const nowIso = new Date().toISOString();
+    const data =
+      b.kind === "manager"
+        ? {
+            ...r.data,
+            sqlManagerConfirmedAt: nowIso,
+            sqlManagerConfirmedBy: actor.user.name,
+            sqlManagerNote: b.note || r.data.sqlManagerNote || "",
+          }
+        : {
+            ...r.data,
+            sqlLeadConfirmedAt: nowIso,
+            sqlLeadConfirmedBy: actor.user.name,
+            sqlLeadNote: b.note || r.data.sqlLeadNote || "",
+          };
+    const saved = await db.query(
+      "UPDATE crm_lh.records SET data=$1,version=version+1,updated_at=now() WHERE id=$2 RETURNING *",
+      [JSON.stringify(data), recordId],
+    );
+    await log(
+      db,
+      actor,
+      r,
+      `sql.confirm.${b.kind}`,
+      b.kind === "manager"
+        ? `Manager (${actor.user.name}) mengonfirmasi pembaruan forecast SQL${b.note ? ": " + b.note : ""}`
+        : `Lead (${actor.user.name}) mengonfirmasi pengecekan Cycle Time & Next Action SQL${b.note ? ": " + b.note : ""}`,
+    );
+    return saved.rows[0];
+  });
+}
 export async function projectDetail(id: string) {
   const [meetings, proposals, handovers] = await Promise.all([
     pool.query(
@@ -786,5 +853,10 @@ projectRoutes.post("/:id/proposals/:proposal/command", async (c) =>
 projectRoutes.post("/:id/handover", async (c) =>
   c.json(
     await projectHandover(c.req.param("id"), await c.req.json(), actor(c)),
+  ),
+);
+projectRoutes.post("/:id/sql-confirm", async (c) =>
+  c.json(
+    await projectSqlConfirm(c.req.param("id"), await c.req.json(), actor(c)),
   ),
 );
