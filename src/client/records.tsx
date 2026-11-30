@@ -1058,8 +1058,15 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
       </div>
       <div className="workspace-tabs">
         <button
-          className={!mine ? "active" : ""}
-          onClick={() => filter("mine", "")}
+          className={!mine && !params.get("health") ? "active" : ""}
+          onClick={() => {
+            setParams((p) => {
+              p.delete("mine");
+              p.delete("health");
+              p.delete("page");
+              return p;
+            });
+          }}
         >
           Semua data
         </button>
@@ -1069,6 +1076,19 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         >
           Milik saya
         </button>
+        {module.key === "potential" && (
+          <button
+            className={params.get("health") === "rotten" ? "active" : ""}
+            onClick={() =>
+              filter(
+                "health",
+                params.get("health") === "rotten" ? "" : "rotten",
+              )
+            }
+          >
+            Rotten Days
+          </button>
+        )}
         <div className="tabs-spacer" />
         <span className="muted small">
           <span className="live-dot" />{" "}
@@ -1217,6 +1237,30 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       >
                         Status ↕
                       </button>
+                      {module.key === "potential" && (
+                        <>
+                          {" · "}
+                          <button
+                            className="sort-heading"
+                            onClick={() =>
+                              setParams((p) => {
+                                p.set("sort", "rotten");
+                                p.set(
+                                  "direction",
+                                  p.get("sort") === "rotten" &&
+                                    p.get("direction") === "desc"
+                                    ? "asc"
+                                    : "desc",
+                                );
+                                p.delete("page");
+                                return p;
+                              })
+                            }
+                          >
+                            Rotten ↕
+                          </button>
+                        </>
+                      )}
                     </th>
                     {["potential", "deals", "receivables"].includes(
                       module.key,
@@ -1278,10 +1322,10 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       </td>
                       <td>
                         <StatusBadge status={r.status} />
-                        <OpportunityHealth record={r} />
                         {r.type === "potential" && r.outcome === "open" && (
                           <small className="cell-subtext">
                             {String(r.data.temperature || "Cold")} ·{" "}
+                            <OpportunityHealth record={r} compact /> ·{" "}
                             <SlaBadge r={r} />
                           </small>
                         )}
@@ -1712,17 +1756,32 @@ export function RecordDrawer({
                     <div className="inline-actions record-hero-badges">
                       <StatusBadge status={r.status} />
                       {r.type === "potential" && (
-                        <Badge
-                          tone={
-                            r.data.temperature === "Hot"
-                              ? "danger"
-                              : r.data.temperature === "Warm"
-                                ? "warning"
-                                : ""
-                          }
-                        >
-                          {String(r.data.temperature || "Cold")}
-                        </Badge>
+                        <>
+                          <Badge
+                            tone={
+                              r.data.temperature === "Hot"
+                                ? "danger"
+                                : r.data.temperature === "Warm"
+                                  ? "warning"
+                                  : ""
+                            }
+                          >
+                            {String(r.data.temperature || "Cold")}
+                          </Badge>
+                          {r.health && (
+                            <Badge
+                              tone={
+                                r.health.rotten
+                                  ? "danger"
+                                  : r.health.stagnant
+                                    ? "warning"
+                                    : ""
+                              }
+                            >
+                              Rotten {r.health.rotten_days} hr
+                            </Badge>
+                          )}
+                        </>
                       )}
                       {r.outcome !== "open" && (
                         <StatusBadge status={r.outcome} />
@@ -2003,17 +2062,6 @@ export function RecordDrawer({
                 {tab === "overview" && (
                   <>
                     <EntryStamp record={r} />
-                    <OpportunityHealth record={r} />
-                    {r.health && (
-                      <p className="muted small">
-                        Stagnant: waktu di stage yang sama (ambang{" "}
-                        {r.health.stagnant_threshold} hari). Rotten: tanpa
-                        aktivitas client tercatat (ambang{" "}
-                        {r.health.rotten_threshold} hari). Aktivitas terakhir:{" "}
-                        {date(r.health.last_activity_at, true)}. Edit data tidak
-                        mereset hitungan rotten.
-                      </p>
-                    )}
                     <div className="record-milestones">
                       {[
                         ["entered_at", "Masuk sistem"],

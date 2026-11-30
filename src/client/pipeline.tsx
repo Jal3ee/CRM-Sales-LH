@@ -109,9 +109,9 @@ function Card({
         </Badge>
         <SlaBadge r={r} />
       </div>
-      <OpportunityHealth record={r} />
       <small className="muted">
-        Masuk tahap {date(r.stage_entered_at)} /{" "}
+        <OpportunityHealth record={r} compact /> · Masuk tahap{" "}
+        {date(r.stage_entered_at)} /{" "}
         {isoWeek(
           new Date(r.stage_entered_at || r.created_at).toLocaleDateString(
             "en-CA",

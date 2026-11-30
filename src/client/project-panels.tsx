@@ -51,6 +51,7 @@ export function EntryStamp({
   kind?: string;
 }) {
   if (!r) return null;
+  const h = r.health;
   return (
     <div className="record-facts">
       <span>
@@ -70,6 +71,26 @@ export function EntryStamp({
           {r.entered_week ? `${r.entered_week_year}-${r.entered_week}` : "\u2014"}
         </strong>
       </span>
+      {r.type === "potential" && h && (
+        <span
+          title={`Hari tanpa aktivitas client tercatat (ambang ${h.rotten_threshold} hari). Aktivitas terakhir: ${date(h.last_activity_at, true)}. Edit data tidak mereset hitungan.`}
+        >
+          Rotten Days
+          <strong
+            style={{
+              color: h.rotten
+                ? "var(--danger, #ff6b6b)"
+                : h.stagnant
+                  ? "var(--warning, #f0b429)"
+                  : undefined,
+            }}
+          >
+            {h.rotten ? "⚠ " : ""}
+            {h.rotten_days} hari
+            {h.stagnant_days > 0 ? ` (Stagnant ${h.stagnant_days} hr)` : ""}
+          </strong>
+        </span>
+      )}
     </div>
   );
 }
