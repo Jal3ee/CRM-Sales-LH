@@ -11,6 +11,11 @@ import {
   formatIndonesianPhone,
   sourceDirection,
   potentialMandatoryChecklist,
+  DOCUMENT_TYPES,
+  getDocumentRequestOptions,
+  getDocumentSlaDays,
+  addWorkingDays,
+  evaluateDocumentSla,
 } from "../shared/crm-fields";
 import { Input, Select } from "./controls";
 import { useState, useEffect, type FormEvent } from "react";
@@ -446,7 +451,21 @@ export function RecordForm({
               .toISOString()
               .slice(0, 10),
           }
-        : {}),
+        : module.key === "documents"
+          ? {
+              documentType: "Invoice",
+              requestType: getDocumentRequestOptions("Invoice")[0]?.label || "",
+              requestedOn: today(),
+              dueOn: addWorkingDays(
+                today(),
+                getDocumentSlaDays(
+                  "Invoice",
+                  getDocumentRequestOptions("Invoice")[0]?.label,
+                ),
+              ),
+              status: "Requested",
+            }
+          : {}),
     ...defaults,
   }));
   const selectedLead = useQuery({
@@ -478,7 +497,21 @@ export function RecordForm({
   }
   function set(key: string, value: any) {
     setDirty(true);
-    setValues((v) => ({ ...v, [key]: value }));
+    setValues((v) => {
+      const next = { ...v, [key]: value };
+      if (module.key === "documents") {
+        if (key === "documentType") {
+          const firstReq = getDocumentRequestOptions(value)[0]?.label || "";
+          next.requestType = firstReq;
+          const sla = getDocumentSlaDays(value, firstReq);
+          next.dueOn = addWorkingDays(next.requestedOn || today(), sla);
+        } else if (key === "requestType" || key === "requestedOn") {
+          const sla = getDocumentSlaDays(next.documentType, next.requestType);
+          next.dueOn = addWorkingDays(next.requestedOn || today(), sla);
+        }
+      }
+      return next;
+    });
   }
   async function save(e: FormEvent) {
     e.preventDefault();
@@ -488,6 +521,9 @@ export function RecordForm({
       const allowed = [
         ...module.fields.map((f) => f.key),
         "ownerId",
+        ...(module.key === "documents" && values.opportunityId
+          ? ["opportunityId"]
+          : []),
         ...(record || ["potential", "outbound"].includes(module.key)
           ? ["status"]
           : []),
@@ -696,6 +732,37 @@ export function RecordForm({
               </div>
             </div>
           )}
+          {module.key === "documents" && (
+            <div
+              className="sla-box"
+              style={{
+                marginBottom: 12,
+                padding: "10px 14px",
+                borderRadius: 10,
+                background: "var(--surface-2, rgba(255,255,255,0.03))",
+                border: "1px solid var(--border)",
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 12,
+                flexWrap: "wrap",
+              }}
+            >
+              <div>
+                <small className="muted">Nama dokumen otomatis</small>
+                <div style={{ fontWeight: 600 }}>
+                  {values.company
+                    ? `${String(values.company).trim()} ${String(values.documentType || "Invoice").toUpperCase()}`
+                    : `Pilih Lead/Perusahaan · ${String(values.documentType || "Invoice").toUpperCase()}`}
+                </div>
+              </div>
+              <Badge tone="info">
+                Target SLA:{" "}
+                {getDocumentSlaDays(values.documentType, values.requestType)} hari
+                kerja
+              </Badge>
+            </div>
+          )}
           {(() => {
             const visible = module.fields.filter(
               (f) =>
@@ -725,6 +792,7 @@ export function RecordForm({
                           setValues((old) => ({
                             ...old,
                             leadId: v,
+                            company: source.company || old.company || "",
                             contact: source.data.contact || "",
                             email: source.data.email || "",
                             phone: source.data.phone || "",
@@ -780,6 +848,21 @@ export function RecordForm({
                     value={values[f.key] || ""}
                     onChange={(e) => set(f.key, e.target.value)}
                   />
+                ) : f.key === "requestType" && module.key === "documents" ? (
+                  <Select
+                    id={`field-${f.key}`}
+                    aria-label={f.label}
+                    required={f.required}
+                    value={values[f.key] || ""}
+                    onChange={(e) => set(f.key, e.target.value)}
+                  >
+                    <option value="">Pilih jenis request…</option>
+                    {getDocumentRequestOptions(values.documentType).map((o) => (
+                      <option key={o.label} value={o.label}>
+                        {o.label} (SLA {o.slaDays} hr kerja)
+                      </option>
+                    ))}
+                  </Select>
                 ) : f.type === "select" || f.key === "stageUpdate" ? (
                   <Select
                     id={`field-${f.key}`}
@@ -1202,6 +1285,32 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                 <option key={s}>{s}</option>
               ))}
             </Select>
+            {module.key === "documents" && (
+              <>
+                <Select
+                  aria-label="Filter jenis dokumen"
+                  value={params.get("documentType") || ""}
+                  onChange={(e) => filter("documentType", e.target.value)}
+                >
+                  <option value="">Semua jenis dokumen</option>
+                  {DOCUMENT_TYPES.map((dt) => (
+                    <option key={dt} value={dt}>
+                      {dt}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter status SLA"
+                  value={params.get("docSla") || ""}
+                  onChange={(e) => filter("docSla", e.target.value)}
+                >
+                  <option value="">Semua Status SLA</option>
+                  <option value="Hijau">Hijau (Selesai)</option>
+                  <option value="Normal">Normal (Dalam SLA)</option>
+                  <option value="Merah">Merah (Melebihi SLA)</option>
+                </Select>
+              </>
+            )}
             {module.key === "potential" && (
               <div className="view-toggle">
                 <button
@@ -1340,6 +1449,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       </>
                     )}
                     {module.key === "outbound" && <th>Status kontak</th>}
+                    {module.key === "documents" && (
+                      <>
+                        <th>Jenis Dokumen / Request</th>
+                        <th>Tgl Req / Dikirim Admin</th>
+                      </>
+                    )}
                     <th className="responsive-secondary">PIC internal</th>
                     <th className="responsive-secondary">Data masuk / Week</th>
                     {module.key !== "leads" && (
@@ -1390,6 +1505,26 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             <SlaBadge r={r} />
                           </small>
                         )}
+                        {r.type === "documents" &&
+                          (() => {
+                            const sla = evaluateDocumentSla(r);
+                            return (
+                              <small className="cell-subtext">
+                                <Badge
+                                  tone={
+                                    sla.slaStatus === "Hijau"
+                                      ? "success"
+                                      : sla.slaStatus === "Merah"
+                                        ? "danger"
+                                        : "info"
+                                  }
+                                >
+                                  {sla.slaStatus}
+                                </Badge>{" "}
+                                · {sla.workingDays}/{sla.slaDays} hr kerja
+                              </small>
+                            );
+                          })()}
                       </td>
                       {["potential", "deals", "receivables"].includes(
                         module.key,
@@ -1425,6 +1560,29 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             )}
                           </Badge>
                         </td>
+                      )}
+                      {r.type === "documents" && (
+                        <>
+                          <td>
+                            <strong>
+                              {String(r.data.documentType || "—")}
+                            </strong>
+                            <small className="cell-subtext clamp">
+                              {String(r.data.requestType || "—")}
+                            </small>
+                          </td>
+                          <td>
+                            <span>
+                              Req:{" "}
+                              {date(String(r.data.requestedOn || r.entered_at))}
+                            </span>
+                            <small className="cell-subtext">
+                              {r.data.sentOn
+                                ? `Dikirim: ${date(String(r.data.sentOn))}`
+                                : "Belum dikirim admin"}
+                            </small>
+                          </td>
+                        </>
                       )}
                       <td className="responsive-secondary">
                         <span className="owner-cell">
@@ -1797,11 +1955,12 @@ export function RecordDrawer({
     return r
       ? {
           title: r.title,
+          company: r.company,
           ...(creating === "tracking" || creating === "documents"
             ? { opportunityId: r.id }
             : {}),
           ...(creating === "receivables" ? { dealId: r.id } : {}),
-          ...(["ideation", "bd"].includes(creating || "")
+          ...(["ideation", "bd", "documents"].includes(creating || "")
             ? { leadId: r.type === "leads" ? r.id : r.lead_id }
             : {}),
         }
@@ -2009,6 +2168,34 @@ export function RecordDrawer({
                     canAccessModule(user!.role, "receivables") && (
                       <Button onClick={() => setCreating("receivables")}>
                         <Plus size={14} /> Buat tagihan
+                      </Button>
+                    )}
+                  {writable &&
+                    r.type === "documents" &&
+                    r.status !== "Completed" && (
+                      <Button
+                        busy={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await api(`/api/v1/record/${r.id}`, {
+                              method: "PATCH",
+                              body: JSON.stringify({
+                                version: r.version,
+                                sentOn: today(),
+                                status: "Completed",
+                              }),
+                            });
+                            toast("Dokumen ditandai sudah dikirim admin.");
+                            refresh();
+                          } catch (e) {
+                            toast((e as Error).message, true);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <Check size={14} /> Tandai Dikirim Admin
                       </Button>
                     )}
                   {writable &&
@@ -2233,6 +2420,81 @@ export function RecordDrawer({
                                 ))}
                               </div>
                             )}
+                          </div>
+                        );
+                      })()}
+                    {r.type === "documents" &&
+                      (() => {
+                        const sla = evaluateDocumentSla(r);
+                        return (
+                          <div
+                            className="sla-box"
+                            style={{
+                              marginBottom: 14,
+                              padding: "12px 14px",
+                              borderRadius: 10,
+                              border: "1px solid var(--border)",
+                              display: "flex",
+                              flexWrap: "wrap",
+                              gap: 16,
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                            }}
+                          >
+                            <div>
+                              <small className="muted">Status SLA Admin</small>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 8,
+                                  marginTop: 4,
+                                }}
+                              >
+                                <Badge
+                                  tone={
+                                    sla.slaStatus === "Hijau"
+                                      ? "success"
+                                      : sla.slaStatus === "Merah"
+                                        ? "danger"
+                                        : "info"
+                                  }
+                                >
+                                  {sla.slaStatus}
+                                </Badge>
+                                <span className="small">{sla.label}</span>
+                              </div>
+                            </div>
+                            <div style={{ display: "flex", gap: 16 }}>
+                              <div>
+                                <small className="muted">Tgl Request</small>
+                                <div>
+                                  <strong>
+                                    {date(
+                                      String(r.data.requestedOn || r.entered_at),
+                                    )}
+                                  </strong>
+                                </div>
+                              </div>
+                              <div>
+                                <small className="muted">Tgl Dikirim Admin</small>
+                                <div>
+                                  <strong>
+                                    {r.data.sentOn
+                                      ? date(String(r.data.sentOn))
+                                      : "Belum dikirim"}
+                                  </strong>
+                                </div>
+                              </div>
+                              <div>
+                                <small className="muted">Durasi / Target</small>
+                                <div>
+                                  <strong>
+                                    {sla.workingDays} / {sla.slaDays} hr kerja
+                                  </strong>
+                                </div>
+                              </div>
+                            </div>
                           </div>
                         );
                       })()}

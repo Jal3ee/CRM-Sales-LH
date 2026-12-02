@@ -26,6 +26,8 @@ export const filterSchema = z
       .default("entered"),
     archive: z.enum(["active", "archived", "all"]).default("active"),
     sla: blank(z.enum(["overdue", "ontrack", "none"])),
+    documentType: blank(z.string().max(120)),
+    docSla: blank(z.enum(["Hijau", "Merah", "Normal"])),
     health: blank(z.enum(["stagnant", "rotten", "either", "healthy"])),
     amountMin: blank(z.string().regex(/^\d{1,16}(\.\d{1,2})?$/)),
     amountMax: blank(z.string().regex(/^\d{1,16}(\.\d{1,2})?$/)),
@@ -70,6 +72,8 @@ export async function recordFilter(
     dateField: string;
     archive: string;
     sla?: string;
+    documentType?: string;
+    docSla?: string;
     health?: string;
     amountMin?: string;
     amountMax?: string;
@@ -170,6 +174,20 @@ export async function recordFilter(
   if (f.sla === "ontrack")
     clauses.push("r.outcome='open' AND r.sla_due_at>=now()");
   if (f.sla === "none") clauses.push("r.sla_due_at IS NULL");
+  if (f.documentType)
+    add(f.documentType, (n) => `r.data->>'documentType'=$${n}`);
+  if (f.docSla === "Hijau")
+    clauses.push(
+      "(r.status='Completed' OR coalesce(r.data->>'sentOn','')<>'')",
+    );
+  if (f.docSla === "Merah")
+    clauses.push(
+      "(r.status<>'Completed' AND coalesce(r.data->>'sentOn','')='' AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Makassar')::date)",
+    );
+  if (f.docSla === "Normal")
+    clauses.push(
+      "(r.status<>'Completed' AND coalesce(r.data->>'sentOn','')='' AND (r.due_on IS NULL OR r.due_on >= (now() AT TIME ZONE 'Asia/Makassar')::date))",
+    );
   if (f.health) {
     const condition = {
       stagnant: "h.stagnant",

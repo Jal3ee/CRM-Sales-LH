@@ -224,6 +224,174 @@ export function potentialMandatoryChecklist(input: {
   };
 }
 
+export const DOCUMENT_TYPES = [
+  "MoU",
+  "Invoice",
+  "RAB",
+  "Revenue",
+  "CS",
+  "Panel Admin",
+  "Vendor Docs",
+  "BAST/BAPP",
+  "Piutang",
+  "Lainnya",
+] as const;
+
+export const DOCUMENT_REQUEST_TYPES_MAP: Record<
+  string,
+  Array<{ label: string; slaDays: number }>
+> = {
+  MoU: [
+    { label: "Request MoU", slaDays: 2 },
+    { label: "Review MoU (Admin)", slaDays: 1 },
+    { label: "Review MoU (Eskalasi Divisi)", slaDays: 3 },
+    { label: "Revisi MoU", slaDays: 2 },
+    { label: "Penandatanganan (E-Sign)", slaDays: 1 },
+    { label: "Penandatanganan (Hardcopy)", slaDays: 2 },
+  ],
+  Invoice: [
+    { label: "Request Invoice (Normal)", slaDays: 1 },
+    { label: "Split Invoice / Eskalasi Finance", slaDays: 3 },
+    { label: "Revisi Invoice", slaDays: 3 },
+  ],
+  RAB: [
+    { label: "Generate RAB (Normal)", slaDays: 1 },
+    { label: "Split RAB / Eskalasi Finance", slaDays: 3 },
+    { label: "Revisi RAB", slaDays: 3 },
+  ],
+  Revenue: [
+    { label: "Upload Donasi (Revenue)", slaDays: 5 },
+    { label: "Verifikasi Pembayaran", slaDays: 1 },
+    { label: "Input Donasi ke Panel", slaDays: 2 },
+  ],
+  CS: [
+    { label: "Draft Confirmation Statement", slaDays: 2 },
+    { label: "Pengiriman ke Klien", slaDays: 1 },
+  ],
+  "Panel Admin": [{ label: "Input & Validasi Panel Admin", slaDays: 5 }],
+  "Vendor Docs": [
+    { label: "Kumpulkan Dokumen Vendor", slaDays: 2 },
+    { label: "Isi Portal / Kirim Registrasi", slaDays: 1 },
+  ],
+  "BAST/BAPP": [
+    { label: "Draft BAST/BAPP", slaDays: 1 },
+    { label: "Review & Kirim BAST/BAPP", slaDays: 2 },
+  ],
+  Piutang: [{ label: "Pencatatan / Update Piutang", slaDays: 1 }],
+  Lainnya: [
+    { label: "Request", slaDays: 2 },
+    { label: "Generate", slaDays: 2 },
+    { label: "Revisi", slaDays: 2 },
+    { label: "Review Internal", slaDays: 1 },
+    { label: "Review Eksternal", slaDays: 3 },
+    { label: "Pengiriman", slaDays: 1 },
+    { label: "Penandatanganan", slaDays: 2 },
+    { label: "Draft", slaDays: 2 },
+  ],
+};
+
+export function getDocumentRequestOptions(documentType?: string) {
+  return (
+    DOCUMENT_REQUEST_TYPES_MAP[documentType || ""] ||
+    DOCUMENT_REQUEST_TYPES_MAP.Lainnya
+  );
+}
+
+export function getDocumentSlaDays(
+  documentType?: string,
+  requestType?: string,
+): number {
+  const opts = getDocumentRequestOptions(documentType);
+  const found = opts.find((o) => o.label === requestType);
+  return found ? found.slaDays : opts[0]?.slaDays || 2;
+}
+
+export function workingDaysBetween(startIso: string, endIso: string): number {
+  const s = new Date(startIso.slice(0, 10) + "T00:00:00Z");
+  const e = new Date(endIso.slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(s.getTime()) || !Number.isFinite(e.getTime()) || e <= s)
+    return 0;
+  let count = 0;
+  const cur = new Date(s.getTime());
+  while (cur < e) {
+    cur.setUTCDate(cur.getUTCDate() + 1);
+    const day = cur.getUTCDay();
+    if (day !== 0 && day !== 6) count++;
+  }
+  return count;
+}
+
+export function addWorkingDays(startIso: string, days: number): string {
+  const d = new Date(startIso.slice(0, 10) + "T00:00:00Z");
+  if (!Number.isFinite(d.getTime())) return startIso;
+  let added = 0;
+  while (added < days) {
+    d.setUTCDate(d.getUTCDate() + 1);
+    const day = d.getUTCDay();
+    if (day !== 0 && day !== 6) added++;
+  }
+  return d.toISOString().slice(0, 10);
+}
+
+export function evaluateDocumentSla(
+  doc: {
+    status?: string;
+    entered_at?: string;
+    data?: Record<string, any>;
+  },
+  todayIso = new Date().toISOString().slice(0, 10),
+) {
+  const d = doc.data || {};
+  const documentType = String(d.documentType || "Lainnya");
+  const requestType = String(d.requestType || "");
+  const slaDays = getDocumentSlaDays(documentType, requestType);
+  const requestedOn = String(
+    d.requestedOn || (doc.entered_at ? doc.entered_at.slice(0, 10) : todayIso),
+  );
+  const sentOn = d.sentOn ? String(d.sentOn).slice(0, 10) : null;
+  const isCompleted = doc.status === "Completed" || Boolean(sentOn);
+  const endDate = sentOn || todayIso;
+  const workingDays = workingDaysBetween(requestedOn, endDate);
+  const overSla = workingDays > slaDays;
+
+  if (isCompleted) {
+    return {
+      slaStatus: "Hijau" as const,
+      label: overSla
+        ? `Hijau · Selesai (Lewat SLA ${workingDays}/${slaDays} hr)`
+        : `Hijau · Selesai (${workingDays}/${slaDays} hr)`,
+      tone: "success" as const,
+      workingDays,
+      slaDays,
+      requestedOn,
+      sentOn,
+      overSla,
+    };
+  }
+  if (overSla) {
+    return {
+      slaStatus: "Merah" as const,
+      label: `Merah · Melebihi SLA (${workingDays}/${slaDays} hr)`,
+      tone: "danger" as const,
+      workingDays,
+      slaDays,
+      requestedOn,
+      sentOn,
+      overSla: true,
+    };
+  }
+  return {
+    slaStatus: "Normal" as const,
+    label: `Normal · Dalam SLA (${workingDays}/${slaDays} hr)`,
+    tone: "" as const,
+    workingDays,
+    slaDays,
+    requestedOn,
+    sentOn,
+    overSla: false,
+  };
+}
+
 export function evaluateSqlQualification(
   record: {
     status: string;

@@ -13,7 +13,15 @@ import { getModule, type RecordItem } from "../shared/modules";
 import { audit } from "./audit";
 import { setting } from "./settings";
 import { hashToken, toMinor, fromMinor, safeAuditData } from "./security";
-import { actorContext, assertBant, validateMasters } from "./pipeline";
+import {
+  actorContext,
+  assertBant,
+  validateMasters,
+} from "./pipeline";
+import {
+  addWorkingDays,
+  getDocumentSlaDays,
+} from "../shared/crm-fields";
 import { stageTemperature } from "../shared/pipeline";
 export type Actor = { user: AuthUser; requestId: string };
 const prefixes: Record<ModuleKey, string> = {
@@ -227,6 +235,17 @@ function validateInput(type: ModuleKey, input: unknown, partial = false) {
         ? validator.optional()
         : validator;
   }
+  if (type === "documents") {
+    shape.opportunityId = z.preprocess(
+      (v) => (v === "" ? null : v),
+      z.uuid().nullable().optional(),
+    );
+    shape.leadId = z.preprocess(
+      (v) => (v === "" ? null : v),
+      z.uuid().nullable().optional(),
+    );
+    shape.title = z.string().trim().max(500).optional();
+  }
   if (partial) shape.version = z.number().int().positive();
   return z.object(shape).strict().parse(input) as Record<string, any>;
 }
@@ -286,6 +305,28 @@ async function enrich(
     result.opportunityId = deal.opportunity_id;
   }
   if (type === "leads" || type === "outbound") result.title = input.company;
+  if (type === "documents") {
+    if (!result.company && !input.leadId && !input.opportunityId)
+      throw new AppError(
+        422,
+        "LEAD_REQUIRED",
+        "Pilih Lead / Perusahaan terlebih dahulu.",
+      );
+    const docType = String(input.documentType || "Dokumen");
+    const reqType = String(input.requestType || "");
+    const reqOn =
+      input.requestedOn ||
+      new Intl.DateTimeFormat("en-CA", {
+        timeZone: await setting<string>("workspace.timezone", db),
+      }).format(new Date());
+    result.data.requestedOn = reqOn;
+    if (!result.dueOn) {
+      const slaDays = getDocumentSlaDays(docType, reqType);
+      result.dueOn = addWorkingDays(reqOn, slaDays);
+      result.data.dueOn = result.dueOn;
+    }
+    result.title = `${result.company || "Lead"} ${docType.toUpperCase()}`.trim();
+  }
   if (type === "potential" && input.products) {
     const products = await setting<string[]>("master.products", db);
     if (input.products.some((p: string) => !products.includes(p)))
@@ -527,22 +568,38 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
       !allowed.includes(input.status)
     )
       throw new AppError(422, "STATUS_INVALID", "Status tidak valid.");
-    if (r.type === "documents" && input.status === "Completed") {
+    if (r.type === "documents" && (input.status === "Completed" || input.sentOn)) {
+      if (input.sentOn && !input.status) input.status = "Completed";
+      if (input.status === "Completed" && !input.sentOn && !r.data.sentOn) {
+        input.sentOn = new Intl.DateTimeFormat("en-CA", {
+          timeZone: await setting<string>("workspace.timezone", db),
+        }).format(new Date());
+      }
       const files = await db.query(
         "SELECT 1 FROM crm_lh.files WHERE record_id=$1",
         [r.id],
       );
-      if (!files.rowCount)
+      if (!files.rowCount && !input.sentOn && !r.data.sentOn)
         throw new AppError(
           422,
           "DOCUMENT_OUTPUT_REQUIRED",
-          "Unggah hasil dokumen ke Google Drive sebelum menyelesaikan request.",
+          "Isi Tanggal Dikirim Admin atau unggah hasil dokumen ke Google Drive sebelum menyelesaikan request.",
         );
     }
     const data = { ...r.data };
     for (const [k, v] of Object.entries(input))
       if (!["version", "status", "ownerId"].includes(k) && v !== undefined)
         data[k] = v;
+    if (r.type === "documents") {
+      const docType = String(data.documentType || "Dokumen");
+      const reqType = String(data.requestType || "");
+      if (input.requestedOn && !input.dueOn) {
+        const slaDays = getDocumentSlaDays(docType, reqType);
+        input.dueOn = addWorkingDays(String(input.requestedOn), slaDays);
+        data.dueOn = input.dueOn;
+      }
+      input.title = `${r.company || "Lead"} ${docType.toUpperCase()}`.trim();
+    }
     if (r.type === "potential" && input.status && input.status !== r.status)
       data.temperature = stageTemperature(
         input.status,

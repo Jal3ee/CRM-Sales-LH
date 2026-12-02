@@ -8,6 +8,11 @@ import {
   sourceDirection,
   evaluateSqlQualification,
   potentialMandatoryChecklist,
+  getDocumentRequestOptions,
+  getDocumentSlaDays,
+  workingDaysBetween,
+  addWorkingDays,
+  evaluateDocumentSla,
 } from "../src/shared/crm-fields";
 test("phone normalization preserves international format and rejects malformed numbers", () => {
   for (const value of [
@@ -106,4 +111,62 @@ test("SQL Submitted, SQL Accepted, SQL Rejected, and Punishment Tracker map spre
   });
   assert.equal(fullCheck.completed, 9);
   assert.equal(fullCheck.pct, 100);
+});
+
+test("document request options, working day helpers, and SLA status evaluation", () => {
+  const invoiceOpts = getDocumentRequestOptions("Invoice");
+  assert.equal(invoiceOpts.length, 3);
+  assert.equal(invoiceOpts[0].label, "Request Invoice (Normal)");
+  assert.equal(invoiceOpts[0].slaDays, 1);
+  assert.equal(getDocumentSlaDays("Revenue", "Upload Donasi (Revenue)"), 5);
+  assert.equal(getDocumentSlaDays("RAB", "Generate RAB (Normal)"), 1);
+  assert.equal(getDocumentSlaDays("MoU", "Review MoU (Eskalasi Divisi)"), 3);
+
+  // Mon 2026-11-30 + 5 working days = Mon 2026-12-07 (skips Sat/Sun)
+  assert.equal(addWorkingDays("2026-11-30", 5), "2026-12-07");
+  assert.equal(workingDaysBetween("2026-11-30", "2026-12-07"), 5);
+  assert.equal(workingDaysBetween("2026-11-30", "2026-11-30"), 0);
+
+  const hijau = evaluateDocumentSla({
+    status: "Completed",
+    data: {
+      documentType: "Invoice",
+      requestType: "Request Invoice (Normal)",
+      requestedOn: "2026-11-30",
+      sentOn: "2026-12-01",
+    },
+  });
+  assert.equal(hijau.slaStatus, "Hijau");
+  assert.equal(hijau.workingDays, 1);
+  assert.equal(hijau.slaDays, 1);
+
+  const normal = evaluateDocumentSla(
+    {
+      status: "Requested",
+      data: {
+        documentType: "MoU",
+        requestType: "Request MoU",
+        requestedOn: "2026-11-30",
+      },
+    },
+    "2026-12-02",
+  );
+  assert.equal(normal.slaStatus, "Normal");
+  assert.equal(normal.workingDays, 2);
+  assert.equal(normal.slaDays, 2);
+
+  const merah = evaluateDocumentSla(
+    {
+      status: "In Progress",
+      data: {
+        documentType: "Invoice",
+        requestType: "Request Invoice (Normal)",
+        requestedOn: "2026-11-30",
+      },
+    },
+    "2026-12-03",
+  );
+  assert.equal(merah.slaStatus, "Merah");
+  assert.equal(merah.workingDays, 3);
+  assert.equal(merah.slaDays, 1);
 });
