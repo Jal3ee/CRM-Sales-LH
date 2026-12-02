@@ -7,6 +7,7 @@ import {
   isoWeek,
   sourceDirection,
   evaluateSqlQualification,
+  potentialMandatoryChecklist,
 } from "../src/shared/crm-fields";
 test("phone normalization preserves international format and rejects malformed numbers", () => {
   for (const value of [
@@ -81,4 +82,28 @@ test("SQL Submitted, SQL Accepted, SQL Rejected, and Punishment Tracker map spre
   assert.equal(acceptedIdeal.punishmentTracker, false);
   assert.equal(acceptedIdeal.managerConfirmed, true);
   assert.equal(acceptedIdeal.leadConfirmed, true);
+
+  const partialCheck = potentialMandatoryChecklist({
+    amount: null,
+    due_on: null,
+    data: { contact: "Aty", phone: "+6287821244600" },
+  });
+  assert.equal(partialCheck.completed, 2);
+  assert.equal(partialCheck.total, 9);
+
+  const fullCheck = potentialMandatoryChecklist({
+    amount: "10000000.00",
+    due_on: "2026-12-10",
+    data: {
+      products: ["CorporaTree"],
+      contact: "Aty",
+      phone: "+6287821244600",
+      authority: "Director",
+      needs: "CSR",
+      timeline: "Q4",
+      nextAction: "Follow up",
+    },
+  });
+  assert.equal(fullCheck.completed, 9);
+  assert.equal(fullCheck.pct, 100);
 });

@@ -4,6 +4,7 @@ import { app } from "./app";
 import { env } from "./env";
 import { pool } from "./db";
 import { startBackupScheduler } from "./backups";
+import { startDigestScheduler } from "./fonnte";
 if (env.production) {
   app.all("/api/*", (c) =>
     c.json(
@@ -19,8 +20,10 @@ const server = serve(
   (info) => console.log(`CRM API ready at http://${env.host}:${info.port}`),
 );
 const stopBackups = startBackupScheduler();
+const stopDigest = startDigestScheduler();
 async function shutdown() {
   stopBackups();
+  stopDigest();
   server.close();
   await pool.end();
   process.exit(0);

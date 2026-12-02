@@ -1,4 +1,5 @@
 import { calendarRoutes } from "./calendar";
+import { fonnteRoutes } from "./fonnte";
 import { withHealth } from "./opportunity-health";
 import { projectRoutes, projectDetail } from "./project-workspace";
 import { Hono } from "hono";
@@ -110,6 +111,7 @@ app.get("/api/public", async (c) => {
 app.route("/api/auth", authRoutes);
 app.use("/api/v1/*", requireAuth);
 app.route("/api/v1/calendar", calendarRoutes);
+app.route("/api/v1/fonnte", fonnteRoutes);
 app.route("/api/v1/projects", projectRoutes);
 app.get("/api/v1/catalog", async (c) =>
   c.json({
@@ -374,6 +376,15 @@ app.post("/api/v1/record/:id/outcome", async (c) =>
       user: c.get("user"),
       requestId: c.get("requestId"),
     }),
+  ),
+);
+app.post("/api/v1/record/:id/quick-whatsapp", async (c) =>
+  c.json(
+    await records.quickWhatsappActivity(
+      c.req.param("id"),
+      await c.req.json().catch(() => ({})),
+      { user: c.get("user"), requestId: c.get("requestId") },
+    ),
   ),
 );
 app.post("/api/v1/record/:id/checklist", async (c) =>

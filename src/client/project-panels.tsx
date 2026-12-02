@@ -145,6 +145,169 @@ export function CalendarIntegration() {
     </section>
   );
 }
+export function FonnteIntegration() {
+  const status = useQuery({
+    queryKey: ["fonnte-status"],
+    queryFn: () => api("/api/v1/fonnte/status"),
+  }),
+    preview = useQuery({
+      queryKey: ["fonnte-preview"],
+      queryFn: () => api("/api/v1/fonnte/preview"),
+    }),
+    toast = useToast(),
+    { user } = useAuth();
+  const [token, setToken] = useState(""),
+    [target, setTarget] = useState(""),
+    [digestHour, setDigestHour] = useState("8"),
+    [enabled, setEnabled] = useState(false),
+    [syncedInit, setSyncedInit] = useState(false),
+    [busy, setBusy] = useState(false),
+    [testBusy, setTestBusy] = useState(false);
+
+  useEffect(() => {
+    if (status.data && !syncedInit) {
+      setTarget(status.data.target || "");
+      setDigestHour(String(status.data.digestHour ?? 8));
+      setEnabled(Boolean(status.data.enabled));
+      setSyncedInit(true);
+    }
+  }, [status.data, syncedInit]);
+
+  async function saveConfig(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    try {
+      await post("/api/v1/fonnte/config", {
+        ...(token.trim() ? { token: token.trim() } : {}),
+        target: target.trim(),
+        enabled,
+        digestHour: Math.max(0, Math.min(23, Number(digestHour) || 8)),
+      });
+      setToken("");
+      await status.refetch();
+      toast("Konfigurasi WhatsApp Fonnte Daily Digest tersimpan.");
+    } catch (err) {
+      toast((err as Error).message, true);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function sendTest() {
+    setTestBusy(true);
+    try {
+      await post("/api/v1/fonnte/test-digest", {});
+      await status.refetch();
+      toast("Daily Digest WhatsApp berhasil dikirim lewat Fonnte!");
+    } catch (err) {
+      toast((err as Error).message, true);
+    } finally {
+      setTestBusy(false);
+    }
+  }
+
+  return (
+    <section className="panel calendar-integration" style={{ marginTop: 14 }}>
+      <div className="section-heading">
+        <div>
+          <h3>WhatsApp Daily Digest (Fonnte)</h3>
+          <p className="muted small">
+            Pengingat proaktif harian otomatis (Potential jatuh tempo, Stagnant/Rotten, SLA, dan ringkasan Deal minggu ini). Data <code>Legacy Review</code> otomatis dilewati.
+          </p>
+        </div>
+        <Badge tone={status.data?.configured && status.data?.enabled ? "success" : "warning"}>
+          {status.data?.configured
+            ? status.data?.enabled
+              ? "Aktif Harian"
+              : "Token Tersimpan (Nonaktif)"
+            : "Token Belum Diisi"}
+        </Badge>
+      </div>
+      {status.error && <FormError error={status.error} />}
+      {user && canAdmin(user.role) && (
+        <form onSubmit={saveConfig} className="action-form" style={{ marginTop: 10 }}>
+          <div className="form-grid">
+            <label>
+              API Token Fonnte {status.data?.configured ? "(Sudah terisi · isi hanya jika ganti)" : ""}
+              <Input
+                type="password"
+                aria-label="API Token Fonnte"
+                value={token}
+                onChange={(e) => setToken(e.target.value)}
+                placeholder={status.data?.configured ? "••••••••••••" : "Masukkan Token Fonnte"}
+              />
+            </label>
+            <label>
+              Nomor WA / Group ID Target
+              <Input
+                aria-label="Nomor atau Group ID Target Fonnte"
+                value={target}
+                onChange={(e) => setTarget(e.target.value)}
+                placeholder="6281234567890 atau 120363...@g.us"
+              />
+            </label>
+            <label>
+              Jam Kirim Harian (WITA 0–23)
+              <Input
+                type="number"
+                min={0}
+                max={23}
+                aria-label="Jam kirim Daily Digest"
+                value={digestHour}
+                onChange={(e) => setDigestHour(e.target.value)}
+              />
+            </label>
+          </div>
+          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13 }}>
+            <input
+              type="checkbox"
+              checked={enabled}
+              onChange={(e) => setEnabled(e.target.checked)}
+            />
+            <span>Aktifkan pengiriman otomatis Daily Digest setiap hari</span>
+          </label>
+          <div className="inline-actions" style={{ flexWrap: "wrap", gap: 8 }}>
+            <Button busy={busy}>Simpan Konfigurasi Fonnte</Button>
+            <Button
+              type="button"
+              variant="secondary"
+              busy={testBusy}
+              disabled={!status.data?.configured || !target.trim()}
+              onClick={sendTest}
+            >
+              Kirim Test Digest Sekarang
+            </Button>
+            {status.data?.lastDigestDay && (
+              <small className="muted">
+                Terkirim terakhir: <strong>{status.data.lastDigestDay}</strong>
+              </small>
+            )}
+          </div>
+        </form>
+      )}
+      {preview.data?.message && (
+        <details style={{ marginTop: 12 }}>
+          <summary className="text-button" style={{ cursor: "pointer" }}>
+            Lihat Preview Pesan Daily Digest Hari Ini
+          </summary>
+          <pre
+            style={{
+              marginTop: 8,
+              padding: 12,
+              borderRadius: 8,
+              background: "var(--inset)",
+              fontSize: 12,
+              whiteSpace: "pre-wrap",
+              fontFamily: "inherit",
+            }}
+          >
+            {preview.data.message}
+          </pre>
+        </details>
+      )}
+    </section>
+  );
+}
 export function MeetingPanel({
   record: r,
   items,

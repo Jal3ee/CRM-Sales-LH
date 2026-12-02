@@ -1300,3 +1300,59 @@ export async function reverseAllocation(
     return { ok: true };
   });
 }
+export async function quickWhatsappActivity(
+  id: string,
+  raw: unknown,
+  actor: Actor,
+) {
+  const b = z
+    .object({
+      note: z.string().trim().max(500).optional(),
+    })
+    .strict()
+    .parse(raw || {});
+  return tx(async (db) => {
+    const r = await recordById(id, actor, db, true);
+    if (r.archived_at)
+      throw new AppError(
+        422,
+        "RECORD_ARCHIVED",
+        "Pulihkan data sebelum mencatat aktivitas.",
+      );
+    canWrite(actor, r.type);
+    const contact = String(r.data.contact || r.company || "PIC Client");
+    const phone = String(r.data.phone || "");
+    const summary =
+      b.note ||
+      `Follow-up WhatsApp ke ${contact}${phone ? ` (${phone})` : ""}`;
+    await actorContext(db, actor, "whatsapp.quick_log", summary);
+    const nextData: Record<string, unknown> = {
+      ...r.data,
+      lastMeaningfulActivityAt: new Date().toISOString(),
+    };
+    if (
+      r.type === "outbound" &&
+      String(r.data.contactStatus || "Not contacted yet") ===
+        "Not contacted yet"
+    ) {
+      nextData.contactStatus = "Contacted";
+    }
+    const updated = await db.query(
+      "UPDATE crm_lh.records SET data=$1,version=version+1,updated_at=now() WHERE id=$2 RETURNING *",
+      [JSON.stringify(nextData), r.id],
+    );
+    await event(db, actor, r.id, "activity", summary, r.version + 1);
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action: "whatsapp.followup",
+        module: r.type,
+        target: r.id,
+        detail: { phone, contact },
+      },
+      db,
+    );
+    return updated.rows[0];
+  });
+}

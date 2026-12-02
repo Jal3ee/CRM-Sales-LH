@@ -1,4 +1,4 @@
-import { CalendarIntegration } from "./project-panels";
+import { CalendarIntegration, FonnteIntegration } from "./project-panels";
 import { Stat } from "./stat";
 import { Input, Select } from "./controls";
 import { useState, type FormEvent } from "react";
@@ -1210,7 +1210,13 @@ export function ConfigurationPage() {
           </Badge>
         </div>
       </div>
-      {group === "Integrasi" && <CalendarIntegration />}
+      {group === "Integrasi" && (
+        <>
+          <CalendarIntegration />
+          <FonnteIntegration />
+        </>
+      )}
+      {group === "Notifikasi" && <FonnteIntegration />}
       <div className="settings-layout">
         <nav className="settings-nav" aria-label="Kelompok pengaturan">
           <div className="search-field">

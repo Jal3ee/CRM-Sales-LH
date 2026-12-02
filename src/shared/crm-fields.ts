@@ -136,6 +136,94 @@ export type SqlQualificationSummary = {
   missingFields: string[];
 };
 
+export type MandatoryChecklistItem = {
+  key: string;
+  label: string;
+  tab: "identity" | "bant" | "plan";
+  ok: boolean;
+};
+
+export function potentialMandatoryChecklist(input: {
+  amount?: string | null;
+  due_on?: string | null;
+  dueOn?: string | null;
+  data?: Record<string, any>;
+}): {
+  completed: number;
+  total: number;
+  pct: number;
+  items: MandatoryChecklistItem[];
+} {
+  const d = input.data || {};
+  const products = Array.isArray(d.products) ? d.products : [];
+  const items: MandatoryChecklistItem[] = [
+    {
+      key: "products",
+      label: "Produk (G)",
+      tab: "identity",
+      ok: products.length > 0,
+    },
+    {
+      key: "contact",
+      label: "PIC Client (H)",
+      tab: "identity",
+      ok: Boolean(String(d.contact || "").trim()),
+    },
+    {
+      key: "phone",
+      label: "WA / Email (I/J)",
+      tab: "identity",
+      ok: Boolean(
+        String(d.phone || "").trim() || String(d.email || "").trim(),
+      ),
+    },
+    {
+      key: "amount",
+      label: "Budget BANT (K)",
+      tab: "bant",
+      ok: Boolean(input.amount && Number(input.amount) > 0),
+    },
+    {
+      key: "authority",
+      label: "Authority (L)",
+      tab: "bant",
+      ok: Boolean(String(d.authority || "").trim()),
+    },
+    {
+      key: "needs",
+      label: "Needs (M)",
+      tab: "bant",
+      ok: Boolean(String(d.needs || "").trim()),
+    },
+    {
+      key: "timeline",
+      label: "Timeline (N)",
+      tab: "bant",
+      ok: Boolean(String(d.timeline || "").trim()),
+    },
+    {
+      key: "nextAction",
+      label: "Next Action (Z)",
+      tab: "plan",
+      ok: Boolean(String(d.nextAction || "").trim()),
+    },
+    {
+      key: "dueOn",
+      label: "Tgl Tindak Lanjut",
+      tab: "plan",
+      ok: Boolean(String(input.due_on || input.dueOn || d.dueOn || "").trim()),
+    },
+  ];
+  const completed = items.filter((i) => i.ok).length;
+  const total = items.length;
+  return {
+    completed,
+    total,
+    pct: Math.round((completed * 100) / total),
+    items,
+  };
+}
+
 export function evaluateSqlQualification(
   record: {
     status: string;

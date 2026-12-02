@@ -10,6 +10,7 @@ import {
   normalizePhone,
   formatIndonesianPhone,
   sourceDirection,
+  potentialMandatoryChecklist,
 } from "../shared/crm-fields";
 import { Input, Select } from "./controls";
 import { useState, useEffect, type FormEvent } from "react";
@@ -42,6 +43,7 @@ import {
   Pencil,
   Users,
   Link2,
+  MessageCircle,
 } from "lucide-react";
 import {
   MODULES,
@@ -537,6 +539,85 @@ export function RecordForm({
           {["leads", "potential", "outbound"].includes(module.key) && (
             <EntryStamp record={record} kind={module.key} />
           )}
+          {module.key === "potential" && (() => {
+            const checklist = potentialMandatoryChecklist({
+              amount: values.amount,
+              dueOn: values.dueOn,
+              data: values,
+            });
+            const missing = checklist.items.filter((i) => !i.ok);
+            return (
+              <div
+                className="callout"
+                style={{
+                  margin: "0 0 14px",
+                  padding: "10px 14px",
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 8,
+                }}
+              >
+                <div
+                  style={{
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 10,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <strong style={{ fontSize: 12 }}>
+                    Kelengkapan Wajib CRM (A–N, V, Z): {checklist.completed}/
+                    {checklist.total} ({checklist.pct}%)
+                  </strong>
+                  <Badge tone={missing.length === 0 ? "success" : "warning"}>
+                    {missing.length === 0
+                      ? "✓ Siap Pipeline Hygiene 100%"
+                      : `Kurang ${missing.length} kolom wajib`}
+                  </Badge>
+                </div>
+                <div
+                  style={{
+                    height: 6,
+                    borderRadius: 999,
+                    background: "var(--inset)",
+                    overflow: "hidden",
+                  }}
+                >
+                  <div
+                    style={{
+                      width: `${checklist.pct}%`,
+                      height: "100%",
+                      background:
+                        missing.length === 0
+                          ? "var(--success, #2fb370)"
+                          : "var(--warning, #e5a00d)",
+                      transition: "width 0.2s ease",
+                    }}
+                  />
+                </div>
+                {missing.length > 0 && (
+                  <div
+                    className="inline-actions"
+                    style={{ flexWrap: "wrap", gap: 6 }}
+                  >
+                    <small className="muted">Klik untuk melengkapi:</small>
+                    {missing.map((m) => (
+                      <button
+                        key={m.key}
+                        type="button"
+                        className="text-button"
+                        style={{ fontSize: 11 }}
+                        onClick={() => setFormTab(m.tab)}
+                      >
+                        + {m.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+            );
+          })()}
           {module.key === "potential" && (
             <div
               className="form-step-tabs"
@@ -1692,6 +1773,26 @@ export function RecordDrawer({
       setBusy(false);
     }
   }
+  async function openWhatsappAndLog() {
+    if (!r || !r.data.phone) return;
+    const digits = String(r.data.phone).replace(/\D/g, "");
+    const pic = String(r.data.contact || "").trim();
+    const greeting = `Halo${pic ? ` Bapak/Ibu ${pic}` : ""}, saya ${user?.name || "Tim LindungiHutan"} dari LindungiHutan ingin menindaklanjuti kolaborasi ${r.title || r.company}.`;
+    window.open(
+      `https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`,
+      "_blank",
+      "noopener,noreferrer",
+    );
+    if (writable) {
+      try {
+        await post(`/api/v1/record/${r.id}/quick-whatsapp`, {});
+        await refresh();
+        toast("WhatsApp dibuka & aktivitas follow-up otomatis tercatat (Rotten Days di-reset).");
+      } catch (e) {
+        toast((e as Error).message, true);
+      }
+    }
+  }
   function createdDefaults() {
     return r
       ? {
@@ -1844,6 +1945,17 @@ export function RecordDrawer({
                       Jadikan Potential <ArrowRight size={14} />
                     </Button>
                   )}
+                  {writable &&
+                    ["potential", "outbound"].includes(r.type) &&
+                    Boolean(r.data.phone) && (
+                      <Button
+                        variant="secondary"
+                        onClick={openWhatsappAndLog}
+                      >
+                        <MessageCircle size={14} />
+                        Chat WA + Auto-Log
+                      </Button>
+                    )}
                   {writable &&
                     r.type === "potential" &&
                     r.outcome === "open" && (
@@ -2042,6 +2154,88 @@ export function RecordDrawer({
                 {tab === "overview" && (
                   <>
                     <EntryStamp record={r} />
+                    {r.type === "potential" &&
+                      r.outcome === "open" &&
+                      (() => {
+                        const checklist = potentialMandatoryChecklist(r as any);
+                        const missing = checklist.items.filter((i) => !i.ok);
+                        return (
+                          <div
+                            className="callout"
+                            style={{
+                              margin: "0 0 14px",
+                              padding: "10px 14px",
+                              display: "flex",
+                              flexDirection: "column",
+                              gap: 8,
+                            }}
+                          >
+                            <div
+                              style={{
+                                display: "flex",
+                                justifyContent: "space-between",
+                                alignItems: "center",
+                                gap: 10,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <strong style={{ fontSize: 12 }}>
+                                Kelengkapan Wajib CRM (A–N, V, Z):{" "}
+                                {checklist.completed}/{checklist.total} (
+                                {checklist.pct}%)
+                              </strong>
+                              <Badge
+                                tone={missing.length === 0 ? "success" : "warning"}
+                              >
+                                {missing.length === 0
+                                  ? "✓ Hygiene Compliant"
+                                  : `Kurang ${missing.length} kolom`}
+                              </Badge>
+                            </div>
+                            <div
+                              style={{
+                                height: 5,
+                                borderRadius: 999,
+                                background: "var(--inset)",
+                                overflow: "hidden",
+                              }}
+                            >
+                              <div
+                                style={{
+                                  width: `${checklist.pct}%`,
+                                  height: "100%",
+                                  background:
+                                    missing.length === 0
+                                      ? "var(--success, #2fb370)"
+                                      : "var(--warning, #e5a00d)",
+                                }}
+                              />
+                            </div>
+                            {missing.length > 0 && writable && (
+                              <div
+                                className="inline-actions"
+                                style={{ flexWrap: "wrap", gap: 6 }}
+                              >
+                                <small className="muted">Lengkapi cepat:</small>
+                                {missing.map((m) => (
+                                  <button
+                                    key={m.key}
+                                    type="button"
+                                    className="text-button"
+                                    style={{ fontSize: 11 }}
+                                    onClick={() => {
+                                      setEditTab(m.tab);
+                                      setEditing(true);
+                                    }}
+                                  >
+                                    + {m.label}
+                                  </button>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })()}
                     <div className="record-milestones">
                       {[
                         ["entered_at", "Masuk sistem"],
@@ -2304,15 +2498,17 @@ export function RecordDrawer({
                                   {key === "phone" && value ? (
                                     <span className="inline-actions">
                                       <span>{String(value)}</span>
-                                      <a
-                                        href={`https://wa.me/${String(value).replace(/\D/g, "")}`}
-                                        target="_blank"
-                                        rel="noreferrer"
+                                      <button
+                                        type="button"
                                         className="text-button"
-                                        onClick={(e) => e.stopPropagation()}
+                                        onClick={(e) => {
+                                          e.stopPropagation();
+                                          void openWhatsappAndLog();
+                                        }}
                                       >
-                                        Chat WA ↗
-                                      </a>
+                                        <MessageCircle size={13} />
+                                        Chat WA + Auto-Log ↗
+                                      </button>
                                     </span>
                                   ) : key === "email" && value ? (
                                     <span className="inline-actions">

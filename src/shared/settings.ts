@@ -384,6 +384,36 @@ export const SETTINGS: SettingDefinition[] = [
     kind: "boolean",
   },
   {
+    key: "notifications.fonnteEnabled",
+    label: "Daily Digest WhatsApp (Fonnte)",
+    description:
+      "Kirim pengingat harian Potential jatuh tempo, Stagnant/Rotten, dan SLA lewat WhatsApp Fonnte (otomatis melewati Legacy Review).",
+    group: "Notifikasi",
+    schema: z.boolean(),
+    defaultValue: false,
+    kind: "boolean",
+  },
+  {
+    key: "notifications.fonnteTarget",
+    label: "Nomor / Group ID Target Fonnte",
+    description:
+      "Nomor WA (mis. 6281234567890) atau Group ID Fonnte (mis. 120363...@g.us). Bisa beberapa nomor dipisahkan koma.",
+    group: "Notifikasi",
+    schema: z.string().trim().max(500),
+    defaultValue: "",
+    kind: "text",
+  },
+  {
+    key: "notifications.digestHour",
+    label: "Jam kirim Daily Digest (0–23)",
+    description:
+      "Jam pengiriman otomatis Daily Digest WhatsApp setiap hari sesuai zona waktu workspace.",
+    group: "Notifikasi",
+    schema: z.number().int().min(0).max(23),
+    defaultValue: 8,
+    kind: "number",
+  },
+  {
     key: "appearance.defaultTheme",
     label: "Tema default",
     description: "User dapat mengubah preferensi pribadi dari profil.",

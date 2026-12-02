@@ -66,8 +66,17 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
       base AS (
         SELECT
           r.*,
-          coalesce(r.entered_week_year, extract(isoyear FROM r.entered_at AT TIME ZONE 'Asia/Makassar')::int) AS wy,
-          coalesce(r.entered_week, to_char(r.entered_at AT TIME ZONE 'Asia/Makassar', '"W"IW')) AS wk,
+          (r.entered_at AT TIME ZONE 'Asia/Makassar')::date AS entered_day,
+          (
+            coalesce(
+              r.closed_at,
+              CASE WHEN (r.data->>'dealOn') ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ((r.data->>'dealOn') || 'T12:00:00+08:00')::timestamptz END,
+              r.entered_at
+            ) AT TIME ZONE 'Asia/Makassar'
+          )::date AS deal_day,
+          (coalesce(r.closed_at, r.lost_at, r.rejected_at, r.updated_at) AT TIME ZONE 'Asia/Makassar')::date AS outcome_day,
+          (coalesce(r.stage_entered_at, r.entered_at) AT TIME ZONE 'Asia/Makassar')::date AS sql_submit_day,
+          (coalesce(r.handover_at, r.stage_entered_at, r.updated_at) AT TIME ZONE 'Asia/Makassar')::date AS sql_accept_day,
           coalesce(h.rotten, false) AS is_rotten,
           coalesce(l.data->>'source', r.data->>'source', 'Tagged') AS lead_source
         FROM crm_lh.records r
@@ -78,7 +87,6 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
       classified AS (
         SELECT
           base.*,
-          (wy::text || '-' || wk) AS week_key,
           (
             type='potential'
             AND outcome<>'rejected'
@@ -133,53 +141,29 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
             ELSE NULL
           END AS sql_cycle_days
         FROM base
-      ),
-      weekly_agg AS (
-        SELECT
-          ws.week_key,
-          ws.wy AS week_year,
-          ws.wk AS week_code,
-          ws.w_start::text AS week_start,
-          ws.w_end::text AS week_end,
-          coalesce(sum(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),0)::text AS total_deal_value,
-          count(c.id) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled')::int AS total_deals,
-          coalesce(round(avg(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),2),0)::text AS avg_deal_value,
-          count(c.id) FILTER(WHERE c.type='potential')::int AS total_potentials,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='won')::int AS won_count,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='lost')::int AS lost_count,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='rejected')::int AS rejected_outcome_count,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open')::int AS active_opportunities,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open' AND c.is_ideal_crm)::int AS compliant_active_opportunities,
-          count(c.id) FILTER(WHERE c.type='potential' AND c.is_ideal_crm)::int AS compliant_all_potentials,
-          round(
-            (percentile_cont(0.5) WITHIN GROUP (ORDER BY c.sql_cycle_days) FILTER(WHERE c.sql_cycle_days IS NOT NULL))::numeric,
-            1
-          )::text AS cohort_cycle_median_days,
-          count(c.id) FILTER(WHERE c.is_sql_submitted)::int AS sql_submitted,
-          count(c.id) FILTER(WHERE c.is_sql_accepted)::int AS sql_accepted,
-          count(c.id) FILTER(WHERE c.is_sql_rejected)::int AS sql_rejected,
-          count(c.id) FILTER(WHERE c.is_sql_submitted AND coalesce(c.data->>'sqlManagerConfirmedAt','')<>'')::int AS manager_confirmed,
-          count(c.id) FILTER(WHERE c.is_sql_submitted AND coalesce(c.data->>'sqlLeadConfirmedAt','')<>'')::int AS lead_confirmed
-        FROM week_series ws
-        LEFT JOIN classified c ON c.wy = ws.wy AND c.wk = ws.wk
-        GROUP BY ws.week_key, ws.wy, ws.wk, ws.w_start, ws.w_end
       )
       SELECT
-        wa.*,
-        (
-          SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY c2.sql_cycle_days))::numeric, 1)::text
-          FROM classified c2
-          WHERE c2.sql_cycle_days IS NOT NULL
-            AND (c2.wy < wa.week_year OR (c2.wy = wa.week_year AND c2.wk <= wa.week_code))
-        ) AS snapshot_cycle_median_days,
-        (
-          SELECT count(*)::int
-          FROM classified c2
-          WHERE c2.sql_cycle_days IS NOT NULL
-            AND (c2.wy < wa.week_year OR (c2.wy = wa.week_year AND c2.wk <= wa.week_code))
-        ) AS snapshot_closed_sql_count
-      FROM weekly_agg wa
-      ORDER BY wa.week_year ASC, wa.week_code ASC`,
+        ws.week_key,
+        ws.wy AS week_year,
+        ws.wk AS week_code,
+        ws.w_start::text AS week_start,
+        ws.w_end::text AS week_end,
+        (SELECT coalesce(sum(c.amount),0)::text FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day BETWEEN ws.w_start AND ws.w_end) AS total_deal_value,
+        (SELECT count(*)::int FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day BETWEEN ws.w_start AND ws.w_end) AS total_deals,
+        (SELECT coalesce(round(avg(c.amount),2),0)::text FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day BETWEEN ws.w_start AND ws.w_end) AS avg_deal_value,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.entered_day BETWEEN ws.w_start AND ws.w_end) AS total_potentials,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='won' AND c.outcome_day BETWEEN ws.w_start AND ws.w_end) AS won_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='lost' AND c.outcome_day BETWEEN ws.w_start AND ws.w_end) AS lost_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='rejected' AND c.outcome_day BETWEEN ws.w_start AND ws.w_end) AS rejected_outcome_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='open' AND c.entered_day <= ws.w_end) AS active_opportunities,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='open' AND c.entered_day <= ws.w_end AND c.is_ideal_crm) AS compliant_active_opportunities,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_submitted AND c.sql_submit_day BETWEEN ws.w_start AND ws.w_end) AS sql_submitted,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_accepted AND c.sql_accept_day BETWEEN ws.w_start AND ws.w_end) AS sql_accepted,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_rejected AND (CASE WHEN c.outcome='rejected' THEN c.outcome_day ELSE c.entered_day END) BETWEEN ws.w_start AND ws.w_end) AS sql_rejected,
+        (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY c.sql_cycle_days))::numeric, 1)::text FROM classified c WHERE c.sql_cycle_days IS NOT NULL AND c.outcome_day <= ws.w_end) AS snapshot_cycle_median_days,
+        (SELECT count(*)::int FROM classified c WHERE c.sql_cycle_days IS NOT NULL AND c.outcome_day <= ws.w_end) AS snapshot_closed_sql_count
+      FROM week_series ws
+      ORDER BY ws.week_year ASC, ws.week_code ASC`,
       params,
     )
   ).rows;
@@ -195,7 +179,17 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
       base AS (
         SELECT
           r.*,
-          (r.entered_at AT TIME ZONE 'Asia/Makassar')::date AS rec_day,
+          (r.entered_at AT TIME ZONE 'Asia/Makassar')::date AS entered_day,
+          (
+            coalesce(
+              r.closed_at,
+              CASE WHEN (r.data->>'dealOn') ~ '^\\d{4}-\\d{2}-\\d{2}$' THEN ((r.data->>'dealOn') || 'T12:00:00+08:00')::timestamptz END,
+              r.entered_at
+            ) AT TIME ZONE 'Asia/Makassar'
+          )::date AS deal_day,
+          (coalesce(r.closed_at, r.lost_at, r.rejected_at, r.updated_at) AT TIME ZONE 'Asia/Makassar')::date AS outcome_day,
+          (coalesce(r.stage_entered_at, r.entered_at) AT TIME ZONE 'Asia/Makassar')::date AS sql_submit_day,
+          (coalesce(r.handover_at, r.stage_entered_at, r.updated_at) AT TIME ZONE 'Asia/Makassar')::date AS sql_accept_day,
           coalesce(h.rotten, false) AS is_rotten,
           coalesce(l.data->>'source', r.data->>'source', 'Tagged') AS lead_source
         FROM crm_lh.records r
@@ -265,27 +259,20 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
         d.day_date::text AS day_key,
         to_char(d.day_date, 'DD Mon') AS day_label,
         to_char(d.day_date, 'IYYY-"W"IW') AS week_key,
-        coalesce(sum(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),0)::text AS total_deal_value,
-        count(c.id) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled')::int AS total_deals,
-        coalesce(round(avg(c.amount) FILTER(WHERE c.type='deals' AND c.status<>'Cancelled'),2),0)::text AS avg_deal_value,
-        count(c.id) FILTER(WHERE c.type='potential')::int AS total_potentials,
-        count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='won')::int AS won_count,
-        count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='lost')::int AS lost_count,
-        count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='rejected')::int AS rejected_outcome_count,
-        count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open')::int AS active_opportunities,
-        count(c.id) FILTER(WHERE c.type='potential' AND c.outcome='open' AND c.is_ideal_crm)::int AS compliant_active_opportunities,
-        count(c.id) FILTER(WHERE c.is_sql_submitted)::int AS sql_submitted,
-        count(c.id) FILTER(WHERE c.is_sql_accepted)::int AS sql_accepted,
-        count(c.id) FILTER(WHERE c.is_sql_rejected)::int AS sql_rejected,
-        count(c.id) FILTER(WHERE c.is_sql_submitted AND NOT c.is_ideal_crm)::int AS sql_punishment,
-        (
-          SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY c2.sql_cycle_days))::numeric, 1)::text
-          FROM classified c2
-          WHERE c2.sql_cycle_days IS NOT NULL AND c2.rec_day <= d.day_date
-        ) AS snapshot_cycle_median_days
+        (SELECT coalesce(sum(c.amount),0)::text FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day = d.day_date) AS total_deal_value,
+        (SELECT count(*)::int FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day = d.day_date) AS total_deals,
+        (SELECT coalesce(round(avg(c.amount),2),0)::text FROM classified c WHERE c.type='deals' AND c.status<>'Cancelled' AND c.deal_day = d.day_date) AS avg_deal_value,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.entered_day = d.day_date) AS total_potentials,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='won' AND c.outcome_day = d.day_date) AS won_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='lost' AND c.outcome_day = d.day_date) AS lost_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='rejected' AND c.outcome_day = d.day_date) AS rejected_outcome_count,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='open' AND c.entered_day <= d.day_date) AS active_opportunities,
+        (SELECT count(*)::int FROM classified c WHERE c.type='potential' AND c.outcome='open' AND c.entered_day <= d.day_date AND c.is_ideal_crm) AS compliant_active_opportunities,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_submitted AND c.sql_submit_day = d.day_date) AS sql_submitted,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_accepted AND c.sql_accept_day = d.day_date) AS sql_accepted,
+        (SELECT count(*)::int FROM classified c WHERE c.is_sql_rejected AND (CASE WHEN c.outcome='rejected' THEN c.outcome_day ELSE c.entered_day END) = d.day_date) AS sql_rejected,
+        (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY c.sql_cycle_days))::numeric, 1)::text FROM classified c WHERE c.sql_cycle_days IS NOT NULL AND c.outcome_day <= d.day_date) AS snapshot_cycle_median_days
       FROM days d
-      LEFT JOIN classified c ON c.rec_day = d.day_date
-      GROUP BY d.day_date
       ORDER BY d.day_date ASC`,
       params,
     )
