@@ -893,7 +893,12 @@ function MeetingForm({
         if (!busy) onClose();
       }}
     >
-      <form noValidate className="action-form" onSubmit={save}>
+      <form
+        noValidate
+        className="action-form"
+        style={{ display: "flex", flexDirection: "column", gap: 18 }}
+        onSubmit={save}
+      >
         <FormError error={error} />
         <div className="form-grid" style={{ alignItems: "start" }}>
           <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
@@ -1209,7 +1214,7 @@ function MeetingForm({
           </span>
         </label>
 
-        <label>
+        <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
           Agenda / Catatan & Evaluasi Meeting
           <textarea
             aria-label="Catatan meeting"
@@ -1219,7 +1224,7 @@ function MeetingForm({
             placeholder="Agenda pembahasan atau hasil evaluasi meeting..."
           />
         </label>
-        <div className="dialog-footer">
+        <div className="dialog-footer" style={{ marginTop: 4 }}>
           <Button
             variant="secondary"
             type="button"
