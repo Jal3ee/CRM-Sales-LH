@@ -895,8 +895,8 @@ function MeetingForm({
     >
       <form noValidate className="action-form" onSubmit={save}>
         <FormError error={error} />
-        <div className="form-grid">
-          <label>
+        <div className="form-grid" style={{ alignItems: "start" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Jenis meeting
             <Select
               aria-label="Jenis meeting"
@@ -908,7 +908,7 @@ function MeetingForm({
               ))}
             </Select>
           </label>
-          <label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Judul meeting
             <Input
               aria-label="Judul meeting"
@@ -918,8 +918,8 @@ function MeetingForm({
           </label>
         </div>
 
-        <div className="form-grid">
-          <label>
+        <div className="form-grid" style={{ alignItems: "start" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Nama PIC Client
             <Input
               aria-label="Nama PIC client"
@@ -928,24 +928,42 @@ function MeetingForm({
               placeholder="Contoh: Budi Santoso"
             />
           </label>
-          <label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Email PIC Client (Auto-Invite)
             <Input
               aria-label="Email peserta meeting"
               type="email"
               value={v.clientEmail}
               onChange={(e) => update("clientEmail", e.target.value)}
-              placeholder="pic@perusahaanklien.com (bisa lebih dari 1, pisahkan koma)"
+              placeholder="pic@perusahaanklien.com (pisahkan koma jika >1)"
             />
           </label>
         </div>
 
-        <div className="quick-slot-bar">
-          <div className="section-heading" style={{ marginBottom: 6 }}>
+        <div
+          style={{
+            background: "var(--inset)",
+            border: "1px solid var(--line)",
+            borderRadius: 10,
+            padding: "14px 16px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 12,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
             <small className="muted">
               <strong>Tanggal & Jam Meeting</strong> (Zona: {v.timezone})
             </small>
-            <div className="inline-actions">
+            <div className="inline-actions" style={{ gap: 6, flexWrap: "wrap" }}>
               <button
                 type="button"
                 className="text-button"
@@ -979,11 +997,12 @@ function MeetingForm({
           <div
             className="form-grid"
             style={{
-              gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+              gridTemplateColumns: "repeat(auto-fit, minmax(150px, 1fr))",
               gap: 12,
+              alignItems: "start",
             }}
           >
-            <label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
               Tanggal
               <Input
                 aria-label="Tanggal meeting"
@@ -994,7 +1013,7 @@ function MeetingForm({
                 }
               />
             </label>
-            <label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
               Jam Mulai
               <Input
                 aria-label="Jam mulai meeting"
@@ -1005,7 +1024,7 @@ function MeetingForm({
                 }
               />
             </label>
-            <label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
               Jam Selesai
               <Input
                 aria-label="Jam selesai meeting"
@@ -1016,7 +1035,7 @@ function MeetingForm({
                 }
               />
             </label>
-            <label>
+            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
               Zona Waktu
               <Select
                 aria-label="Zona waktu meeting"
@@ -1031,8 +1050,26 @@ function MeetingForm({
           </div>
         </div>
 
-        <div className="quick-slot-bar">
-          <div className="section-heading" style={{ marginBottom: 6 }}>
+        <div
+          style={{
+            background: "var(--inset)",
+            border: "1px solid var(--line)",
+            borderRadius: 10,
+            padding: "14px 16px",
+            display: "flex",
+            flexDirection: "column",
+            gap: 10,
+          }}
+        >
+          <div
+            style={{
+              display: "flex",
+              justifyContent: "space-between",
+              alignItems: "center",
+              flexWrap: "wrap",
+              gap: 8,
+            }}
+          >
             <small className="muted">
               <strong>Tag Otomatis & Pilih Rekan Tim (Auto-Invite Email)</strong>
             </small>
@@ -1040,7 +1077,7 @@ function MeetingForm({
           </div>
           <div
             className="inline-actions"
-            style={{ flexWrap: "wrap", gap: 6, marginBottom: 8 }}
+            style={{ flexWrap: "wrap", gap: 6 }}
           >
             {teamUsers.map((u) => {
               const uEmail = (u.email || "").trim().toLowerCase();
@@ -1050,7 +1087,7 @@ function MeetingForm({
                   key={u.id}
                   type="button"
                   className={active ? "button primary small" : "button secondary small"}
-                  style={{ padding: "4px 10px", fontSize: 12 }}
+                  style={{ padding: "5px 10px", fontSize: 12 }}
                   onClick={() => {
                     if (uEmail) {
                       toggleTeammateEmail(uEmail);
@@ -1070,8 +1107,9 @@ function MeetingForm({
           <div
             style={{
               display: "flex",
-              alignItems: "center",
+              alignItems: "stretch",
               gap: 8,
+              width: "100%",
             }}
           >
             <Input
@@ -1086,7 +1124,7 @@ function MeetingForm({
                   addCustomTeammate();
                 }
               }}
-              placeholder="Ketik email rekan tambahan (mis. rekan@lindungihutan.com) lalu klik + Tambah"
+              placeholder="Ketik email rekan tambahan (mis. rekan@lindungihutan.com)"
             />
             <Button
               type="button"
@@ -1100,7 +1138,7 @@ function MeetingForm({
           {selectedTeammates.length > 0 && (
             <div
               className="inline-actions"
-              style={{ flexWrap: "wrap", gap: 6, marginTop: 8 }}
+              style={{ flexWrap: "wrap", gap: 6 }}
             >
               {selectedTeammates.map((email) => (
                 <Badge key={email} tone="warning">
@@ -1125,8 +1163,8 @@ function MeetingForm({
           )}
         </div>
 
-        <div className="form-grid">
-          <label>
+        <div className="form-grid" style={{ alignItems: "start" }}>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Lokasi / Tautan Google Meet
             <Input
               aria-label="Lokasi / tautan meeting"
@@ -1135,7 +1173,7 @@ function MeetingForm({
               placeholder="Otomatis terisi link Google Meet saat tersinkron"
             />
           </label>
-          <label>
+          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
             Status meeting
             <Select
               aria-label="Status meeting"

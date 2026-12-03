@@ -959,7 +959,7 @@ export async function won(id: string, raw: unknown, actor: Actor, key: string) {
     .object({
       version: z.number().int(),
       amount: positiveAmount,
-      proof: z.string().trim().min(5).max(2000),
+      proof: z.string().trim().max(2000).optional().default(""),
       dealOn: z.iso.date(),
       scope: z.string().trim().min(5).max(10000),
       plantingOn: z.iso.date().optional(),

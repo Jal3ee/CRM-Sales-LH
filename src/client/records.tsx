@@ -3702,8 +3702,8 @@ export function ActionModal({
           version: r.version,
           amount: values.amount,
           dealOn: values.dealOn,
-          proof: values.proof,
           scope: values.scope,
+          ...(values.proof ? { proof: values.proof } : {}),
           ...(values.plantingOn ? { plantingOn: values.plantingOn } : {}),
         });
       if (action.type === "payment")
@@ -3756,11 +3756,6 @@ export function ActionModal({
             {input("amount", "Nilai kesepakatan (Rp)")}
             {input("dealOn", "Tanggal deal", "date")}
             {input("scope", "Scope / skema kesepakatan", "textarea")}
-            {input(
-              "proof",
-              "Referensi bukti persetujuan / waiver manager",
-              "textarea",
-            )}
             {input(
               "plantingOn",
               "Tanggal penanaman (bisa menyusul)",
