@@ -360,6 +360,14 @@ app.post("/api/v1/record/:id/promote", async (c) => {
     ),
   );
 });
+app.post("/api/v1/outbound/bulk", async (c) =>
+  c.json(
+    await records.bulkOutbound(await c.req.json(), {
+      user: c.get("user"),
+      requestId: c.get("requestId"),
+    }),
+  ),
+);
 app.post("/api/v1/record/:id/won", async (c) =>
   c.json(
     await records.won(

@@ -16,6 +16,8 @@ import {
   getDocumentSlaDays,
   addWorkingDays,
   evaluateDocumentSla,
+  CONTACT_STATUSES,
+  OUTBOUND_STAGES,
 } from "../shared/crm-fields";
 import { Input, Select } from "./controls";
 import { useState, useEffect, type FormEvent } from "react";
@@ -1103,7 +1105,17 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
     debounced = useDebounce(search),
     [form, setForm] = useState(false),
     [board, setBoard] = useState(false),
-    [exporting, setExporting] = useState(false);
+    [exporting, setExporting] = useState(false),
+    [selectedIds, setSelectedIds] = useState<string[]>([]),
+    [bulkStage, setBulkStage] = useState(""),
+    [bulkContactStatus, setBulkContactStatus] = useState(""),
+    [bulkBusy, setBulkBusy] = useState(false);
+  const qc = useQueryClient();
+  useEffect(() => {
+    setSelectedIds([]);
+    setBulkStage("");
+    setBulkContactStatus("");
+  }, [module.key]);
   const page = Number(params.get("page") || 1),
     status = params.get("status") || "",
     mine = params.get("mine") || "";
@@ -1379,10 +1391,139 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           <PipelineBoard filters={params} onOpen={open} />
         ) : (
           <>
+            {module.key === "outbound" &&
+              writable &&
+              selectedIds.length > 0 && (
+                <div
+                  className="bulk-action-bar"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    alignItems: "center",
+                    gap: 10,
+                    padding: "10px 14px",
+                    marginBottom: 10,
+                    borderRadius: 10,
+                    background: "var(--surface-2, rgba(255,255,255,0.04))",
+                    border: "1px solid var(--border)",
+                  }}
+                >
+                  <Badge tone="info">{selectedIds.length} dipilih</Badge>
+                  <Select
+                    aria-label="Ubah Stage / Status massal"
+                    value={bulkStage}
+                    onChange={(e) => setBulkStage(e.target.value)}
+                  >
+                    <option value="">Ubah Stage / Status…</option>
+                    {OUTBOUND_STAGES.map((st) => (
+                      <option key={st} value={st}>
+                        {st}
+                      </option>
+                    ))}
+                  </Select>
+                  <Select
+                    aria-label="Ubah Status Kontak massal"
+                    value={bulkContactStatus}
+                    onChange={(e) => setBulkContactStatus(e.target.value)}
+                  >
+                    <option value="">Ubah Status Kontak…</option>
+                    {CONTACT_STATUSES.map((cs) => (
+                      <option key={cs} value={cs}>
+                        {cs}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    variant="secondary"
+                    busy={bulkBusy}
+                    disabled={!bulkStage && !bulkContactStatus}
+                    onClick={async () => {
+                      setBulkBusy(true);
+                      try {
+                        const res = await post("/api/v1/outbound/bulk", {
+                          ids: selectedIds,
+                          action: "update",
+                          ...(bulkStage ? { status: bulkStage } : {}),
+                          ...(bulkContactStatus
+                            ? { contactStatus: bulkContactStatus }
+                            : {}),
+                        });
+                        toast(`${res.processed} prospek outbound diperbarui.`);
+                        setSelectedIds([]);
+                        setBulkStage("");
+                        setBulkContactStatus("");
+                        await qc.invalidateQueries();
+                      } catch (e) {
+                        toast((e as Error).message, true);
+                      } finally {
+                        setBulkBusy(false);
+                      }
+                    }}
+                  >
+                    Terapkan Status / Stage
+                  </Button>
+                  {canWriteModule(user.role, "leads") && (
+                    <Button
+                      busy={bulkBusy}
+                      onClick={async () => {
+                        setBulkBusy(true);
+                        try {
+                          const res = await post("/api/v1/outbound/bulk", {
+                            ids: selectedIds,
+                            action: "promote",
+                          });
+                          toast(
+                            `${res.processed} prospek dipindahkan ke All Leads${res.skipped ? ` (${res.skipped} sudah terhubung/dilewati)` : ""}.`,
+                          );
+                          setSelectedIds([]);
+                          await qc.invalidateQueries();
+                        } catch (e) {
+                          toast((e as Error).message, true);
+                        } finally {
+                          setBulkBusy(false);
+                        }
+                      }}
+                    >
+                      Pindah ke All Leads
+                    </Button>
+                  )}
+                  <Button
+                    variant="ghost"
+                    disabled={bulkBusy}
+                    onClick={() => setSelectedIds([])}
+                  >
+                    Batal pilih
+                  </Button>
+                </div>
+              )}
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
+                    {module.key === "outbound" && writable && (
+                      <th style={{ width: 36 }}>
+                        <input
+                          type="checkbox"
+                          aria-label="Pilih semua prospek di halaman ini"
+                          checked={
+                            items.length > 0 &&
+                            items.every((item) => selectedIds.includes(item.id))
+                          }
+                          onChange={(e) => {
+                            if (e.target.checked) {
+                              setSelectedIds((prev) => [
+                                ...new Set([...prev, ...items.map((i) => i.id)]),
+                              ]);
+                            } else {
+                              const pageIds = new Set(items.map((i) => i.id));
+                              setSelectedIds((prev) =>
+                                prev.filter((id) => !pageIds.has(id)),
+                              );
+                            }
+                          }}
+                        />
+                      </th>
+                    )}
                     <th>
                       {["documents", "tracking", "receivables"].includes(
                         module.key,
@@ -1472,6 +1613,25 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                 <tbody>
                   {items.map((r) => (
                     <tr key={r.id} onClick={() => open(r)}>
+                      {module.key === "outbound" && writable && (
+                        <td
+                          onClick={(e) => e.stopPropagation()}
+                          style={{ width: 36 }}
+                        >
+                          <input
+                            type="checkbox"
+                            aria-label={`Pilih ${r.company}`}
+                            checked={selectedIds.includes(r.id)}
+                            onChange={(e) => {
+                              setSelectedIds((prev) =>
+                                e.target.checked
+                                  ? [...prev, r.id]
+                                  : prev.filter((id) => id !== r.id),
+                              );
+                            }}
+                          />
+                        </td>
+                      )}
                       <td>
                         <button
                           className="record-title"
@@ -1492,6 +1652,9 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             <small>
                               {r.code}
                               {r.title !== r.company ? " · " + r.company : ""}
+                              {r.type === "outbound" && r.lead_id
+                                ? " · Sudah di All Leads"
+                                : ""}
                             </small>
                           </span>
                         </button>

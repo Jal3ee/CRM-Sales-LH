@@ -21,6 +21,8 @@ import {
 import {
   addWorkingDays,
   getDocumentSlaDays,
+  CONTACT_STATUSES,
+  OUTBOUND_STAGES,
 } from "../shared/crm-fields";
 import { stageTemperature } from "../shared/pipeline";
 export type Actor = { user: AuthUser; requestId: string };
@@ -808,6 +810,123 @@ export async function promoteRecord(
       return created;
     },
   );
+}
+export async function bulkOutbound(raw: unknown, actor: Actor) {
+  const body = z
+    .object({
+      ids: z.array(z.uuid()).min(1).max(200),
+      action: z.enum(["promote", "update"]),
+      status: z.string().trim().optional(),
+      contactStatus: z.string().trim().optional(),
+    })
+    .parse(raw);
+  canWrite(actor, "outbound");
+  if (body.action === "promote") canWrite(actor, "leads");
+  if (body.action === "update") {
+    if (!body.status && !body.contactStatus)
+      throw new AppError(
+        400,
+        "INVALID_BULK_UPDATE",
+        "Pilih Stage/Status atau Status Kontak yang ingin diubah.",
+      );
+    if (body.status && !OUTBOUND_STAGES.includes(body.status))
+      throw new AppError(400, "INVALID_STAGE", "Stage outbound tidak valid.");
+    if (body.contactStatus && !CONTACT_STATUSES.includes(body.contactStatus))
+      throw new AppError(
+        400,
+        "INVALID_CONTACT_STATUS",
+        "Status kontak tidak valid.",
+      );
+  }
+  return tx(async (db) => {
+    const rows = (
+      await db.query(
+        "SELECT * FROM crm_lh.records WHERE id = ANY($1::uuid[]) AND type='outbound' FOR UPDATE",
+        [body.ids],
+      )
+    ).rows as RecordItem[];
+    let processed = 0,
+      skipped = 0;
+    const leadStage = getModule("leads")!.statuses[0];
+    for (const r of rows) {
+      if (r.archived_at) {
+        skipped++;
+        continue;
+      }
+      if (body.action === "promote") {
+        if (r.lead_id) {
+          skipped++;
+          continue;
+        }
+        const created = await insertRecord(db, actor, "leads", {
+          amount: r.amount,
+          company: r.company,
+          title: r.company,
+          status: leadStage,
+          data: { ...r.data, originRecordId: r.id },
+          ownerId: r.owner_id,
+        });
+        await db.query(
+          "UPDATE crm_lh.records SET lead_id=$1,version=version+1,updated_at=now() WHERE id=$2",
+          [created.id, r.id],
+        );
+        await event(
+          db,
+          actor,
+          r.id,
+          "promoted",
+          `Dipindahkan massal ke ${created.code}`,
+          r.version + 1,
+        );
+        processed++;
+      } else {
+        const nextStatus = body.status || r.status;
+        const nextData = {
+          ...r.data,
+          ...(body.contactStatus ? { contactStatus: body.contactStatus } : {}),
+        };
+        await db.query(
+          "UPDATE crm_lh.records SET status=$1,data=$2,version=version+1,updated_at=now() WHERE id=$3",
+          [nextStatus, JSON.stringify(nextData), r.id],
+        );
+        const notes = [
+          body.status ? `Stage → ${body.status}` : "",
+          body.contactStatus ? `Status kontak → ${body.contactStatus}` : "",
+        ]
+          .filter(Boolean)
+          .join(", ");
+        await event(
+          db,
+          actor,
+          r.id,
+          "updated",
+          `Pembaruan massal: ${notes}`,
+          r.version + 1,
+        );
+        processed++;
+      }
+    }
+    await audit(
+      {
+        requestId: actor.requestId,
+        actor: actor.user,
+        action:
+          body.action === "promote"
+            ? "outbound.bulk.promote"
+            : "outbound.bulk.update",
+        module: "outbound",
+        detail: {
+          requested: body.ids.length,
+          processed,
+          skipped,
+          status: body.status,
+          contactStatus: body.contactStatus,
+        },
+      },
+      db,
+    );
+    return { ok: true, processed, skipped };
+  });
 }
 export async function won(id: string, raw: unknown, actor: Actor, key: string) {
   if (!["Lead", "Manager"].includes(actor.user.role))
