@@ -886,6 +886,7 @@ function MeetingForm({
   }
   return (
     <Modal
+      wide
       title={current ? "Edit Meeting & Google Meet" : "Set Up Google Meet & Jadwal"}
       description="Tinggal ketik email PIC Client, pilih tanggal & jam, serta pilih rekan tim. Otomatis tag sales@lindungihutan.com dan membuat room Google Meet."
       onClose={() => {
@@ -975,7 +976,13 @@ function MeetingForm({
               </button>
             </div>
           </div>
-          <div className="form-grid" style={{ gridTemplateColumns: "1.3fr 1fr 1fr 1fr" }}>
+          <div
+            className="form-grid"
+            style={{
+              gridTemplateColumns: "repeat(auto-fit, minmax(145px, 1fr))",
+              gap: 12,
+            }}
+          >
             <label>
               Tanggal
               <Input
@@ -1060,10 +1067,17 @@ function MeetingForm({
               );
             })}
           </div>
-          <div className="inline-actions" style={{ gap: 8 }}>
+          <div
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+            }}
+          >
             <Input
               aria-label="Tambah email rekan tim"
               type="email"
+              style={{ flex: 1 }}
               value={customTeammateEmail}
               onChange={(e) => setCustomTeammateEmail(e.target.value)}
               onKeyDown={(e) => {
@@ -1077,6 +1091,7 @@ function MeetingForm({
             <Button
               type="button"
               variant="secondary"
+              style={{ flexShrink: 0 }}
               onClick={addCustomTeammate}
             >
               + Tambah Rekan
@@ -1160,6 +1175,7 @@ function MeetingForm({
           Agenda / Catatan & Evaluasi Meeting
           <textarea
             aria-label="Catatan meeting"
+            rows={3}
             value={v.notes}
             onChange={(e) => update("notes", e.target.value)}
             placeholder="Agenda pembahasan atau hasil evaluasi meeting..."
