@@ -28,6 +28,8 @@ export const filterSchema = z
     sla: blank(z.enum(["overdue", "ontrack", "none"])),
     documentType: blank(z.string().max(120)),
     docSla: blank(z.enum(["Hijau", "Merah", "Normal"])),
+    lagStatus: blank(z.enum(["On-going", "On-Time", "Telat"])),
+    paymentMonth: blank(z.string().max(30)),
     health: blank(z.enum(["stagnant", "rotten", "either", "healthy"])),
     amountMin: blank(z.string().regex(/^\d{1,16}(\.\d{1,2})?$/)),
     amountMax: blank(z.string().regex(/^\d{1,16}(\.\d{1,2})?$/)),
@@ -74,6 +76,8 @@ export async function recordFilter(
     sla?: string;
     documentType?: string;
     docSla?: string;
+    lagStatus?: string;
+    paymentMonth?: string;
     health?: string;
     amountMin?: string;
     amountMax?: string;
@@ -188,6 +192,21 @@ export async function recordFilter(
     clauses.push(
       "(r.status<>'Completed' AND coalesce(r.data->>'sentOn','')='' AND (r.due_on IS NULL OR r.due_on >= (now() AT TIME ZONE 'Asia/Makassar')::date))",
     );
+  if (f.lagStatus) {
+    if (f.lagStatus === "Telat") {
+      clauses.push(
+        "(r.data->>'lagStatus'='Telat' OR (r.status NOT IN ('Paid','Void') AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Makassar')::date))",
+      );
+    } else if (f.lagStatus === "On-Time") {
+      clauses.push("r.data->>'lagStatus'='On-Time'");
+    } else {
+      clauses.push(
+        "(coalesce(r.data->>'lagStatus','') IN ('','On-going') AND NOT (r.status NOT IN ('Paid','Void') AND r.due_on IS NOT NULL AND r.due_on < (now() AT TIME ZONE 'Asia/Makassar')::date))",
+      );
+    }
+  }
+  if (f.paymentMonth)
+    add(f.paymentMonth, (n) => `r.data->>'paymentMonth'=$${n}`);
   if (f.health) {
     const condition = {
       stagnant: "h.stagnant",

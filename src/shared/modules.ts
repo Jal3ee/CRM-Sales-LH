@@ -1,4 +1,11 @@
-import { CONTACT_STATUSES, OUTBOUND_STAGES } from "./crm-fields";
+import {
+  CONTACT_STATUSES,
+  OUTBOUND_STAGES,
+  RECEIVABLE_TERMS,
+  RECEIVABLE_LAG_STATUSES,
+  RECEIVABLE_AGING_QUALITY,
+  RECEIVABLE_MONTHS,
+} from "./crm-fields";
 import type { ModuleKey } from "./permissions";
 export type Field = {
   key: string;
@@ -369,18 +376,64 @@ export const MODULES: ModuleDefinition[] = [
       title,
       { key: "invoiceNumber", label: "Nomor invoice", required: true },
       {
+        key: "plantingId",
+        label: "ID Tanam",
+        placeholder: "Contoh: TNM-2026-001 (opsional)",
+      },
+      { key: "plantingDate", label: "Tanggal Penanaman", type: "date" },
+      {
+        key: "paymentTerm",
+        label: "Termin",
+        type: "select",
+        options: [...RECEIVABLE_TERMS],
+      },
+      {
+        key: "receivableLabel",
+        label: "Piutang (Keterangan Termin)",
+        placeholder: "Contoh: Termin 1, Termin 2, atau Full",
+      },
+      {
         key: "amount",
-        label: "Nilai tagihan (Rp)",
+        label: "Nilai Project / Tagihan (Rp)",
         type: "number",
         required: true,
       },
       {
+        key: "taxAmount",
+        label: "Pajak / PPh 23 (Rp)",
+        type: "number",
+        placeholder: "Otomatis 2% atau isi manual",
+      },
+      {
         key: "dueOn",
-        label: "Jatuh tempo kontraktual",
+        label: "Estimasi Pembayaran / Jatuh Tempo",
         type: "date",
         required: true,
       },
-      notes,
+      {
+        key: "paymentMonth",
+        label: "Bulan Payment",
+        type: "select",
+        options: [...RECEIVABLE_MONTHS],
+      },
+      {
+        key: "lagStatus",
+        label: "Status KPI Lag Payment",
+        type: "select",
+        options: [...RECEIVABLE_LAG_STATUSES],
+      },
+      {
+        key: "agingActionQuality",
+        label: "Kualitas Next Action Aging",
+        type: "select",
+        options: [...RECEIVABLE_AGING_QUALITY],
+      },
+      { key: "nextAction", label: "Next action penagihan" },
+      {
+        key: "notes",
+        label: "Ket. / Log Penagihan & Blocker",
+        type: "textarea",
+      },
     ],
   },
 ];

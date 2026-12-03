@@ -479,3 +479,136 @@ export function evaluateSqlQualification(
     missingFields,
   };
 }
+
+export const RECEIVABLE_TERMS = [
+  "One Time Payment",
+  "2 Termin",
+  "3 Termin",
+  "Termin Lainnya",
+] as const;
+
+export const RECEIVABLE_LAG_STATUSES = [
+  "On-going",
+  "On-Time",
+  "Telat",
+] as const;
+
+export const RECEIVABLE_AGING_QUALITY = [
+  "Ongoing Next Action",
+  "Done, solved",
+  "Not yet",
+] as const;
+
+export const RECEIVABLE_MONTHS = [
+  "January",
+  "February",
+  "March",
+  "April",
+  "May",
+  "June",
+  "July",
+  "August",
+  "September",
+  "October",
+  "November",
+  "December",
+] as const;
+
+export function monthNameFromDate(isoDate?: string | null): string {
+  if (!isoDate) return "";
+  const m = String(isoDate).slice(0, 10).match(/^\d{4}-(\d{2})-\d{2}$/);
+  if (!m) return "";
+  const idx = Number(m[1]) - 1;
+  return RECEIVABLE_MONTHS[idx] || "";
+}
+
+export type ReceivableMetrics = {
+  amount: number;
+  paidAmount: number;
+  taxAmount: number;
+  kurangBayar: number;
+  agingDays: number;
+  lagStatus: "On-going" | "On-Time" | "Telat";
+  paymentMonth: string;
+  agingActionQuality: string;
+};
+
+export function evaluateReceivableMetrics(
+  record: {
+    status?: string;
+    amount?: string | number | null;
+    balance?: string | number | null;
+    due_on?: string | null;
+    data?: Record<string, unknown>;
+  },
+  todayIso?: string,
+): ReceivableMetrics {
+  const d = record.data || {};
+  const amount = Math.max(0, Number(record.amount ?? 0) || 0);
+  const taxAmount = Math.max(0, Number(d.taxAmount ?? 0) || 0);
+  // If balance is provided from server (amount - allocations), paidAmount = max(0, amount - balance)
+  const rawBalance =
+    record.balance !== undefined && record.balance !== null
+      ? Math.max(0, Number(record.balance) || 0)
+      : null;
+  const paidAmount =
+    rawBalance !== null
+      ? Math.max(0, amount - rawBalance)
+      : Math.max(0, Number(d.paidAmount ?? 0) || 0);
+  const kurangBayar = Math.max(0, amount - paidAmount - taxAmount);
+
+  const today =
+    todayIso ||
+    new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Makassar" }).format(
+      new Date(),
+    );
+  const dueDate = String(record.due_on || d.dueOn || "").slice(0, 10);
+  const paidOn = String(d.paidOn || "").slice(0, 10);
+  const isPaid =
+    record.status === "Paid" ||
+    record.status === "Void" ||
+    (amount > 0 && kurangBayar <= 0);
+
+  let agingDays = 0;
+  if (!isPaid && dueDate && /^\d{4}-\d{2}-\d{2}$/.test(dueDate)) {
+    const tMs = Date.parse(today + "T00:00:00Z");
+    const dMs = Date.parse(dueDate + "T00:00:00Z");
+    if (tMs > dMs) agingDays = Math.floor((tMs - dMs) / 86400000);
+  }
+
+  let lagStatus: ReceivableMetrics["lagStatus"] = "On-going";
+  const manualLag = String(d.lagStatus || "");
+  if (isPaid) {
+    if (manualLag === "Telat" || manualLag === "On-Time") {
+      lagStatus = manualLag;
+    } else if (paidOn && dueDate) {
+      lagStatus = paidOn > dueDate ? "Telat" : "On-Time";
+    } else {
+      lagStatus = "On-Time";
+    }
+  } else if (agingDays > 0 || manualLag === "Telat") {
+    lagStatus = "Telat";
+  } else if (manualLag === "On-Time") {
+    lagStatus = "On-Time";
+  }
+
+  const paymentMonth =
+    String(d.paymentMonth || "").trim() ||
+    monthNameFromDate(dueDate) ||
+    monthNameFromDate(paidOn);
+
+  const agingActionQuality =
+    String(d.agingActionQuality || "").trim() ||
+    (isPaid ? "Done, solved" : "Ongoing Next Action");
+
+  return {
+    amount,
+    paidAmount,
+    taxAmount,
+    kurangBayar,
+    agingDays,
+    lagStatus,
+    paymentMonth,
+    agingActionQuality,
+  };
+}

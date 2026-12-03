@@ -13,6 +13,8 @@ import {
   workingDaysBetween,
   addWorkingDays,
   evaluateDocumentSla,
+  monthNameFromDate,
+  evaluateReceivableMetrics,
 } from "../src/shared/crm-fields";
 test("phone normalization preserves international format and rejects malformed numbers", () => {
   for (const value of [
@@ -169,4 +171,44 @@ test("document request options, working day helpers, and SLA status evaluation",
   assert.equal(merah.slaStatus, "Merah");
   assert.equal(merah.workingDays, 3);
   assert.equal(merah.slaDays, 1);
+});
+
+test("receivables metrics compute kurang bayar, aging days, lag status, and payment month", () => {
+  assert.equal(monthNameFromDate("2026-11-30"), "November");
+  assert.equal(monthNameFromDate("2026-02-13"), "February");
+
+  // Princeton Digital Group-2 style: 139,300,000 - 136,514,000 - 2,786,000 (2% PPh) = 0
+  const paidWithTax = evaluateReceivableMetrics(
+    {
+      status: "Paid",
+      amount: "139300000",
+      balance: "2786000",
+      due_on: "2026-11-30",
+      data: { taxAmount: "2786000", paidOn: "2026-12-01" },
+    },
+    "2026-12-03",
+  );
+  assert.equal(paidWithTax.paidAmount, 136514000);
+  assert.equal(paidWithTax.taxAmount, 2786000);
+  assert.equal(paidWithTax.kurangBayar, 0);
+  assert.equal(paidWithTax.agingDays, 0);
+  assert.equal(paidWithTax.lagStatus, "Telat");
+  assert.equal(paidWithTax.paymentMonth, "November");
+  assert.equal(paidWithTax.agingActionQuality, "Done, solved");
+
+  // Open overdue receivable
+  const overdue = evaluateReceivableMetrics(
+    {
+      status: "Issued",
+      amount: "50000000",
+      balance: "50000000",
+      due_on: "2026-11-28",
+      data: { taxAmount: "1000000" },
+    },
+    "2026-12-03",
+  );
+  assert.equal(overdue.kurangBayar, 49000000);
+  assert.equal(overdue.agingDays, 5);
+  assert.equal(overdue.lagStatus, "Telat");
+  assert.equal(overdue.agingActionQuality, "Ongoing Next Action");
 });

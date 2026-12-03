@@ -23,6 +23,7 @@ import {
   getDocumentSlaDays,
   CONTACT_STATUSES,
   OUTBOUND_STAGES,
+  monthNameFromDate,
 } from "../shared/crm-fields";
 import { stageTemperature } from "../shared/pipeline";
 export type Actor = { user: AuthUser; requestId: string };
@@ -329,6 +330,21 @@ async function enrich(
     }
     result.title = `${result.company || "Lead"} ${docType.toUpperCase()}`.trim();
   }
+  if (type === "receivables") {
+    if (!result.data.paymentTerm)
+      result.data.paymentTerm = "One Time Payment";
+    if (!result.data.paymentMonth && result.dueOn)
+      result.data.paymentMonth = monthNameFromDate(result.dueOn);
+    if (!result.data.agingActionQuality)
+      result.data.agingActionQuality = "Ongoing Next Action";
+    if (!result.data.lagStatus) {
+      const todayStr = new Intl.DateTimeFormat("en-CA", {
+        timeZone: await setting<string>("workspace.timezone", db),
+      }).format(new Date());
+      result.data.lagStatus =
+        result.dueOn && result.dueOn < todayStr ? "Telat" : "On-going";
+    }
+  }
   if (type === "potential" && input.products) {
     const products = await setting<string[]>("master.products", db);
     if (input.products.some((p: string) => !products.includes(p)))
@@ -601,6 +617,10 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
         data.dueOn = input.dueOn;
       }
       input.title = `${r.company || "Lead"} ${docType.toUpperCase()}`.trim();
+    }
+    if (r.type === "receivables" && input.dueOn && !input.paymentMonth) {
+      const m = monthNameFromDate(String(input.dueOn));
+      if (m) data.paymentMonth = m;
     }
     if (r.type === "potential" && input.status && input.status !== r.status)
       data.temperature = stageTemperature(
@@ -1378,9 +1398,21 @@ export async function receivePayment(
     );
     const status =
       toMinor(b.amount) === outstanding ? "Paid" : "Partially Paid";
+    const nextData = { ...r.data };
+    if (status === "Paid") {
+      const dueStr = r.due_on
+        ? new Date(r.due_on).toISOString().slice(0, 10)
+        : "";
+      nextData.paidOn = b.receivedOn;
+      nextData.agingActionQuality = "Done, solved";
+      nextData.lagStatus =
+        dueStr && b.receivedOn > dueStr ? "Telat" : "On-Time";
+      if (!nextData.paymentMonth)
+        nextData.paymentMonth = monthNameFromDate(b.receivedOn);
+    }
     await db.query(
-      "UPDATE crm_lh.records SET status=$1,version=version+1,updated_at=now() WHERE id=$2",
-      [status, id],
+      "UPDATE crm_lh.records SET status=$1,data=$2,version=version+1,updated_at=now() WHERE id=$3",
+      [status, JSON.stringify(nextData), id],
     );
     await event(
       db,

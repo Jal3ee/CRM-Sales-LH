@@ -18,6 +18,10 @@ import {
   evaluateDocumentSla,
   CONTACT_STATUSES,
   OUTBOUND_STAGES,
+  RECEIVABLE_LAG_STATUSES,
+  RECEIVABLE_MONTHS,
+  monthNameFromDate,
+  evaluateReceivableMetrics,
 } from "../shared/crm-fields";
 import { Input, Select } from "./controls";
 import { useState, useEffect, type FormEvent } from "react";
@@ -444,15 +448,22 @@ export function RecordForm({
           dealId: record.deal_id || "",
         }
       : module.key === "receivables"
-        ? {
-            invoiceNumber: `${catalog.data?.invoicePrefix || "INV-LH"}-${today().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`,
-            dueOn: new Date(
+        ? (() => {
+            const defaultDue = new Date(
               new Date(today() + "T12:00:00Z").getTime() +
                 (catalog.data?.defaultTermDays ?? 30) * 86400000,
             )
               .toISOString()
-              .slice(0, 10),
-          }
+              .slice(0, 10);
+            return {
+              invoiceNumber: `${catalog.data?.invoicePrefix || "INV-LH"}-${today().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`,
+              dueOn: defaultDue,
+              paymentTerm: "One Time Payment",
+              paymentMonth: monthNameFromDate(defaultDue),
+              lagStatus: "On-going",
+              agingActionQuality: "Ongoing Next Action",
+            };
+          })()
         : module.key === "documents"
           ? {
               documentType: "Invoice",
@@ -511,6 +522,10 @@ export function RecordForm({
           const sla = getDocumentSlaDays(next.documentType, next.requestType);
           next.dueOn = addWorkingDays(next.requestedOn || today(), sla);
         }
+      }
+      if (module.key === "receivables" && key === "dueOn") {
+        const m = monthNameFromDate(value);
+        if (m) next.paymentMonth = m;
       }
       return next;
     });
@@ -765,6 +780,63 @@ export function RecordForm({
               </Badge>
             </div>
           )}
+          {module.key === "receivables" &&
+            (() => {
+              const amt = Math.max(0, Number(values.amount || 0) || 0);
+              const tax = Math.max(0, Number(values.taxAmount || 0) || 0);
+              const net = Math.max(0, amt - tax);
+              return (
+                <div
+                  className="sla-box"
+                  style={{
+                    marginBottom: 12,
+                    padding: "10px 14px",
+                    borderRadius: 10,
+                    background: "var(--surface-2, rgba(255,255,255,0.03))",
+                    border: "1px solid var(--border)",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                    flexWrap: "wrap",
+                  }}
+                >
+                  <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                    <div>
+                      <small className="muted">Nilai Project</small>
+                      <div style={{ fontWeight: 600 }}>{money(amt)}</div>
+                    </div>
+                    <div>
+                      <small className="muted">Pajak (PPh 23)</small>
+                      <div style={{ fontWeight: 600 }}>{money(tax)}</div>
+                    </div>
+                    <div>
+                      <small className="muted">Nett Kurang Bayar</small>
+                      <div style={{ fontWeight: 700 }}>{money(net)}</div>
+                    </div>
+                  </div>
+                  <div className="inline-actions" style={{ gap: 6 }}>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={amt <= 0}
+                      onClick={() =>
+                        set("taxAmount", String(Math.round(amt * 0.02)))
+                      }
+                    >
+                      Set PPh 2%
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      onClick={() => set("taxAmount", "0")}
+                    >
+                      0%
+                    </Button>
+                  </div>
+                </div>
+              );
+            })()}
           {(() => {
             const visible = module.fields.filter(
               (f) =>
@@ -798,6 +870,16 @@ export function RecordForm({
                             contact: source.data.contact || "",
                             email: source.data.email || "",
                             phone: source.data.phone || "",
+                          }));
+                        if (f.type === "deal" && source)
+                          setValues((old) => ({
+                            ...old,
+                            dealId: v,
+                            company: source.company || old.company || "",
+                            title: old.title || source.title || "",
+                            amount:
+                              old.amount ||
+                              (source.amount ? String(source.amount) : ""),
                           }));
                       }}
                     />
@@ -1323,6 +1405,34 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                 </Select>
               </>
             )}
+            {module.key === "receivables" && (
+              <>
+                <Select
+                  aria-label="Filter Status KPI Lag"
+                  value={params.get("lagStatus") || ""}
+                  onChange={(e) => filter("lagStatus", e.target.value)}
+                >
+                  <option value="">Semua KPI Lag</option>
+                  {RECEIVABLE_LAG_STATUSES.map((ls) => (
+                    <option key={ls} value={ls}>
+                      {ls}
+                    </option>
+                  ))}
+                </Select>
+                <Select
+                  aria-label="Filter Bulan Payment"
+                  value={params.get("paymentMonth") || ""}
+                  onChange={(e) => filter("paymentMonth", e.target.value)}
+                >
+                  <option value="">Semua Bulan</option>
+                  {RECEIVABLE_MONTHS.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </Select>
+              </>
+            )}
             {module.key === "potential" && (
               <div className="view-toggle">
                 <button
@@ -1391,6 +1501,80 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           <PipelineBoard filters={params} onOpen={open} />
         ) : (
           <>
+            {module.key === "receivables" &&
+              items.length > 0 &&
+              (() => {
+                const summary = items.reduce(
+                  (acc, r) => {
+                    const m = evaluateReceivableMetrics(r);
+                    acc.totalProject += m.amount;
+                    acc.totalTax += m.taxAmount;
+                    acc.totalKurangBayar += m.kurangBayar;
+                    if (m.lagStatus === "Telat") acc.telatCount += 1;
+                    return acc;
+                  },
+                  {
+                    totalProject: 0,
+                    totalTax: 0,
+                    totalKurangBayar: 0,
+                    telatCount: 0,
+                  },
+                );
+                return (
+                  <div
+                    className="receivables-summary-strip"
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      gap: 12,
+                      padding: "10px 14px",
+                      marginBottom: 10,
+                      borderRadius: 10,
+                      background: "var(--surface-2, rgba(255,255,255,0.03))",
+                      border: "1px solid var(--border)",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                    }}
+                  >
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
+                      <div>
+                        <small className="muted">Total Nilai Project</small>
+                        <div style={{ fontWeight: 600 }}>
+                          {money(summary.totalProject)}
+                        </div>
+                      </div>
+                      <div>
+                        <small className="muted">Total Pajak (PPh)</small>
+                        <div style={{ fontWeight: 600 }}>
+                          {money(summary.totalTax)}
+                        </div>
+                      </div>
+                      <div>
+                        <small className="muted">Sisa Kurang Bayar</small>
+                        <div style={{ fontWeight: 700 }}>
+                          {money(summary.totalKurangBayar)}
+                        </div>
+                      </div>
+                    </div>
+                    <button
+                      type="button"
+                      className="text-button"
+                      onClick={() =>
+                        filter(
+                          "lagStatus",
+                          params.get("lagStatus") === "Telat" ? "" : "Telat",
+                        )
+                      }
+                    >
+                      <Badge
+                        tone={summary.telatCount > 0 ? "danger" : "success"}
+                      >
+                        Telat: {summary.telatCount}
+                      </Badge>
+                    </button>
+                  </div>
+                );
+              })()}
             {module.key === "outbound" &&
               writable &&
               selectedIds.length > 0 && (
@@ -1655,6 +1839,13 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               {r.type === "outbound" && r.lead_id
                                 ? " · Sudah di All Leads"
                                 : ""}
+                              {r.type === "receivables" && r.data.plantingId
+                                ? ` · ID: ${String(r.data.plantingId)}`
+                                : ""}
+                              {r.type === "receivables" &&
+                              (r.data.paymentTerm || r.data.receivableLabel)
+                                ? ` · ${[r.data.paymentTerm, r.data.receivableLabel].filter(Boolean).join(" / ")}`
+                                : ""}
                             </small>
                           </span>
                         </button>
@@ -1688,13 +1879,50 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               </small>
                             );
                           })()}
+                        {r.type === "receivables" &&
+                          (() => {
+                            const m = evaluateReceivableMetrics(r);
+                            return (
+                              <small className="cell-subtext">
+                                <Badge
+                                  tone={
+                                    m.lagStatus === "On-Time"
+                                      ? "success"
+                                      : m.lagStatus === "Telat"
+                                        ? "danger"
+                                        : "info"
+                                  }
+                                >
+                                  {m.lagStatus}
+                                </Badge>
+                                {m.agingDays > 0
+                                  ? ` · Aging ${m.agingDays} hr`
+                                  : ""}
+                              </small>
+                            );
+                          })()}
                       </td>
                       {["potential", "deals", "receivables"].includes(
                         module.key,
                       ) && (
                         <td className="numeric money-cell">
-                          {money(
-                            module.key === "receivables" ? r.balance : r.amount,
+                          {r.type === "receivables" ? (
+                            (() => {
+                              const m = evaluateReceivableMetrics(r);
+                              return (
+                                <>
+                                  <strong>{money(m.kurangBayar)}</strong>
+                                  <small className="cell-subtext">
+                                    Nilai {money(m.amount)}
+                                    {m.taxAmount > 0
+                                      ? ` · PPh ${money(m.taxAmount)}`
+                                      : ""}
+                                  </small>
+                                </>
+                              );
+                            })()
+                          ) : (
+                            money(r.amount)
                           )}
                         </td>
                       )}
@@ -1756,7 +1984,9 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       <td className="responsive-secondary">
                         {date(r.entered_at)}
                         <small className="cell-subtext">
-                          {r.entered_week_year}-{r.entered_week}
+                          {r.type === "receivables" && r.data.paymentMonth
+                            ? `Bulan: ${String(r.data.paymentMonth)}`
+                            : `${r.entered_week_year}-${r.entered_week}`}
                         </small>
                       </td>
                       {module.key !== "leads" && (
@@ -1769,9 +1999,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             )}
                           </span>
                           <small className="cell-subtext clamp">
-                            {String(
-                              r.data.nextAction || "Belum ada tindak lanjut",
-                            )}
+                            {r.type === "receivables"
+                              ? `${evaluateReceivableMetrics(r).agingActionQuality}${r.data.nextAction ? ` · ${String(r.data.nextAction)}` : ""}`
+                              : String(
+                                  r.data.nextAction ||
+                                    "Belum ada tindak lanjut",
+                                )}
                           </small>
                         </td>
                       )}
@@ -2378,6 +2611,55 @@ export function RecordDrawer({
                         Verifikasi pembayaran
                       </Button>
                     )}
+                  {r.type === "receivables" &&
+                    !["Paid", "Void"].includes(r.status) && (
+                      <Button
+                        variant="secondary"
+                        onClick={async () => {
+                          const m = evaluateReceivableMetrics(r);
+                          const msg = `Halo Bapak/Ibu tim ${r.company}, izin mengingatkan terkait tagihan ${r.title} (${String(r.data.invoiceNumber || r.code)}) dengan sisa kurang bayar ${money(m.kurangBayar)} (estimasi pembayaran ${date(r.due_on)}). Mohon konfirmasi status pembayarannya. Terima kasih!`;
+                          try {
+                            await navigator.clipboard.writeText(msg);
+                            toast("Template reminder penagihan disalin.");
+                          } catch {
+                            toast("Gagal menyalin ke clipboard.", true);
+                          }
+                        }}
+                      >
+                        Salin Reminder WA
+                      </Button>
+                    )}
+                  {writable &&
+                    r.type === "receivables" &&
+                    evaluateReceivableMetrics(r).agingActionQuality !==
+                      "Done, solved" && (
+                      <Button
+                        variant="secondary"
+                        busy={busy}
+                        onClick={async () => {
+                          setBusy(true);
+                          try {
+                            await api(`/api/v1/record/${r.id}`, {
+                              method: "PATCH",
+                              body: JSON.stringify({
+                                version: r.version,
+                                agingActionQuality: "Done, solved",
+                              }),
+                            });
+                            toast(
+                              "Kualitas Next Action Aging ditandai Done, solved.",
+                            );
+                            refresh();
+                          } catch (e) {
+                            toast((e as Error).message, true);
+                          } finally {
+                            setBusy(false);
+                          }
+                        }}
+                      >
+                        <Check size={14} /> Tandai Done, solved
+                      </Button>
+                    )}
                   <span className="detail-actions-spacer" />
                   {writable &&
                     r.type === "potential" &&
@@ -2583,6 +2865,109 @@ export function RecordDrawer({
                                 ))}
                               </div>
                             )}
+                          </div>
+                        );
+                      })()}
+                    {r.type === "receivables" &&
+                      (() => {
+                        const m = evaluateReceivableMetrics(r);
+                        return (
+                          <div
+                            className="sla-box"
+                            style={{
+                              marginBottom: 14,
+                              padding: "12px 14px",
+                              borderRadius: 10,
+                              border: "1px solid var(--border)",
+                              display: "flex",
+                              flexWrap: "wrap",
+                              gap: 16,
+                              alignItems: "center",
+                              justifyContent: "space-between",
+                            }}
+                          >
+                            <div>
+                              <small className="muted">
+                                KPI Lag Payment & Aging
+                              </small>
+                              <div
+                                style={{
+                                  display: "flex",
+                                  alignItems: "center",
+                                  gap: 8,
+                                  marginTop: 4,
+                                  flexWrap: "wrap",
+                                }}
+                              >
+                                <Badge
+                                  tone={
+                                    m.lagStatus === "On-Time"
+                                      ? "success"
+                                      : m.lagStatus === "Telat"
+                                        ? "danger"
+                                        : "info"
+                                  }
+                                >
+                                  {m.lagStatus}
+                                </Badge>
+                                <Badge
+                                  tone={
+                                    m.agingActionQuality === "Done, solved"
+                                      ? "success"
+                                      : m.agingActionQuality === "Not yet"
+                                        ? "danger"
+                                        : "warning"
+                                  }
+                                >
+                                  {m.agingActionQuality}
+                                </Badge>
+                                {m.agingDays > 0 && (
+                                  <span className="small">
+                                    Aging: {m.agingDays} hari
+                                  </span>
+                                )}
+                              </div>
+                            </div>
+                            <div
+                              style={{
+                                display: "flex",
+                                gap: 16,
+                                flexWrap: "wrap",
+                              }}
+                            >
+                              <div>
+                                <small className="muted">Nilai Project</small>
+                                <div>
+                                  <strong>{money(m.amount)}</strong>
+                                </div>
+                              </div>
+                              <div>
+                                <small className="muted">Sudah Bayar</small>
+                                <div>
+                                  <strong>{money(m.paidAmount)}</strong>
+                                </div>
+                              </div>
+                              <div>
+                                <small className="muted">Pajak (PPh 23)</small>
+                                <div>
+                                  <strong>{money(m.taxAmount)}</strong>
+                                </div>
+                              </div>
+                              <div>
+                                <small className="muted">Kurang Bayar</small>
+                                <div>
+                                  <strong>{money(m.kurangBayar)}</strong>
+                                </div>
+                              </div>
+                              {m.paymentMonth && (
+                                <div>
+                                  <small className="muted">Bulan Payment</small>
+                                  <div>
+                                    <strong>{m.paymentMonth}</strong>
+                                  </div>
+                                </div>
+                              )}
+                            </div>
                           </div>
                         );
                       })()}
