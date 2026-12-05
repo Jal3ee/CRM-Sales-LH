@@ -472,7 +472,7 @@ driveRoutes.get("/files/:id/download", async (c) => {
   } else if (f.category.startsWith("report:")) {
     if (
       (f.category === "report:finance" &&
-        !["Lead", "Admin", "Analyst", "Manager"].includes(
+        !["Lead", "Admin", "Analyst", "Manager", "Viewer"].includes(
           c.get("user").role,
         )) ||
       (c.get("user").accountType === "intern" &&

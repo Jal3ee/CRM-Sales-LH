@@ -6,6 +6,7 @@ export const ROLES = [
   "Admin",
   "Analyst",
   "Manager",
+  "Viewer",
 ] as const;
 export type Role = (typeof ROLES)[number];
 export const ADMIN_ROLES: readonly Role[] = ["Lead", "Analyst", "Manager"];
@@ -14,6 +15,7 @@ export const FINANCE_ROLES: readonly Role[] = [
   "Admin",
   "Analyst",
   "Manager",
+  "Viewer",
 ];
 export type ModuleKey =
   | "leads"
@@ -36,7 +38,9 @@ export function canAccessModule(role: Role, module: ModuleKey): boolean {
   return !["deal-admin", "receivables"].includes(module) || canFinance(role);
 }
 export function canWriteModule(role: Role, module: ModuleKey): boolean {
-  return canAccessModule(role, module) && role !== "Analyst";
+  return (
+    canAccessModule(role, module) && !["Analyst", "Viewer"].includes(role)
+  );
 }
 export function canManageUsers(role: Role): boolean {
   return canAdmin(role);

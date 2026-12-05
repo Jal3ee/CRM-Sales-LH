@@ -57,6 +57,15 @@
   animation: app-modal-in 0.18s ease-out;
 }
 
+.mfa-reauth-overlay {
+  z-index: 320;
+}
+
+.mfa-reauth-modal.app-modal {
+  z-index: 321;
+  width: min(460px, calc(100vw - 32px));
+}
+
 .app-modal.drawer {
   left: 50%;
   right: auto;

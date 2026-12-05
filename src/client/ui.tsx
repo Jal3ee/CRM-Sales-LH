@@ -15,7 +15,7 @@ import {
   ArrowUpRight,
   SearchX,
 } from "lucide-react";
-import { ApiError } from "./api";
+import { ApiError, requestMfaPrompt } from "./api";
 import * as Dialog from "@radix-ui/react-dialog";
 const ToastContext = createContext<(message: string, error?: boolean) => void>(
   () => {},
@@ -127,6 +127,7 @@ export function Modal({
   wide = false,
   drawer = false,
   className = "",
+  overlayClassName = "",
 }: {
   title: string;
   description?: string;
@@ -135,6 +136,7 @@ export function Modal({
   wide?: boolean;
   drawer?: boolean;
   className?: string;
+  overlayClassName?: string;
 }) {
   const titleId = useId();
   const descriptionId = useId();
@@ -146,7 +148,7 @@ export function Modal({
       }}
     >
       <Dialog.Portal>
-        <Dialog.Overlay className="app-modal-overlay" />
+        <Dialog.Overlay className={`app-modal-overlay ${overlayClassName}`} />
         <Dialog.Content
           className={`app-modal ${drawer ? "drawer" : "modal"} ${wide ? "wide" : ""} ${className}`}
           aria-labelledby={titleId}
@@ -266,9 +268,15 @@ export function ErrorPanel({
             </Button>
           )}
           {["MFA_REQUIRED", "REAUTH_REQUIRED"].includes(e.code) && (
-            <a className="button secondary" href="/mfa">
+            <Button
+              variant="secondary"
+              onClick={async () => {
+                const ok = await requestMfaPrompt(e.message);
+                if (ok) retry?.();
+              }}
+            >
               Verifikasi MFA <ArrowUpRight size={14} />
-            </a>
+            </Button>
           )}
         </div>
       </div>

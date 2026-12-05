@@ -1183,7 +1183,7 @@ export async function updateChecklist(id: string, raw: unknown, actor: Actor) {
         .max(100),
     })
     .parse(raw);
-  if (!canFinance(actor.user.role) || actor.user.role === "Analyst")
+  if (!canWriteModule(actor.user.role, "deal-admin"))
     throw new AppError(
       403,
       "WRITE_FORBIDDEN",

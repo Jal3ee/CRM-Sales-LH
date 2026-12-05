@@ -23,8 +23,8 @@ import {
   Check,
   Copy,
 } from "lucide-react";
-import { api, post, setCsrf, ApiError } from "./api";
-import { Button, FormError, ErrorPanel, useToast } from "./ui";
+import { api, post, setCsrf, ApiError, finishMfaPrompt } from "./api";
+import { Button, FormError, ErrorPanel, Modal, useToast } from "./ui";
 import type { User } from "../shared/modules";
 import { canAdmin } from "../shared/permissions";
 type CRMUser = User & { username: string };
@@ -60,12 +60,24 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     retry: false,
     staleTime: 60_000,
   });
+  const [mfaPrompt, setMfaPrompt] = useState<{
+    open: boolean;
+    message?: string;
+  }>({ open: false });
   useEffect(() => {
     function expired() {
       clearSession(client);
     }
+    function onMfaReauth(e: Event) {
+      const detail = (e as CustomEvent<{ message?: string }>).detail;
+      setMfaPrompt({ open: true, message: detail?.message });
+    }
     window.addEventListener("crm-session-expired", expired);
-    return () => window.removeEventListener("crm-session-expired", expired);
+    window.addEventListener("crm-mfa-reauth", onMfaReauth);
+    return () => {
+      window.removeEventListener("crm-session-expired", expired);
+      window.removeEventListener("crm-mfa-reauth", onMfaReauth);
+    };
   }, [client]);
   return (
     <AuthContext.Provider
@@ -80,9 +92,209 @@ export function AuthProvider({ children }: { children: ReactNode }) {
           <ErrorPanel error={session.error} retry={() => session.refetch()} />
         </div>
       ) : (
-        children
+        <>
+          {children}
+          {mfaPrompt.open && session.data && (
+            <MfaReauthModal
+              user={session.data}
+              message={mfaPrompt.message}
+              onVerified={async () => {
+                await session.refetch();
+                setMfaPrompt({ open: false });
+                finishMfaPrompt(true);
+                void client.invalidateQueries();
+              }}
+              onCancel={() => {
+                setMfaPrompt({ open: false });
+                finishMfaPrompt(false);
+              }}
+            />
+          )}
+        </>
       )}
     </AuthContext.Provider>
+  );
+}
+function MfaReauthModal({
+  user,
+  message,
+  onVerified,
+  onCancel,
+}: {
+  user: CRMUser;
+  message?: string;
+  onVerified: () => Promise<void>;
+  onCancel: () => void;
+}) {
+  const toast = useToast();
+  const [setup, setSetup] = useState<{ qr: string; secret: string } | null>(
+      null,
+    ),
+    [code, setCode] = useState(""),
+    [codes, setCodes] = useState<string[]>([]),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState<unknown>();
+
+  async function startSetup() {
+    setBusy(true);
+    setError(undefined);
+    try {
+      setSetup(await post("/api/auth/mfa/setup"));
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function verify(e: React.FormEvent) {
+    e.preventDefault();
+    if (!code.trim()) return;
+    setBusy(true);
+    setError(undefined);
+    try {
+      const r = await post("/api/auth/mfa/verify", { code: code.trim() });
+      toast("Verifikasi MFA berhasil.");
+      if (r.recoveryCodes?.length) {
+        setCodes(r.recoveryCodes);
+      } else {
+        await onVerified();
+      }
+    } catch (e) {
+      setError(e);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      className="mfa-reauth-modal"
+      overlayClassName="mfa-reauth-overlay"
+      title={
+        codes.length
+          ? "Simpan Recovery Codes"
+          : user.mfaEnabled
+            ? "Verifikasi Ulang MFA"
+            : "Aktifkan Authenticator MFA"
+      }
+      description={
+        codes.length
+          ? "Simpan kode darurat berikut di tempat aman sebelum melanjutkan."
+          : message ||
+            "Sesi keamanan MFA telah kedaluwarsa. Masukkan kode 6 digit dari aplikasi Authenticator untuk langsung melanjutkan."
+      }
+      onClose={() => {
+        if (busy) return;
+        if (codes.length) void onVerified();
+        else onCancel();
+      }}
+    >
+      <div
+        className="action-form"
+        style={{ display: "flex", flexDirection: "column", gap: 14 }}
+      >
+        <FormError error={error} />
+        {codes.length ? (
+          <>
+            <div className="recovery-codes">
+              {codes.map((c) => (
+                <code key={c}>{c}</code>
+              ))}
+            </div>
+            <div className="dialog-footer">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={async () => {
+                  try {
+                    await navigator.clipboard.writeText(codes.join("\n"));
+                    toast("Recovery codes disalin.");
+                  } catch {
+                    toast("Salin recovery codes secara manual.", true);
+                  }
+                }}
+              >
+                <Copy size={15} /> Salin kode
+              </Button>
+              <Button type="button" onClick={() => void onVerified()}>
+                Selesai & Lanjutkan <ArrowRight size={15} />
+              </Button>
+            </div>
+          </>
+        ) : (
+          <>
+            {!user.mfaEnabled && !setup && (
+              <Button type="button" onClick={startSetup} busy={busy}>
+                <ShieldCheck size={16} /> Tampilkan QR Authenticator
+              </Button>
+            )}
+            {setup && (
+              <div
+                style={{
+                  display: "flex",
+                  flexDirection: "column",
+                  alignItems: "center",
+                  gap: 8,
+                }}
+              >
+                <img
+                  className="qr-code"
+                  src={setup.qr}
+                  alt="QR setup authenticator CRM Sales LH"
+                />
+                <details style={{ width: "100%" }}>
+                  <summary>Masukkan kunci secara manual</summary>
+                  <code className="secret-display">{setup.secret}</code>
+                </details>
+              </div>
+            )}
+            {(setup || user.mfaEnabled) && (
+              <form
+                noValidate
+                onSubmit={verify}
+                style={{ display: "flex", flexDirection: "column", gap: 14 }}
+              >
+                <label
+                  htmlFor="mfa-popup-code"
+                  style={{
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                    margin: 0,
+                  }}
+                >
+                  Kode Authenticator (6 digit) atau Recovery Code
+                  <Input
+                    id="mfa-popup-code"
+                    autoComplete="one-time-code"
+                    inputMode="numeric"
+                    placeholder="Contoh: 123456"
+                    required
+                    autoFocus
+                    value={code}
+                    onChange={(e) => setCode(e.target.value.trim())}
+                  />
+                </label>
+                <div className="dialog-footer">
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    disabled={busy}
+                    onClick={onCancel}
+                  >
+                    Batal
+                  </Button>
+                  <Button busy={busy}>
+                    Verifikasi & Lanjutkan <ArrowRight size={15} />
+                  </Button>
+                </div>
+              </form>
+            )}
+          </>
+        )}
+      </div>
+    </Modal>
   );
 }
 export const useAuth = () => useContext(AuthContext);

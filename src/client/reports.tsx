@@ -10,7 +10,7 @@ import {
   CheckCircle2,
   Wallet,
 } from "lucide-react";
-import { api, post, money, date } from "./api";
+import { api, downloadBlob, today, money, date } from "./api";
 import { Input, Select } from "./controls";
 import { AdvancedFilters } from "./filters";
 import {
@@ -67,12 +67,12 @@ export function ReportsPage() {
   async function exportReport() {
     setBusy(true);
     try {
-      const f = await post(
-        "/api/v1/reports/export",
+      await downloadBlob(
+        "/api/v1/reports/export-xlsx",
         Object.fromEntries(filters),
+        `laporan-sales-${today()}.xlsx`,
       );
-      window.location.assign(`/api/v1/drive/files/${f.id}/download`);
-      toast("Laporan disimpan di Google Drive.");
+      toast("Laporan Excel (.xlsx) berhasil diunduh.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -92,7 +92,7 @@ export function ReportsPage() {
         </div>
         <Button variant="secondary" busy={busy} onClick={exportReport}>
           <Download size={16} />
-          Ekspor laporan
+          Download Excel Laporan
         </Button>
       </div>
       <div className="report-top-controls">

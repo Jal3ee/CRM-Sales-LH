@@ -35,7 +35,12 @@ import {
   Skeleton,
   useToast,
 } from "./ui";
-import { ROLES, canAdmin, canFinance } from "../shared/permissions";
+import {
+  ROLES,
+  canAdmin,
+  canFinance,
+  canWriteModule,
+} from "../shared/permissions";
 import { useAuth } from "./auth";
 import { SETTING_GROUPS, type SettingDefinition } from "../shared/settings";
 import { ImportButton } from "./imports";
@@ -627,8 +632,9 @@ export function UsersPage() {
         <div>
           <strong>Akses mengikuti role di server.</strong>
           <p>
-            Piutang & Admin Dokumen: Lead, Admin, Analyst, Manager. Pengaturan &
-            Console: Lead, Analyst, Manager.
+            Piutang & Admin Dokumen: Lead, Admin, Analyst, Manager, Viewer
+            (baca saja). Pengaturan & Console: Lead, Analyst, Manager. Role
+            Viewer hanya melihat data & download Excel tanpa izin input/edit/hapus.
           </p>
         </div>
       </div>
@@ -1117,15 +1123,17 @@ function RoleMatrix() {
     <section className="panel role-matrix">
       <h2>Matriks akses</h2>
       <p className="muted">
-        Batas modul mengikuti aturan workspace. Analyst membaca data
-        operasional; dapat mengelola konfigurasi sesuai akses console.
+        Batas modul mengikuti aturan workspace. Viewer hanya membaca seluruh
+        data & mengunduh Excel; Analyst membaca data operasional dan dapat
+        mengelola konfigurasi sesuai akses console.
       </p>
       <div className="table-scroll">
         <table className="data-table">
           <thead>
             <tr>
               <th>Role</th>
-              <th>CRM utama</th>
+              <th>Lihat Data & Download Excel</th>
+              <th>Input / Edit / Hapus</th>
               <th>Piutang / Admin Dokumen</th>
               <th>Pengaturan / Console</th>
             </tr>
@@ -1138,6 +1146,13 @@ function RoleMatrix() {
                 </td>
                 <td>
                   <Check size={17} />
+                </td>
+                <td>
+                  {canWriteModule(r, "leads") ? (
+                    <Check size={17} />
+                  ) : (
+                    <span className="muted">Baca saja</span>
+                  )}
                 </td>
                 <td>
                   {canFinance(r) ? (

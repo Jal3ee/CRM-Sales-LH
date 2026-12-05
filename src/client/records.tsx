@@ -74,6 +74,7 @@ import {
   post,
   command,
   upload,
+  downloadBlob,
   money,
   date,
   today,
@@ -1272,14 +1273,14 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
   async function exportRecords() {
     setExporting(true);
     try {
-      const file = await post(
-        `/api/v1/records/${module.key}/export`,
+      await downloadBlob(
+        `/api/v1/records/${module.key}/export-xlsx`,
         Object.fromEntries(
           [...params.entries()].filter(([k]) => k !== "record"),
         ),
+        `${module.key}-${today()}.xlsx`,
       );
-      toast("Ekspor tersimpan di Google Drive.");
-      window.location.assign(`/api/v1/drive/files/${file.id}/download`);
+      toast("Berkas Excel (.xlsx) berhasil diunduh.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -1458,7 +1459,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
               onClick={exportRecords}
             >
               <Download size={15} />
-              <span className="desktop-label">Ekspor</span>
+              <span className="desktop-label">Download Excel</span>
             </Button>
           </div>
         </div>

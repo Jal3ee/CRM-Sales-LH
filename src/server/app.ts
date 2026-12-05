@@ -15,8 +15,10 @@ import { adminRoutes } from "./admin";
 import { importRoutes } from "./imports";
 import { driveRoutes, uploadDrive, driveStatus } from "./drive";
 import { audit } from "./audit";
+import ExcelJS from "exceljs";
 import { MODULES, getModule } from "../shared/modules";
 import {
+  ROLES,
   canAccessModule,
   canFinance,
   canAdmin,
@@ -97,7 +99,7 @@ app.get("/api/public", async (c) => {
       name: await setting<string>("workspace.name"),
       databaseReady: true,
       storage: "Google Drive",
-      roles: ["QL", "CL", "BD", "Lead", "Admin", "Analyst", "Manager"],
+      roles: [...ROLES],
     });
   } catch {
     return c.json({
@@ -547,6 +549,171 @@ app.post("/api/v1/reports/export", async (c) => {
       c.get("requestId"),
     ),
   );
+});
+app.post("/api/v1/records/:type/export-xlsx", async (c) => {
+  const type = c.req.param("type") as ModuleKey;
+  const mod = getModule(type);
+  if (!mod || !canAccessModule(c.get("user").role, type))
+    throw new AppError(
+      403,
+      "EXPORT_FORBIDDEN",
+      "Tidak memiliki akses ke ekspor ini.",
+    );
+  const { params, where, order } = await recordFilter(
+    await c.req.json().catch(() => ({})),
+    c.get("user"),
+    type,
+  );
+  const rows = await pool.query(
+    `SELECT r.code,r.title,r.company,r.status,r.outcome,r.amount,r.currency,r.due_on,r.entered_at,r.entered_on,r.entered_week,r.entered_week_year,r.handover_at,r.closed_at,r.lost_at,r.rejected_at,r.sla_due_at,r.data,u.name AS salesperson,h.stagnant_days,h.rotten_days,h.last_activity_at,h.stagnant,h.rotten,(SELECT (r.amount - coalesce(sum(a.amount),0))::text FROM crm_lh.allocations a WHERE a.invoice_id=r.id) AS balance FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id LEFT JOIN crm_lh.opportunity_health h ON h.id=r.id WHERE ${where} ORDER BY ${order} LIMIT 10001`,
+    params,
+  );
+  if (rows.rowCount! > 10000)
+    throw new AppError(
+      422,
+      "EXPORT_LIMIT",
+      "Ekspor dibatasi 10.000 record. Persempit pencarian atau status.",
+    );
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "CRM Sales LH";
+  const ws = wb.addWorksheet(mod.label.slice(0, 31));
+  const safeStr = (v: unknown) =>
+    String(v ?? "").replace(/^[=+\-@]/, "'$&");
+  const baseCols: Array<{ header: string; key: string; width: number }> = [
+    { header: "Kode", key: "code", width: 15 },
+    { header: "Perusahaan", key: "company", width: 28 },
+    { header: "Subjek / Proyek", key: "title", width: 30 },
+    { header: "Status", key: "status", width: 18 },
+    { header: "Outcome", key: "outcome", width: 14 },
+    { header: "PIC Internal", key: "salesperson", width: 20 },
+    { header: "Nilai (Rp)", key: "amount", width: 18 },
+    ...(type === "receivables"
+      ? [
+          { header: "ID Tanam", key: "plantingId", width: 16 },
+          { header: "Termin", key: "paymentTerm", width: 18 },
+          { header: "Piutang", key: "receivableLabel", width: 16 },
+          { header: "Pajak (Rp)", key: "taxAmount", width: 16 },
+          { header: "Sisa Saldo (Rp)", key: "balance", width: 18 },
+          { header: "Status KPI Lag", key: "lagStatus", width: 16 },
+          { header: "Bulan Payment", key: "paymentMonth", width: 16 },
+          { header: "Kualitas Next Action", key: "agingActionQuality", width: 22 },
+        ]
+      : type === "documents"
+        ? [
+            { header: "Jenis Dokumen", key: "documentType", width: 18 },
+            { header: "Jenis Request", key: "requestType", width: 28 },
+            { header: "Tgl Request", key: "requestedOn", width: 15 },
+            { header: "Tgl Dikirim Admin", key: "sentOn", width: 17 },
+          ]
+        : [
+            { header: "Intensity", key: "temperature", width: 14 },
+            { header: "Rotten Days", key: "rotten_days", width: 14 },
+          ]),
+    { header: "Jatuh Tempo / Tindak Lanjut", key: "due_on", width: 18 },
+    { header: "Tanggal Masuk", key: "entered_on", width: 16 },
+    { header: "Week", key: "week", width: 12 },
+    { header: "Next Action", key: "nextAction", width: 28 },
+    { header: "Catatan", key: "notes", width: 36 },
+  ];
+  ws.columns = baseCols;
+  ws.getRow(1).font = { bold: true };
+  for (const r of rows.rows) {
+    const d = (r.data || {}) as Record<string, unknown>;
+    ws.addRow({
+      code: safeStr(r.code),
+      company: safeStr(r.company),
+      title: safeStr(r.title),
+      status: safeStr(r.status),
+      outcome: safeStr(r.outcome),
+      salesperson: safeStr(r.salesperson),
+      amount: r.amount !== null ? Number(r.amount) : null,
+      plantingId: safeStr(d.plantingId),
+      paymentTerm: safeStr(d.paymentTerm),
+      receivableLabel: safeStr(d.receivableLabel),
+      taxAmount: d.taxAmount ? Number(d.taxAmount) : null,
+      balance: r.balance !== null && r.balance !== undefined ? Number(r.balance) : null,
+      lagStatus: safeStr(d.lagStatus),
+      paymentMonth: safeStr(d.paymentMonth),
+      agingActionQuality: safeStr(d.agingActionQuality),
+      documentType: safeStr(d.documentType),
+      requestType: safeStr(d.requestType),
+      requestedOn: safeStr(d.requestedOn),
+      sentOn: safeStr(d.sentOn),
+      temperature: safeStr(d.temperature),
+      rotten_days: r.rotten_days ?? null,
+      due_on: r.due_on ? String(r.due_on).slice(0, 10) : "",
+      entered_on: r.entered_on ? String(r.entered_on).slice(0, 10) : "",
+      week:
+        r.entered_week_year && r.entered_week
+          ? `${r.entered_week_year}-${r.entered_week}`
+          : "",
+      nextAction: safeStr(d.nextAction),
+      notes: safeStr(d.notes),
+    });
+  }
+  const buf = Buffer.from(await wb.xlsx.writeBuffer());
+  const filename = `${type}-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  await audit({
+    requestId: c.get("requestId"),
+    actor: c.get("user"),
+    action: "record.export.xlsx",
+    module: type,
+    detail: { rows: rows.rowCount },
+  });
+  return new Response(buf, {
+    headers: {
+      "Content-Type":
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
+});
+app.post("/api/v1/reports/export-xlsx", async (c) => {
+  const result = await reportData(
+    await c.req.json().catch(() => ({})),
+    c.get("user"),
+  );
+  const wb = new ExcelJS.Workbook();
+  wb.creator = "CRM Sales LH";
+  const ws = wb.addWorksheet("Kinerja Salesperson");
+  ws.columns = [
+    { header: "Nama", key: "name", width: 24 },
+    { header: "Role", key: "role", width: 12 },
+    { header: "Leads", key: "leads", width: 10 },
+    { header: "Potential", key: "potential", width: 12 },
+    { header: "Won", key: "won", width: 10 },
+    { header: "Lost", key: "lost", width: 10 },
+    { header: "Rejected", key: "rejected", width: 12 },
+    { header: "Handovers", key: "handovers", width: 12 },
+    { header: "Overdue", key: "overdue", width: 10 },
+    { header: "Stagnant", key: "stagnant", width: 10 },
+    { header: "Rotten", key: "rotten", width: 10 },
+    { header: "Nilai Won (Rp)", key: "won_value", width: 18 },
+    { header: "Avg Cycle (Jam)", key: "avg_cycle_hours", width: 16 },
+  ];
+  ws.getRow(1).font = { bold: true };
+  for (const r of result.salespeople) {
+    ws.addRow({
+      ...r,
+      won_value: r.won_value !== null ? Number(r.won_value) : 0,
+    });
+  }
+  const buf = Buffer.from(await wb.xlsx.writeBuffer());
+  const filename = `laporan-sales-${new Date().toISOString().slice(0, 10)}.xlsx`;
+  await audit({
+    requestId: c.get("requestId"),
+    actor: c.get("user"),
+    action: "report.export.xlsx",
+    module: "reports",
+    detail: { rows: result.salespeople.length },
+  });
+  return new Response(buf, {
+    headers: {
+      "Content-Type":
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      "Content-Disposition": `attachment; filename="${filename}"`,
+    },
+  });
 });
 app.get("/api/v1/notifications", async (c) => {
   const allowed = MODULES.filter((m) =>

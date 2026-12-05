@@ -5,6 +5,7 @@ import {
   canAdmin,
   canFinance,
   canAccessModule,
+  canWriteModule,
 } from "../src/shared/permissions";
 import {
   hashPassword,
@@ -15,7 +16,7 @@ import {
   decrypt,
   safeAuditData,
 } from "../src/server/security";
-test("exact module permissions for all seven requested roles", () => {
+test("exact module permissions for all eight requested roles including Viewer", () => {
   assert.deepEqual(ROLES, [
     "QL",
     "CL",
@@ -24,17 +25,31 @@ test("exact module permissions for all seven requested roles", () => {
     "Admin",
     "Analyst",
     "Manager",
+    "Viewer",
   ]);
   for (const role of ROLES) {
     assert.equal(canAdmin(role), ["Lead", "Analyst", "Manager"].includes(role));
     assert.equal(
       canFinance(role),
-      ["Lead", "Admin", "Analyst", "Manager"].includes(role),
+      ["Lead", "Admin", "Analyst", "Manager", "Viewer"].includes(role),
     );
     assert.equal(canAccessModule(role, "receivables"), canFinance(role));
     assert.equal(canAccessModule(role, "deal-admin"), canFinance(role));
     assert.equal(canAccessModule(role, "potential"), true);
+    assert.equal(
+      canWriteModule(role, "potential"),
+      !["Analyst", "Viewer"].includes(role),
+    );
+    assert.equal(
+      canWriteModule(role, "receivables"),
+      canFinance(role) && !["Analyst", "Viewer"].includes(role),
+    );
   }
+  assert.equal(canAdmin("Viewer"), false);
+  assert.equal(canAccessModule("Viewer", "leads"), true);
+  assert.equal(canAccessModule("Viewer", "receivables"), true);
+  assert.equal(canWriteModule("Viewer", "leads"), false);
+  assert.equal(canWriteModule("Viewer", "receivables"), false);
 });
 test("salted password hashing and constant-time comparison reject wrong passwords", async () => {
   const a = await hashPassword("Test fixture password 2026!"),
