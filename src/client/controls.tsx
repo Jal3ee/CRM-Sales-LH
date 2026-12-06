@@ -205,12 +205,12 @@ function DateControl({
           <CalendarDays size={16} />
           <span>
             {selected
-              ? selected.toLocaleDateString("id-ID", {
+              ? selected.toLocaleDateString("en-GB", {
                   day: "numeric",
                   month: "short",
                   year: "numeric",
                 }) + (isTime ? ` · ${raw.slice(11, 16)}` : "")
-              : "Pilih tanggal"}
+              : "Select date"}
           </span>
           <ChevronDown size={14} />
         </button>
@@ -234,7 +234,7 @@ function DateControl({
             <button
               type="button"
               className="icon-button"
-              aria-label="Bulan sebelumnya"
+              aria-label="Previous month"
               onClick={() =>
                 setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))
               }
@@ -242,7 +242,7 @@ function DateControl({
               <ChevronLeft size={17} />
             </button>
             <Select
-              aria-label="Bulan kalender"
+              aria-label="Calendar month"
               value={String(month.getMonth())}
               onChange={(e) =>
                 setMonth(
@@ -252,14 +252,14 @@ function DateControl({
             >
               {Array.from({ length: 12 }, (_, i) => (
                 <option value={i} key={i}>
-                  {new Date(2026, i, 1).toLocaleDateString("id-ID", {
+                  {new Date(2026, i, 1).toLocaleDateString("en-US", {
                     month: "long",
                   })}
                 </option>
               ))}
             </Select>
             <Select
-              aria-label="Tahun kalender"
+              aria-label="Calendar year"
               value={String(month.getFullYear())}
               onChange={(e) =>
                 setMonth(new Date(Number(e.target.value), month.getMonth(), 1))
@@ -275,7 +275,7 @@ function DateControl({
             <button
               type="button"
               className="icon-button"
-              aria-label="Bulan berikutnya"
+              aria-label="Next month"
               onClick={() =>
                 setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))
               }
@@ -283,9 +283,9 @@ function DateControl({
               <ChevronRight size={17} />
             </button>
           </div>
-          <div className="calendar-grid" role="grid" aria-label="Pilih tanggal">
+          <div className="calendar-grid" role="grid" aria-label="Select date">
             <div role="row" className="calendar-week">
-              {["Sen", "Sel", "Rab", "Kam", "Jum", "Sab", "Min"].map((d) => (
+              {["Mo", "Tu", "We", "Th", "Fr", "Sa", "Su"].map((d) => (
                 <span role="columnheader" key={d}>
                   {d}
                 </span>
@@ -308,7 +308,7 @@ function DateControl({
                     id={`${id || name}-day-${s}`}
                     key={s}
                     type="button"
-                    aria-label={d.toLocaleDateString("id-ID", {
+                    aria-label={d.toLocaleDateString("en-US", {
                       dateStyle: "full",
                     })}
                     aria-selected={s === datePart}
@@ -329,9 +329,9 @@ function DateControl({
           {isTime && (
             <div className="calendar-time">
               <label>
-                Jam
+                Hour
                 <Select
-                  aria-label="Jam"
+                  aria-label="Hour"
                   value={time.slice(0, 2)}
                   onChange={(e) => {
                     const v = e.target.value + time.slice(2);
@@ -347,9 +347,9 @@ function DateControl({
                 </Select>
               </label>
               <label>
-                Menit
+                Min
                 <Select
-                  aria-label="Menit"
+                  aria-label="Minute"
                   value={time.slice(3)}
                   onChange={(e) => {
                     const v = time.slice(0, 3) + e.target.value;
@@ -369,7 +369,7 @@ function DateControl({
                 className="button secondary"
                 onClick={() => setOpen(false)}
               >
-                Selesai
+                Done
               </button>
             </div>
           )}
@@ -382,7 +382,7 @@ function DateControl({
                 choose(today);
               }}
             >
-              Hari ini
+              Today
             </button>
             {!required && (
               <button
@@ -393,7 +393,7 @@ function DateControl({
                   setOpen(false);
                 }}
               >
-                Kosongkan
+                Clear
               </button>
             )}
           </div>
@@ -411,47 +411,82 @@ export const Input = forwardRef<
   if (props.inputMode === "decimal") return <MoneyInput {...props} ref={ref} />;
   return <input {...props} ref={ref} />;
 });
-const moneyText = (raw: string) => {
-  if (!/^\d+(\.\d{1,2})?$/.test(raw)) return raw;
-  const [whole, decimal] = raw.split(".");
-  return (
-    new Intl.NumberFormat("id-ID").format(BigInt(whole)) +
-    (decimal ? "," + decimal.padEnd(2, "0") : "")
+function canonicalToRupiah(raw: string): string {
+  const s = String(raw ?? "").trim();
+  if (!s) return "";
+  if (!/^\d+(\.\d{1,2})?$/.test(s)) return s;
+  const [whole, decimal] = s.split(".");
+  const formatted = new Intl.NumberFormat("id-ID").format(BigInt(whole));
+  const cleanDec = decimal && Number(decimal) !== 0 ? "," + decimal : "";
+  return `Rp ${formatted}${cleanDec}`;
+}
+function typedToRupiah(raw: string): { display: string; normalized: string } {
+  let s = raw.replace(/^Rp\s*/i, "").trim();
+  if (!s) return { display: "", normalized: "" };
+  // Remove thousand separator dots (dots followed by 3 digits)
+  s = s.replace(/\.(?=\d{3}(?:\D|$))/g, "");
+  // If pasted canonical decimal like 75000000.50, convert single dot to comma
+  if (!s.includes(",") && /^\d+\.\d{1,2}$/.test(s)) {
+    const [w, d] = s.split(".");
+    s = Number(d) === 0 ? w : `${w},${d}`;
+  }
+  const cleaned = s.replace(/[^\d,]/g, "");
+  if (!cleaned) return { display: "", normalized: "" };
+  const commaIdx = cleaned.indexOf(",");
+  const intPart = (commaIdx >= 0 ? cleaned.slice(0, commaIdx) : cleaned).replace(
+    /^0+(?=\d)/,
+    "",
   );
-};
+  const decPart =
+    commaIdx >= 0
+      ? cleaned
+          .slice(commaIdx + 1)
+          .replace(/,/g, "")
+          .slice(0, 2)
+      : null;
+  if (!intPart && decPart === null) return { display: "", normalized: "" };
+  const safeInt = intPart || "0";
+  const formattedInt = new Intl.NumberFormat("id-ID").format(BigInt(safeInt));
+  const display = `Rp ${formattedInt}${decPart !== null ? "," + decPart : ""}`;
+  const normalized =
+    decPart !== null && decPart.length > 0 ? `${safeInt}.${decPart}` : safeInt;
+  return { display, normalized };
+}
 const MoneyInput = forwardRef<
   HTMLInputElement,
   React.InputHTMLAttributes<HTMLInputElement>
->(function MoneyInput({ value, onChange, onFocus, onBlur, ...props }, ref) {
+>(function MoneyInput(
+  { value, onChange, onFocus, onBlur, placeholder, ...props },
+  ref,
+) {
   const [editing, setEditing] = useState(false),
-    [display, setDisplay] = useState(moneyText(String(value ?? "")));
+    [display, setDisplay] = useState(canonicalToRupiah(String(value ?? "")));
   useEffect(() => {
-    if (!editing) setDisplay(moneyText(String(value ?? "")));
+    if (!editing) setDisplay(canonicalToRupiah(String(value ?? "")));
   }, [value, editing]);
   return (
     <input
       {...props}
       ref={ref}
+      type="text"
       value={display}
+      placeholder={placeholder || "Rp 0"}
       inputMode="decimal"
       onFocus={(e) => {
         setEditing(true);
-        setDisplay(String(value ?? ""));
+        setDisplay(canonicalToRupiah(String(value ?? "")));
         onFocus?.(e);
       }}
       onBlur={(e) => {
         setEditing(false);
-        setDisplay(moneyText(String(value ?? "")));
+        setDisplay(canonicalToRupiah(String(value ?? "")));
         onBlur?.(e);
       }}
       onChange={(e) => {
-        const text = e.target.value;
-        setDisplay(text);
-        let normalized = text.replace(/^Rp\s*/i, "").replace(/\s/g, "");
-        if (normalized.includes(","))
-          normalized = normalized.replaceAll(".", "").replace(",", ".");
-        else if (/^\d{1,3}(\.\d{3})+$/.test(normalized))
-          normalized = normalized.replaceAll(".", "");
+        const { display: nextDisplay, normalized } = typedToRupiah(
+          e.target.value,
+        );
+        setDisplay(nextDisplay);
         onChange?.({
           ...e,
           target: { ...e.target, value: normalized },

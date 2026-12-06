@@ -10,7 +10,7 @@ export function OpportunityHealth({
 }) {
   const h = r.health;
   if (!h) return null;
-  const tooltip = `Rotten: ${h.rotten_days} hari tanpa aktivitas client tercatat (ambang ${h.rotten_threshold} hari). Stagnant: ${h.stagnant_days} hari di stage yang sama (ambang ${h.stagnant_threshold} hari). Aktivitas terakhir: ${new Date(h.last_activity_at).toLocaleString("id-ID", { timeZone: "Asia/Makassar" })}. Edit data tidak mereset hitungan.`;
+  const tooltip = `Rotten: ${h.rotten_days}d without client activity (threshold ${h.rotten_threshold}d). Stagnant: ${h.stagnant_days}d in stage (threshold ${h.stagnant_threshold}d). Last activity: ${new Date(h.last_activity_at).toLocaleString("en-GB", { timeZone: "Asia/Makassar" })}.`;
   if (compact) {
     return (
       <span
@@ -24,18 +24,18 @@ export function OpportunityHealth({
           fontWeight: h.rotten || h.stagnant ? 700 : 500,
         }}
       >
-        {h.rotten ? "⚠ " : ""}Rotten {h.rotten_days} hr
-        {h.stagnant_days > 0 ? ` · Stagnant ${h.stagnant_days} hr` : ""}
+        {h.rotten ? "⚠ " : ""}Rotten {h.rotten_days}d
+        {h.stagnant_days > 0 ? ` · Stagnant ${h.stagnant_days}d` : ""}
       </span>
     );
   }
   return (
-    <span className="pipeline-tags" aria-label="Kesehatan peluang" title={tooltip}>
+    <span className="pipeline-tags" aria-label="Opportunity health" title={tooltip}>
       <Badge tone={h.rotten ? "danger" : h.stagnant ? "warning" : ""}>
         {(h.rotten || h.stagnant) && (
-          <AlertTriangle size={12} aria-label="Peringatan kesehatan peluang" />
+          <AlertTriangle size={12} aria-label="Health alert" />
         )}
-        Rotten {h.rotten_days} hr · Stagnant {h.stagnant_days} hr
+        Rotten {h.rotten_days}d · Stagnant {h.stagnant_days}d
       </Badge>
     </span>
   );

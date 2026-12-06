@@ -2,7 +2,6 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams, Link } from "react-router-dom";
 import {
-  BarChart3,
   Download,
   Search,
   Clock,
@@ -20,7 +19,6 @@ import {
   StatusBadge,
   ErrorPanel,
   Skeleton,
-  EmptyState,
   useToast,
   useDebounce,
 } from "./ui";
@@ -70,9 +68,9 @@ export function ReportsPage() {
       await downloadBlob(
         "/api/v1/reports/export-xlsx",
         Object.fromEntries(filters),
-        `laporan-sales-${today()}.xlsx`,
+        `sales-report-${today()}.xlsx`,
       );
-      toast("Laporan Excel (.xlsx) berhasil diunduh.");
+      toast("Report exported.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -83,25 +81,21 @@ export function ReportsPage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">KINERJA TIM</span>
-          <h1>Laporan Sales</h1>
-          <p>
-            Semua modul dan salesperson, dengan filter yang sama seperti data
-            operasional.
-          </p>
+          <span className="eyebrow">ANALYTICS</span>
+          <h1>Reports</h1>
         </div>
         <Button variant="secondary" busy={busy} onClick={exportReport}>
           <Download size={16} />
-          Download Excel Laporan
+          Export Excel
         </Button>
       </div>
       <div className="report-top-controls">
         <div className="search-field report-search" style={{ margin: 0 }}>
           <Search size={16} />
           <Input
-            aria-label="Cari dalam laporan"
+            aria-label="Search reports"
             value={search}
-            placeholder="Cari perusahaan, proyek, kode, atau kontak…"
+            placeholder="Search company, project, code, or contact…"
             onChange={(e) => {
               setSearch(e.target.value);
               setParams(
@@ -115,11 +109,11 @@ export function ReportsPage() {
           />
         </div>
         <Select
-          aria-label="Filter PIC / Salesperson"
+          aria-label="Filter salesperson"
           value={selectedOwner}
           onChange={(e) => setOwnerFilter(e.target.value)}
         >
-          <option value="">Semua PIC / Salesperson</option>
+          <option value="">All Salespeople</option>
           {salespeople.map((u) => (
             <option key={u.id} value={u.id}>
               {u.name} ({u.role})
@@ -128,14 +122,14 @@ export function ReportsPage() {
         </Select>
       </div>
       {salespeople.length > 0 && (
-        <div className="report-pic-bar" aria-label="Filter cepat PIC Salesperson">
+        <div className="report-pic-bar" aria-label="Filter by salesperson">
           <button
             type="button"
             className={`report-pic-chip ${!selectedOwner ? "active" : ""}`}
             onClick={() => setOwnerFilter("")}
           >
             <Users size={13} />
-            Semua PIC
+            All
           </button>
           {salespeople.map((u) => (
             <button
@@ -172,12 +166,12 @@ export function ReportsPage() {
         <>
           <div className="report-metrics report-metrics--health">
             {[
-              [Users, q.data.totals.records, "Record sesuai filter"],
-              [CheckCircle2, q.data.totals.won, "Potential menjadi Deal"],
-              [Clock, q.data.totals.overdue, "Potential melewati SLA"],
-              [Clock, q.data.health?.stagnant || 0, "Potential stagnant"],
-              [Clock, q.data.health?.rotten || 0, "Potential rotten"],
-              [Wallet, money(q.data.totals.won_value), "Nilai Sales Deal"],
+              [Users, q.data.totals.records, "Filtered Records"],
+              [CheckCircle2, q.data.totals.won, "Deals Won"],
+              [Clock, q.data.totals.overdue, "Overdue SLA"],
+              [Clock, q.data.health?.stagnant || 0, "Stagnant"],
+              [Clock, q.data.health?.rotten || 0, "Rotten"],
+              [Wallet, money(q.data.totals.won_value), "Won Value"],
             ].map(([Icon, value, label]: any) => (
               <article className="report-metric" key={label}>
                 <div>
@@ -190,23 +184,20 @@ export function ReportsPage() {
           </div>
           {q.data.totals.outstanding !== null && (
             <p className="report-caption">
-              Outstanding sesuai filter:{" "}
-              <strong>{money(q.data.totals.outstanding)}</strong> · termasuk
-              saldo awal legacy yang belum direkonsiliasi.
+              Outstanding balance:{" "}
+              <strong>{money(q.data.totals.outstanding)}</strong> (includes
+              unreconciled opening balances).
             </p>
           )}
           <section className="table-panel report-weekly-sql">
             <div className="section-heading">
               <div>
                 <h2>
-                  Matriks Statistik KPI Mingguan
+                  KPI Matrix
                   {selectedOwner &&
                     salespeople.find((u) => u.id === selectedOwner) &&
-                    ` · PIC: ${salespeople.find((u) => u.id === selectedOwner)?.name}`}
+                    ` · ${salespeople.find((u) => u.id === selectedOwner)?.name}`}
                 </h2>
-                <p className="muted small">
-                  Parameter KPI berada di sumbu kiri (Y) dan 7 periode terakhir berada di sumbu atas (X).
-                </p>
               </div>
               <div className="inline-actions">
                 <div className="view-toggle">
@@ -215,22 +206,20 @@ export function ReportsPage() {
                     className={xAxisMode === "weeks" ? "active" : ""}
                     onClick={() => setXAxisMode("weeks")}
                   >
-                    7 Minggu Terakhir (Week)
+                    Last 7 Weeks
                   </button>
                   <button
                     type="button"
                     className={xAxisMode === "days7" ? "active" : ""}
                     onClick={() => setXAxisMode("days7")}
                   >
-                    7 Hari Terakhir
+                    Last 7 Days
                   </button>
                 </div>
               </div>
             </div>
             <details className="kpi-rules-box" style={{ cursor: "pointer" }}>
-              <summary style={{ fontWeight: 600 }}>
-                📘 Definisi & Rumus KPI V3 (SQL, Sales Cycle Time Median ≤90 Hari & Pipeline Hygiene Compliance ≥95%)
-              </summary>
+              <summary style={{ fontWeight: 600 }}>KPI Definitions (V3)</summary>
               <div
                 style={{
                   display: "grid",
@@ -241,44 +230,38 @@ export function ReportsPage() {
                 }}
               >
                 <div className="workspace-item" style={{ margin: 0 }}>
-                  <Badge tone="warning">1. SQL Submitted & Accepted</Badge>
+                  <Badge tone="warning">SQL Qualification</Badge>
                   <ul style={{ paddingLeft: 18, margin: "6px 0" }}>
                     <li>
-                      <strong>SQL Submitted</strong>: Funnel = <code>Decision</code>, Assigned Salesperson terisi, Stage minimal <code>Proposal Sent</code>, Lead Source ter-tag (tetap Submitted walau Handover <code>Belum</code>).
+                      <strong>SQL Submitted</strong>: Funnel <code>Decision</code>, assigned owner, stage ≥ <code>Proposal Sent</code>, source tagged.
                     </li>
                     <li>
-                      <strong>SQL Accepted</strong>: Memenuhi SQL Submitted + Status Handover minimal <code>Partial</code> / <code>Full</code> (BD/Closer sudah approach).
+                      <strong>SQL Accepted</strong>: Meets SQL Submitted + handover status <code>Partial</code> or <code>Full</code>.
                     </li>
                     <li>
-                      <strong>SQL Rejected</strong>: Funnel masih <code>Prospect</code>, stage di bawah <code>Proposal Sent</code>, atau outcome <code>Rejected</code>.
+                      <strong>SQL Rejected</strong>: Funnel <code>Prospect</code>, stage below <code>Proposal Sent</code>, or <code>Rejected</code> outcome.
                     </li>
                   </ul>
                 </div>
                 <div className="workspace-item" style={{ margin: 0 }}>
-                  <Badge tone="success">2. Sales Cycle Time [V3 RULE]</Badge>
+                  <Badge tone="success">Sales Cycle Time</Badge>
                   <ul style={{ paddingLeft: 18, margin: "6px 0" }}>
                     <li>
-                      <strong>Bukan persentase</strong>, melainkan <strong>durasi (Days)</strong> dari SQL Accepted / masuk tahap hingga Closed (Won).
+                      Median days from SQL Accepted / stage entry to Closed Won.
                     </li>
                     <li>
-                      Menggunakan <strong>Median</strong> dari snapshot kumulatif SQL yang sudah Closed sampai periode tersebut (diurutkan dari tercepat ke terlama, nilai tengahnya diambil).
-                    </li>
-                    <li>
-                      <strong>Target</strong>: <code>≤ 90 Days</code> (On Target).
+                      Target: <code>≤ 90 Days</code>.
                     </li>
                   </ul>
                 </div>
                 <div className="workspace-item" style={{ margin: 0 }}>
-                  <Badge tone="success">3. Pipeline Hygiene Compliance [V3 Lock Maha]</Badge>
+                  <Badge tone="success">Pipeline Hygiene</Badge>
                   <ul style={{ paddingLeft: 18, margin: "6px 0" }}>
                     <li>
-                      <strong>Rumus V3</strong>: <code>Active Opportunity Compliant CRM ÷ Total Active Opportunity</code> (Bukan potential ÷ active lead).
+                      <code>Compliant Active Opportunities ÷ Active Opportunities</code> (target <code>≥ 95%</code>).
                     </li>
                     <li>
-                      <strong>Target</strong>: <code>≥ 95%</code>.
-                    </li>
-                    <li>
-                      <strong>CRM Mandatory Field Checklist (Lock Maha 8 Okt 2026)</strong>: Tanpa <em>Rotten Days</em>, tidak lewat SLA, All Leads dengan <em>Source Tagged</em>, dan CRM Potentials kolom A–N, V, Z terisi lengkap (Produk, PIC, WA/Email, BANT lengkap, Stage, Next Action & Tanggal).
+                      Requires source tag, products, PIC contact, BANT, stage, next action, due date, and no rotten/overdue status.
                     </li>
                   </ul>
                 </div>
@@ -349,8 +332,8 @@ export function ReportsPage() {
                   <table className="kpi-matrix-table">
                     <thead>
                       <tr>
-                        <th className="kpi-col-param">Parameter KPI</th>
-                        <th className="kpi-col-target">Target / Rule</th>
+                        <th className="kpi-col-param">KPI</th>
+                        <th className="kpi-col-target">Target</th>
                         {cols.map((c: any) => (
                           <th key={c.week_key || c.day_key}>
                             {xAxisMode === "weeks" ? (
@@ -372,7 +355,7 @@ export function ReportsPage() {
                         ))}
                         <th className="kpi-col-total">
                           <span>Total / Snapshot</span>
-                          <span className="kpi-head-sub">7 Periode</span>
+                          <span className="kpi-head-sub">7 Periods</span>
                         </th>
                       </tr>
                     </thead>
@@ -380,14 +363,14 @@ export function ReportsPage() {
                       <tr>
                         <td className="kpi-col-param">
                           <span className="kpi-param-title">
-                            Total Nilai Deal (Rp)
+                            Total Deal Value (Rp)
                           </span>
                           <span className="kpi-param-desc">
-                            Nominal kesepakatan
+                            Closed won value
                           </span>
                         </td>
                         <td>
-                          <Badge>Nominal (Rp)</Badge>
+                          <Badge>Amount (Rp)</Badge>
                         </td>
                         {cols.map((c: any) => (
                           <td key={c.week_key || c.day_key}>
@@ -405,35 +388,37 @@ export function ReportsPage() {
 
                       <tr>
                         <td className="kpi-col-param">
-                          <span className="kpi-param-title">Total Deal</span>
+                          <span className="kpi-param-title">Total Deals</span>
                           <span className="kpi-param-desc">
-                            Jumlah project won
+                            Closed won count
                           </span>
                         </td>
                         <td>
-                          <Badge>Jumlah Deal</Badge>
+                          <Badge>Count</Badge>
                         </td>
                         {cols.map((c: any) => (
                           <td key={c.week_key || c.day_key}>
                             <span className="kpi-cell-main">
-                              {c.total_deals} deal
+                              {c.total_deals}
                             </span>
                           </td>
                         ))}
                         <td className="kpi-col-total">
-                          <span className="kpi-cell-main">{sumDeals} deal</span>
+                          <span className="kpi-cell-main">{sumDeals}</span>
                         </td>
                       </tr>
 
                       <tr>
                         <td className="kpi-col-param">
-                          <span className="kpi-param-title">Avg Deal (Rp)</span>
+                          <span className="kpi-param-title">
+                            Avg Deal Size (Rp)
+                          </span>
                           <span className="kpi-param-desc">
-                            Nilai Deal ÷ Total Deal
+                            Deal Value ÷ Deals
                           </span>
                         </td>
                         <td>
-                          <Badge>Rata-rata Rp</Badge>
+                          <Badge>Average (Rp)</Badge>
                         </td>
                         {cols.map((c: any) => (
                           <td key={c.week_key || c.day_key}>
@@ -461,7 +446,7 @@ export function ReportsPage() {
                           </span>
                         </td>
                         <td>
-                          <Badge>Rasio (%)</Badge>
+                          <Badge>Rate (%)</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const w = Number(c.won_count || 0);
@@ -493,7 +478,7 @@ export function ReportsPage() {
                             Sales Cycle Time
                           </span>
                           <span className="kpi-param-desc">
-                            Median durasi SQL Accepted → Closed
+                            Median days: SQL Accepted → Closed
                           </span>
                         </td>
                         <td>
@@ -560,10 +545,10 @@ export function ReportsPage() {
                       <tr>
                         <td className="kpi-col-param">
                           <span className="kpi-param-title">
-                            Pipeline Hygiene Compliance
+                            Pipeline Hygiene
                           </span>
                           <span className="kpi-param-desc">
-                            Compliant Active Opp ÷ Total Active Opp
+                            Compliant Active ÷ Active Opp
                           </span>
                         </td>
                         <td>
@@ -585,9 +570,7 @@ export function ReportsPage() {
                                     {pct}% ({comp}/{active})
                                   </Badge>
                                   <span className="kpi-cell-sub">
-                                    {achieved
-                                      ? "Target tercapai"
-                                      : "Belum tercapai"}
+                                    {achieved ? "On Target" : "Below Target"}
                                   </span>
                                 </>
                               ) : (
@@ -612,8 +595,8 @@ export function ReportsPage() {
                               </Badge>
                               <span className="kpi-cell-sub">
                                 {globalHygienePct >= 95
-                                  ? "Target tercapai"
-                                  : "Belum tercapai"}
+                                  ? "On Target"
+                                  : "Below Target"}
                               </span>
                             </>
                           ) : (
@@ -629,11 +612,11 @@ export function ReportsPage() {
                         <td className="kpi-col-param">
                           <span className="kpi-param-title">SQL Submitted</span>
                           <span className="kpi-param-desc">
-                            Funnel Decision & Stage ≥ Proposal Sent
+                            Decision funnel & Stage ≥ Proposal Sent
                           </span>
                         </td>
                         <td>
-                          <Badge tone="warning">Kualifikasi</Badge>
+                          <Badge tone="warning">Qualification</Badge>
                         </td>
                         {cols.map((c: any) => {
                           const sub = Number(c.sql_submitted || 0);
@@ -652,7 +635,7 @@ export function ReportsPage() {
                         <td className="kpi-col-param">
                           <span className="kpi-param-title">SQL Accepted</span>
                           <span className="kpi-param-desc">
-                            Handover BD/CL min. Partial / Full
+                            BD/CL handover ≥ Partial / Full
                           </span>
                         </td>
                         <td>
@@ -683,15 +666,13 @@ export function ReportsPage() {
 
                       <tr>
                         <td className="kpi-col-param">
-                          <span className="kpi-param-title">
-                            SQL Rejected / Belum Kualifikasi
-                          </span>
+                          <span className="kpi-param-title">SQL Rejected</span>
                           <span className="kpi-param-desc">
-                            Stage &lt; Proposal Sent / Funnel Prospect
+                            Stage &lt; Proposal Sent or Prospect
                           </span>
                         </td>
                         <td>
-                          <Badge>Filter Awal</Badge>
+                          <Badge>Filtered</Badge>
                         </td>
                         {cols.map((c: any) => (
                           <td key={c.week_key || c.day_key}>
@@ -713,13 +694,9 @@ export function ReportsPage() {
           <section className="table-panel report-salespeople">
             <div className="section-heading">
               <div>
-                <h2>Per salesperson</h2>
-                <p className="muted small">
-                  Atribusi berdasarkan pemilik record saat ini. Nilai deal
-                  dihitung dari Sales Deal, bukan budget Potential.
-                </p>
+                <h2>By Salesperson</h2>
               </div>
-              <Badge>{q.data.salespeople.length} salesperson</Badge>
+              <Badge>{q.data.salespeople.length} users</Badge>
             </div>
             <div className="table-scroll">
               <table className="data-table">
@@ -732,12 +709,12 @@ export function ReportsPage() {
                     <th>Lost</th>
                     <th>Rejected</th>
                     <th>Handover</th>
-                    <th>SLA lewat</th>
+                    <th>Overdue</th>
                     <th>Stagnant</th>
                     <th>Rotten</th>
-                    <th>Win rate</th>
-                    <th>Nilai deal</th>
-                    <th>Rata-rata cycle</th>
+                    <th>Win Rate</th>
+                    <th>Won Value</th>
+                    <th>Avg Cycle</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -767,16 +744,14 @@ export function ReportsPage() {
                       </td>
                       <td>{money(p.won_value)}</td>
                       <td>
-                        {p.avg_cycle_hours ? `${p.avg_cycle_hours} jam` : "—"}
+                        {p.avg_cycle_hours ? `${p.avg_cycle_hours}h` : "—"}
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
               {!q.data.salespeople.length && (
-                <div className="report-empty">
-                  Tidak ada data sesuai filter ini.
-                </div>
+                <div className="report-empty">No matching records.</div>
               )}
             </div>
           </section>
@@ -785,7 +760,7 @@ export function ReportsPage() {
               <section className="panel report-module" key={g.module}>
                 <div className="section-heading">
                   <h2>{getModule(g.module)?.label}</h2>
-                  <Link to={`/${g.module}?${filters}`}>Lihat data →</Link>
+                  <Link to={`/${g.module}?${filters}`}>Open →</Link>
                 </div>
                 {g.rows.map((r: any) => (
                   <div className="report-row" key={r.status}>
@@ -801,25 +776,21 @@ export function ReportsPage() {
                   </div>
                 ))}
                 {!g.rows.length && (
-                  <p className="muted">Belum ada data sesuai filter.</p>
+                  <p className="muted">No matching records.</p>
                 )}
-                <small className="muted">Total {g.total} record</small>
+                <small className="muted">Total: {g.total}</small>
               </section>
             ))}
           </div>
           <section className="panel report-durations">
-            <h2>Durasi tahap yang telah ditinggalkan</h2>
-            <p className="muted small">
-              Jam kalender, dihitung dari waktu masuk hingga perpindahan tahap.
-              Tahap yang sedang berjalan ditampilkan sebagai SLA pada kanban.
-            </p>
+            <h2>Completed Stage Durations</h2>
             <div className="table-scroll">
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Tahap</th>
-                    <th>Perpindahan</th>
-                    <th>Rata-rata waktu</th>
+                    <th>Stage</th>
+                    <th>Transitions</th>
+                    <th>Avg Duration</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -827,7 +798,7 @@ export function ReportsPage() {
                     <tr key={s.stage}>
                       <td>{s.stage}</td>
                       <td>{s.transitions}</td>
-                      <td>{s.avg_hours ?? "—"} jam</td>
+                      <td>{s.avg_hours ?? "—"}h</td>
                     </tr>
                   ))}
                 </tbody>
@@ -835,19 +806,18 @@ export function ReportsPage() {
             </div>
           </section>
           <p className="report-caption">
-            Periode memakai{" "}
+            Date basis:{" "}
             {
               (
                 {
-                  entered: "tanggal masuk sistem",
-                  closed: "tanggal closed",
-                  handover: "tanggal handover",
-                  updated: "tanggal pembaruan",
+                  entered: "created date",
+                  closed: "closed date",
+                  handover: "handover date",
+                  updated: "updated date",
                 } as any
               )[q.data.dateBasis]
-            }
-            . Filter berlaku pada cohort record. Win rate = Deal ÷ (Deal + Lost
-            + Rejected). Diperbarui {date(q.data.generatedAt)}.
+            }{" "}
+            · Updated {date(q.data.generatedAt)}
           </p>
         </>
       )}

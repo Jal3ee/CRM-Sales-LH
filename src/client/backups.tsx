@@ -19,8 +19,8 @@ export function BackupsPanel() {
       const result = await post("/api/v1/admin/backups");
       toast(
         result.alreadyScheduled
-          ? "Backup hari ini sudah tersedia / sedang berjalan."
-          : "Backup terenkripsi berhasil disimpan di Drive.",
+          ? "Today's backup is already available or running."
+          : "Encrypted backup saved to Google Drive.",
       );
       q.refetch();
     } catch (e) {
@@ -33,35 +33,30 @@ export function BackupsPanel() {
     <section className="panel backup-panel">
       <div className="section-heading">
         <div>
-          <h3>Backup database</h3>
-          <p className="muted small">{q.data?.schedule || "Memuat jadwal…"}</p>
+          <h3>Database Backups</h3>
+          <p className="muted small">{q.data?.schedule || "Loading…"}</p>
         </div>
         {user && ["Lead", "Manager"].includes(user.role) && (
           <Button variant="secondary" busy={busy} onClick={run}>
-            Jalankan backup harian
+            Run Backup Now
           </Button>
         )}
       </div>
       <FormError error={error || q.error} />
-      <p className="muted small">
-        AES-256-GCM · 04_Backup Google Drive · sesi login tidak dipulihkan.
-        Kunci pemulihan berada di environment server. Scheduler lokal berjalan
-        saat komputer menyala dan akun Windows masuk.
-      </p>
       {q.data && !q.data.keyReady && (
         <div className="callout warning">
-          Kunci backup belum dikonfigurasi pada server.
+          Backup encryption key is not configured on the server.
         </div>
       )}
       <div className="table-scroll">
         <table className="data-table">
           <thead>
             <tr>
-              <th>Tanggal</th>
+              <th>Date</th>
               <th>Status</th>
-              <th>Record</th>
-              <th>Ukuran</th>
-              <th>Berkas</th>
+              <th>Records</th>
+              <th>Size</th>
+              <th>File</th>
             </tr>
           </thead>
           <tbody>
@@ -91,7 +86,7 @@ export function BackupsPanel() {
                 <td>
                   {r.file_id ? (
                     <a href={`/api/v1/drive/files/${r.file_id}/download`}>
-                      Unduh terenkripsi
+                      Download
                     </a>
                   ) : (
                     "—"
@@ -102,9 +97,7 @@ export function BackupsPanel() {
           </tbody>
         </table>
         {q.data && !q.data.items.length && (
-          <p className="report-empty">
-            Belum ada backup. Jadwal harian akan menjalankan backup pertama.
-          </p>
+          <p className="report-empty">No backups recorded yet.</p>
         )}
       </div>
     </section>

@@ -154,7 +154,7 @@ function MfaReauthModal({
     setError(undefined);
     try {
       const r = await post("/api/auth/mfa/verify", { code: code.trim() });
-      toast("Verifikasi MFA berhasil.");
+      toast("MFA verified.");
       if (r.recoveryCodes?.length) {
         setCodes(r.recoveryCodes);
       } else {
@@ -173,16 +173,15 @@ function MfaReauthModal({
       overlayClassName="mfa-reauth-overlay"
       title={
         codes.length
-          ? "Simpan Recovery Codes"
+          ? "Save Recovery Codes"
           : user.mfaEnabled
-            ? "Verifikasi Ulang MFA"
-            : "Aktifkan Authenticator MFA"
+            ? "Verify MFA"
+            : "Set Up Authenticator"
       }
       description={
         codes.length
-          ? "Simpan kode darurat berikut di tempat aman sebelum melanjutkan."
-          : message ||
-            "Sesi keamanan MFA telah kedaluwarsa. Masukkan kode 6 digit dari aplikasi Authenticator untuk langsung melanjutkan."
+          ? "Store these one-time recovery codes securely."
+          : message || "Enter the 6-digit code from your authenticator app."
       }
       onClose={() => {
         if (busy) return;
@@ -209,16 +208,16 @@ function MfaReauthModal({
                 onClick={async () => {
                   try {
                     await navigator.clipboard.writeText(codes.join("\n"));
-                    toast("Recovery codes disalin.");
+                    toast("Recovery codes copied.");
                   } catch {
-                    toast("Salin recovery codes secara manual.", true);
+                    toast("Copy recovery codes manually.", true);
                   }
                 }}
               >
-                <Copy size={15} /> Salin kode
+                <Copy size={15} /> Copy codes
               </Button>
               <Button type="button" onClick={() => void onVerified()}>
-                Selesai & Lanjutkan <ArrowRight size={15} />
+                Continue <ArrowRight size={15} />
               </Button>
             </div>
           </>
@@ -226,7 +225,7 @@ function MfaReauthModal({
           <>
             {!user.mfaEnabled && !setup && (
               <Button type="button" onClick={startSetup} busy={busy}>
-                <ShieldCheck size={16} /> Tampilkan QR Authenticator
+                <ShieldCheck size={16} /> Show QR Code
               </Button>
             )}
             {setup && (
@@ -241,10 +240,10 @@ function MfaReauthModal({
                 <img
                   className="qr-code"
                   src={setup.qr}
-                  alt="QR setup authenticator CRM Sales LH"
+                  alt="Authenticator setup QR code"
                 />
                 <details style={{ width: "100%" }}>
-                  <summary>Masukkan kunci secara manual</summary>
+                  <summary>Enter setup key manually</summary>
                   <code className="secret-display">{setup.secret}</code>
                 </details>
               </div>
@@ -264,12 +263,12 @@ function MfaReauthModal({
                     margin: 0,
                   }}
                 >
-                  Kode Authenticator (6 digit) atau Recovery Code
+                  Authenticator or Recovery Code
                   <Input
                     id="mfa-popup-code"
                     autoComplete="one-time-code"
                     inputMode="numeric"
-                    placeholder="Contoh: 123456"
+                    placeholder="123456"
                     required
                     autoFocus
                     value={code}
@@ -283,10 +282,10 @@ function MfaReauthModal({
                     disabled={busy}
                     onClick={onCancel}
                   >
-                    Batal
+                    Cancel
                   </Button>
                   <Button busy={busy}>
-                    Verifikasi & Lanjutkan <ArrowRight size={15} />
+                    Verify <ArrowRight size={15} />
                   </Button>
                 </div>
               </form>
@@ -311,7 +310,7 @@ export function Protected({
     return (
       <div className="center-screen">
         <Brand />
-        <p>Membuka workspace…</p>
+        <p>Loading…</p>
       </div>
     );
   if (!user)
@@ -329,7 +328,7 @@ export function Protected({
           error={
             new ApiError(
               "ADMIN_FORBIDDEN",
-              "Role kamu tidak memiliki akses Admin Console.",
+              "Your role does not have Admin Console access.",
               403,
             )
           }
@@ -402,16 +401,8 @@ export function LoginPage({
       <aside className="login-story">
         <Brand />
         <div className="login-story-body">
-          <span className="eyebrow">RUANG KERJA SALES</span>
-          <h1>
-            Hubungan yang baik.
-            <br />
-            Kolaborasi yang berarti.
-          </h1>
-          <p>
-            Jaga setiap percakapan, rencanakan langkah berikutnya, dan bawa
-            peluang menjadi dampak.
-          </p>
+          <span className="eyebrow">SALES OPERATIONS</span>
+          <h1>CRM Sales LH</h1>
           <div className="login-flow">
             <span>
               <i />
@@ -430,7 +421,7 @@ export function LoginPage({
           </div>
         </div>
         <div className="login-foot">
-          <span className="dot" /> Satu alur. Seluruh tim.
+          <span className="dot" /> Internal Workspace
         </div>
       </aside>
       <main className="login-main">
@@ -439,41 +430,38 @@ export function LoginPage({
             {admin ? <ShieldCheck size={26} /> : <LockKeyhole size={26} />}
           </div>
           <span className="eyebrow">
-            {admin ? "ADMIN CONSOLE" : "SELAMAT DATANG"}
+            {admin ? "ADMIN CONSOLE" : intern ? "INTERN PORTAL" : "WORKSPACE"}
           </span>
           <h2>
             {admin
-              ? "Masuk ke Admin Console"
+              ? "Admin Sign In"
               : intern
-                ? "Masuk sebagai magang"
-                : "Masuk ke workspace"}
+                ? "Intern Sign In"
+                : "Sign in"}
           </h2>
+          {admin && (
+            <p>Lead, Analyst, and Manager roles. MFA required.</p>
+          )}
           {intern && (
             <p className="login-subtitle">
-              Gunakan akun yang diberikan pembimbing. Akses berakhir otomatis
-              sesuai masa magang.
+              Scoped to assigned records until internship end date.
             </p>
           )}
-          <p>
-            {admin
-              ? "Untuk Lead, Analyst, dan Manager. Verifikasi dua langkah diperlukan."
-              : "Gunakan akun tim untuk melanjutkan pekerjaanmu."}
-          </p>
           {config.data?.databaseReady === false && (
             <div className="callout warning">
-              Koneksi database belum tersedia. Hubungi pengelola workspace.
+              Database connection unavailable. Contact an administrator.
             </div>
           )}
           <form noValidate onSubmit={submit}>
             <FormError error={error} />
-            <label htmlFor="identifier">Username atau email</label>
+            <label htmlFor="identifier">Username or Email</label>
             <Input
               id="identifier"
               autoComplete="username"
               required
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Username akun tim"
+              placeholder="Username or email"
             />
             <label htmlFor="password">Password</label>
             <div className="password-input">
@@ -487,41 +475,36 @@ export function LoginPage({
               />
               <button
                 type="button"
-                aria-label={
-                  visible ? "Sembunyikan password" : "Tampilkan password"
-                }
+                aria-label={visible ? "Hide password" : "Show password"}
                 onClick={() => setVisible(!visible)}
               >
                 {visible ? <EyeOff size={18} /> : <Eye size={18} />}
               </button>
             </div>
             <Link className="forgot-link" to="/forgot-password">
-              Lupa password?
+              Forgot password?
             </Link>
             <Button type="submit" busy={busy}>
-              Masuk {admin ? "sebagai admin" : ""}
+              Sign in {admin ? "to Admin" : ""}
               <ArrowRight size={17} />
             </Button>
           </form>
           <div className="login-other">
             <Link to={admin ? "/login" : "/admin/login"}>
-              {admin ? "Kembali ke login user" : "Masuk ke Admin Console"}{" "}
-              <ArrowUp />
+              {admin ? "User sign in" : "Admin Console"} <ArrowUp />
             </Link>
             {!admin && (
               <Link to={intern ? "/login" : "/intern/login"}>
-                {intern ? "Login anggota tetap" : "Login magang"}{" "}
+                {intern ? "Staff sign in" : "Intern sign in"}{" "}
                 <ArrowRight size={13} />
               </Link>
             )}
           </div>
           <p className="login-security">
-            <ShieldCheck size={14} /> Akses sesuai peran. Aktivitas tercatat.
+            <ShieldCheck size={14} /> Role-based access · Audit logged
           </p>
         </div>
-        <small className="login-copyright">
-          CRM Sales LH · Workspace internal
-        </small>
+        <small className="login-copyright">CRM Sales LH</small>
       </main>
     </div>
   );
@@ -540,13 +523,13 @@ export function ActivationPage() {
   async function save(e: React.FormEvent) {
     e.preventDefault();
     if (p !== confirm) {
-      setError(new Error("Konfirmasi password belum cocok."));
+      setError(new Error("Passwords do not match."));
       return;
     }
     setBusy(true);
     try {
       await post("/api/auth/activate", { token, password: p });
-      toast("Password berhasil disimpan. Silakan masuk.");
+      toast("Password saved. Please sign in.");
       navigate("/login", { replace: true });
     } catch (e) {
       setError(e);
@@ -558,11 +541,11 @@ export function ActivationPage() {
     <div className="center-screen auth-small">
       <Brand />
       <div className="panel">
-        <h1>Siapkan password akunmu</h1>
-        <p>Gunakan minimal 12 karakter. Tautan hanya dapat dipakai sekali.</p>
+        <h1>Set Password</h1>
+        <p>Minimum 12 characters. Single-use link.</p>
         <form noValidate onSubmit={save}>
           <FormError error={error} />
-          <label htmlFor="new-password">Password baru</label>
+          <label htmlFor="new-password">New Password</label>
           <Input
             id="new-password"
             type="password"
@@ -573,7 +556,7 @@ export function ActivationPage() {
             value={p}
             onChange={(e) => setP(e.target.value)}
           />
-          <label htmlFor="confirm-password">Konfirmasi password</label>
+          <label htmlFor="confirm-password">Confirm Password</label>
           <Input
             id="confirm-password"
             type="password"
@@ -583,11 +566,11 @@ export function ActivationPage() {
             onChange={(e) => setConfirm(e.target.value)}
           />
           <Button busy={busy}>
-            Aktifkan password <Check size={16} />
+            Save Password <Check size={16} />
           </Button>
         </form>
       </div>
-      <Link to="/login">Kembali ke login</Link>
+      <Link to="/login">Back to sign in</Link>
     </div>
   );
 }
@@ -597,17 +580,13 @@ export function ForgotPassword() {
       <Brand />
       <div className="panel">
         <LockKeyhole size={28} />
-        <h1>Butuh reset password?</h1>
+        <h1>Reset Password</h1>
         <p>
-          Hubungi Lead, Analyst, atau Manager workspace. Mereka dapat
-          menerbitkan tautan reset sekali pakai dari Users & Teams.
-        </p>
-        <p className="muted">
-          Pengiriman email otomatis belum dikonfigurasi. Jangan membagikan
-          password atau kode authenticator.
+          Contact a Lead, Analyst, or Manager to issue a one-time reset link
+          from Users & Teams.
         </p>
         <Link className="button" to="/login">
-          <ArrowLeft size={16} /> Kembali ke login
+          <ArrowLeft size={16} /> Back to sign in
         </Link>
       </div>
     </div>
@@ -659,18 +638,15 @@ export function MfaPage() {
         </div>
         <h1>
           {codes.length
-            ? "Simpan recovery codes"
+            ? "Save Recovery Codes"
             : user?.mfaEnabled
-              ? "Verifikasi dua langkah"
-              : "Siapkan authenticator"}
+              ? "Two-Factor Verification"
+              : "Set Up Authenticator"}
         </h1>
         <FormError error={error} />
         {codes.length ? (
           <>
-            <p>
-              Simpan kode ini di tempat aman. Setiap kode hanya dapat digunakan
-              sekali dan tidak akan ditampilkan lagi.
-            </p>
+            <p>Each recovery code can only be used once.</p>
             <div className="recovery-codes">
               {codes.map((c) => (
                 <code key={c}>{c}</code>
@@ -681,33 +657,30 @@ export function MfaPage() {
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(codes.join("\n"));
-                  toast("Recovery codes disalin.");
+                  toast("Recovery codes copied.");
                 } catch {
-                  toast(
-                    "Tidak dapat menyalin. Salin recovery codes secara manual.",
-                    true,
-                  );
+                  toast("Copy recovery codes manually.", true);
                 }
               }}
             >
-              <Copy size={16} /> Salin kode
+              <Copy size={16} /> Copy codes
             </Button>
             <Button
               onClick={() => navigate("/admin/overview", { replace: true })}
             >
-              Sudah disimpan <ArrowRight size={16} />
+              Continue <ArrowRight size={16} />
             </Button>
           </>
         ) : (
           <>
             <p>
               {user?.mfaEnabled
-                ? "Masukkan kode dari aplikasi authenticator, atau gunakan recovery code."
-                : "Aktifkan verifikasi dua langkah untuk mengakses Pengaturan dan Admin Console."}
+                ? "Enter your authenticator or recovery code."
+                : "Enable MFA to access Admin Console."}
             </p>
             {!user?.mfaEnabled && !setup && (
               <Button onClick={start} busy={busy}>
-                Siapkan authenticator
+                Set up authenticator
               </Button>
             )}
             {setup && (
@@ -715,17 +688,17 @@ export function MfaPage() {
                 <img
                   className="qr-code"
                   src={setup.qr}
-                  alt="QR setup authenticator CRM Sales LH"
+                  alt="Authenticator setup QR code"
                 />
                 <details>
-                  <summary>Masukkan kunci secara manual</summary>
+                  <summary>Enter setup key manually</summary>
                   <code className="secret-display">{setup.secret}</code>
                 </details>
               </>
             )}
             {(setup || user?.mfaEnabled) && (
               <form noValidate onSubmit={verify}>
-                <label htmlFor="mfa-code">Kode authenticator / recovery</label>
+                <label htmlFor="mfa-code">Authenticator / Recovery Code</label>
                 <Input
                   id="mfa-code"
                   autoComplete="one-time-code"
@@ -735,14 +708,14 @@ export function MfaPage() {
                   onChange={(e) => setCode(e.target.value.trim())}
                 />
                 <Button busy={busy}>
-                  Verifikasi <ArrowRight size={16} />
+                  Verify <ArrowRight size={16} />
                 </Button>
               </form>
             )}
           </>
         )}
       </div>
-      <Link to="/">Kembali ke workspace</Link>
+      <Link to="/">Back to workspace</Link>
     </div>
   );
 }

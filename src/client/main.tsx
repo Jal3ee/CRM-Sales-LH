@@ -113,9 +113,8 @@ class ErrorBoundary extends React.Component<
     return this.state.error ? (
       <div className="center-screen">
         <Brand />
-        <h1>Halaman belum dapat dibuka</h1>
-        <p>Halaman belum dapat dibuka. Muat ulang untuk mencoba kembali.</p>
-        <Button onClick={() => window.location.reload()}>Muat ulang</Button>
+        <h1>Something went wrong</h1>
+        <Button onClick={() => window.location.reload()}>Reload</Button>
       </div>
     ) : (
       this.props.children
@@ -280,9 +279,9 @@ function Shell() {
       : current?.label ||
         (
           {
-            "/": "Beranda",
-            "/reports": "Laporan",
-            "/profile/security": "Keamanan akun",
+            "/": "Dashboard",
+            "/reports": "Reports",
+            "/profile/security": "Account Security",
           } as Record<string, string>
         )[location.pathname] ||
         "Workspace";
@@ -317,12 +316,12 @@ function Shell() {
   return (
     <div className={`app-layout ${collapsed ? "sidebar-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
-        Lewati ke konten utama
+        Skip to main content
       </a>
       {menu && (
         <button
           className="nav-scrim"
-          aria-label="Tutup navigasi"
+          aria-label="Close navigation"
           onClick={() => setMenu(false)}
         />
       )}
@@ -335,7 +334,7 @@ function Shell() {
           <button
             id="hide-sidebar"
             className="icon-button sidebar-hide"
-            aria-label="Sembunyikan sidebar"
+            aria-label="Hide sidebar"
             aria-controls="workspace-sidebar"
             aria-expanded
             onClick={() => toggleSidebar(true)}
@@ -347,12 +346,12 @@ function Shell() {
             SALES WORKSPACE <span>2026</span>
           </span>
         </div>
-        <nav aria-label="Navigasi utama">
+        <nav aria-label="Primary navigation">
           <NavLink end to="/" className="nav-link">
             <Icons.LayoutDashboard size={18} />
-            <span>Beranda</span>
+            <span>Dashboard</span>
           </NavLink>
-          {["AKUISISI", "PIPELINE", "KOLABORASI", "DEAL & OPERASI"].map(
+          {["ACQUISITION", "PIPELINE", "COLLABORATION", "DEALS & FINANCE"].map(
             (group) => (
               <div className="nav-group" key={group}>
                 <span className="nav-group-label">{group}</span>
@@ -377,22 +376,22 @@ function Shell() {
             ),
           )}
           <div className="nav-group">
-            <span className="nav-group-label">INSIGHT</span>
+            <span className="nav-group-label">INSIGHTS</span>
             <NavLink to="/reports" className="nav-link">
               <Icons.ChartNoAxesCombined size={18} />
-              <span>Laporan</span>
+              <span>Reports</span>
             </NavLink>
           </div>
           {canAdmin(user!.role) && (
             <div className="nav-group">
-              <span className="nav-group-label">KELOLA WORKSPACE</span>
+              <span className="nav-group-label">ADMINISTRATION</span>
               <NavLink to="/admin/overview" className="nav-link">
                 <Icons.ShieldCheck size={18} />
                 <span>Admin Console</span>
               </NavLink>
               <NavLink to="/admin/configuration" className="nav-link">
                 <Icons.Settings2 size={18} />
-                <span>Pengaturan</span>
+                <span>Settings</span>
               </NavLink>
               <NavLink to="/admin/users" className="nav-link">
                 <Icons.Users size={18} />
@@ -404,24 +403,24 @@ function Shell() {
               </NavLink>
               <NavLink to="/admin/usage" className="nav-link">
                 <Icons.Clock size={18} />
-                <span>Durasi Aktif & QoL</span>
+                <span>Usage</span>
               </NavLink>
             </div>
           )}
         </nav>
         <div className="sidebar-bottom">
           <span className="drive-sidebar">
-            <Icons.Cloud size={16} /> Google Drive storage
+            <Icons.Cloud size={16} /> Google Drive
           </span>
           <div className="sidebar-user">
             <Avatar name={user!.name} />
             <span>
               <strong>{user!.name}</strong>
-              <small>{user!.role} · Workspace internal</small>
+              <small>{user!.role}</small>
             </span>
             <button
               className="icon-button"
-              aria-label="Menu akun"
+              aria-label="Account menu"
               onClick={() => setProfile(!profile)}
             >
               <Icons.ChevronsUpDown size={16} />
@@ -436,7 +435,7 @@ function Shell() {
               <button
                 id="show-sidebar"
                 className="icon-button sidebar-show"
-                aria-label="Tampilkan sidebar"
+                aria-label="Show sidebar"
                 aria-controls="workspace-sidebar"
                 aria-expanded={false}
                 onClick={() => toggleSidebar(false)}
@@ -446,7 +445,7 @@ function Shell() {
             )}
             <button
               className="icon-button mobile-menu"
-              aria-label="Buka navigasi"
+              aria-label="Open navigation"
               onClick={() => setMenu(!menu)}
             >
               <Icons.Menu size={20} />
@@ -458,14 +457,14 @@ function Shell() {
           <div className="topbar-actions">
             <button className="top-search" onClick={() => setSearch(true)}>
               <Icons.Search size={16} />
-              <span>Cari apa saja…</span>
+              <span>Search…</span>
               <kbd>⌘ K</kbd>
             </button>
             <span className="topbar-separator" />
             <button
               className="icon-button"
-              aria-label="Ganti tema"
-              title="Ganti tema"
+              aria-label="Toggle theme"
+              title="Toggle theme"
               onClick={() =>
                 changeTheme(
                   theme === "light"
@@ -486,7 +485,7 @@ function Shell() {
             </button>
             <button
               className="icon-button notification-trigger"
-              aria-label={`Notifikasi, ${count} belum dibaca`}
+              aria-label={`Notifications, ${count} unread`}
               aria-expanded={notifications}
               onClick={() => {
                 setNotifications(!notifications);
@@ -502,7 +501,7 @@ function Shell() {
                 setProfile(!profile);
                 setNotifications(false);
               }}
-              aria-label="Menu profil"
+              aria-label="Profile menu"
             >
               <Avatar name={user!.name} small />
             </button>
@@ -510,7 +509,7 @@ function Shell() {
           {notifications && (
             <div className="notification-panel panel">
               <h3>
-                Notifikasi <Badge>{count} baru</Badge>
+                Notifications <Badge>{count} new</Badge>
               </h3>
               {inbox.isPending ? (
                 <Skeleton rows={3} />
@@ -518,8 +517,8 @@ function Shell() {
                 <ErrorPanel error={inbox.error} retry={() => inbox.refetch()} />
               ) : !inbox.data.items.length ? (
                 <EmptyState
-                  title="Semua tenang"
-                  description="Assignment dan pembaruan pekerjaan akan muncul di sini."
+                  title="No notifications"
+                  description="Assignments and updates appear here."
                 />
               ) : (
                 inbox.data.items.map((n: any) => (
@@ -543,7 +542,7 @@ function Shell() {
                 @{(user as any).username} · {user!.role}
               </small>
               <Link to="/profile/security" onClick={() => setProfile(false)}>
-                <Icons.LockKeyhole size={16} /> Keamanan akun
+                <Icons.LockKeyhole size={16} /> Account Security
               </Link>
               <div className="theme-selector">
                 {[
@@ -554,7 +553,7 @@ function Shell() {
                   <button
                     key={v}
                     className={theme === v ? "active" : ""}
-                    aria-label={`Tema ${v}`}
+                    aria-label={`Theme: ${v}`}
                     onClick={() => changeTheme(v)}
                   >
                     <Icon size={16} />
@@ -562,21 +561,20 @@ function Shell() {
                 ))}
               </div>
               <button onClick={logout}>
-                <Icons.LogOut size={16} /> Keluar
+                <Icons.LogOut size={16} /> Sign out
               </button>
             </div>
           )}
         </header>
         {!online && (
           <div className="offline-banner" role="status">
-            <Icons.WifiOff size={16} /> Koneksi terputus. Perubahan belum
-            tersimpan.
+            <Icons.WifiOff size={16} /> Offline. Changes are not saved.
           </div>
         )}
         <main id="main-content" tabIndex={-1}>
           {user?.accountType === "intern" && (
             <div className="intern-banner" role="status">
-              Akun magang · akses terbatas pada data sendiri · berakhir{" "}
+              Intern account · own records only · expires{" "}
               {date(user.accessExpiresAt, true)}
             </div>
           )}
@@ -584,7 +582,7 @@ function Shell() {
         </main>
         <footer className="app-footer">
           <span>CRM Sales LH</span>
-          <span>Asia/Makassar · Data & aktivitas terhubung</span>
+          <span>Asia/Makassar</span>
         </footer>
       </div>
       {search && <GlobalSearch close={() => setSearch(false)} />}
@@ -599,10 +597,10 @@ function Dashboard() {
     queryKey: ["dashboard"],
     queryFn: () => api("/api/v1/dashboard"),
   });
-  const dateText = new Intl.DateTimeFormat("id-ID", {
-    weekday: "long",
+  const dateText = new Intl.DateTimeFormat("en-GB", {
+    weekday: "short",
     day: "numeric",
-    month: "long",
+    month: "short",
     year: "numeric",
     timeZone: "Asia/Makassar",
   }).format(new Date());
@@ -611,12 +609,8 @@ function Dashboard() {
     <div className="page dashboard-page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">RUANG KERJA TIM</span>
-          <h1>
-            Selamat datang, {user?.name.split(" ")[0]}
-            <span className="greeting-dot">.</span>
-          </h1>
-          <p>Setiap hubungan punya langkah berikutnya. Mulai dari sini.</p>
+          <span className="eyebrow">OVERVIEW</span>
+          <h1>Dashboard</h1>
         </div>
         <div className="date-label">
           <Icons.CalendarDays size={16} />
@@ -633,34 +627,34 @@ function Dashboard() {
             <Stat
               icon={Icons.Building2}
               value={summary.counts.leads || 0}
-              label="Seluruh lead"
-              note="Direktori hubungan tim"
+              label="All Leads"
+              note="Active accounts"
             />
             <Stat
               icon={Icons.Kanban}
               value={summary.counts.potential || 0}
               label="Potential"
-              note="Peluang terhubung"
+              note="Open opportunities"
             />
             <Stat
               icon={Icons.BadgeCheck}
               value={money(summary.wonValue)}
-              label="Nilai kesepakatan"
-              note={`${summary.counts.deals || 0} deal tercatat`}
+              label="Won Value"
+              note={`${summary.counts.deals || 0} deals`}
             />
             {summary.receivables !== null ? (
               <Stat
                 icon={Icons.Wallet}
                 value={money(summary.receivables)}
-                label="Saldo piutang"
-                note="Tagihan terbit, setelah pembayaran"
+                label="Receivables"
+                note="Outstanding balance"
               />
             ) : (
               <Stat
                 icon={Icons.Files}
                 value={summary.counts.documents || 0}
-                label="Request dokumen"
-                note="Kolaborasi bersama tim"
+                label="Document Requests"
+                note="Active requests"
               />
             )}
           </div>
@@ -669,21 +663,21 @@ function Dashboard() {
               <div className="section-heading">
                 <div>
                   <span className="section-kicker">
-                    <span className="live-dot" /> PRIORITAS TIM
+                    <span className="live-dot" /> ACTION QUEUE
                   </span>
-                  <h2>Langkah berikutnya</h2>
+                  <h2>Next Actions</h2>
                 </div>
                 <Link to="/tracking">
-                  Lihat tracking <Icons.ArrowUpRight size={14} />
+                  Leads Tracking <Icons.ArrowUpRight size={14} />
                 </Link>
               </div>
               {summary.pending.length === 0 ? (
                 <EmptyState
-                  title="Ruang untuk peluang baru"
-                  description="Belum ada tindak lanjut. Tambahkan lead pertama, lalu kembangkan menjadi Potential."
+                  title="No pending actions"
+                  description="Add a lead or log a follow-up to get started."
                   action={
                     <Button onClick={() => navigate("/leads")}>
-                      <Icons.Plus size={16} /> Buka All Leads
+                      <Icons.Plus size={16} /> Open All Leads
                     </Button>
                   }
                 />
@@ -716,20 +710,12 @@ function Dashboard() {
             </section>
             <section className="panel team-activity">
               <div className="section-heading">
-                <h2>Aktivitas terbaru</h2>
+                <h2>Recent Activity</h2>
                 <Icons.Activity size={18} />
               </div>
               {!summary.recent.length ? (
                 <div className="quiet-state">
-                  <span className="activity-art">
-                    <Icons.Sprout size={40} strokeWidth={1.2} />
-                  </span>
-                  <p>
-                    Awal yang baik dimulai
-                    <br />
-                    dari satu percakapan.
-                  </p>
-                  <small>Aktivitas tim akan tampil di sini.</small>
+                  <small>No recent activity.</small>
                 </div>
               ) : (
                 <div className="timeline">
@@ -745,7 +731,7 @@ function Dashboard() {
                       <div>
                         <strong>{e.summary}</strong>
                         <p>
-                          {e.actor_name || "Sistem"} · {e.code}
+                          {e.actor_name || "System"} · {e.code}
                         </p>
                         <small>{date(e.created_at, true)}</small>
                       </div>
@@ -757,10 +743,7 @@ function Dashboard() {
             <section className="panel pipeline-summary">
               <div className="section-heading">
                 <div>
-                  <h2>Alur kerja, satu sumber data</h2>
-                  <p>
-                    Dari akuisisi hingga kesepakatan, semuanya tetap terhubung.
-                  </p>
+                  <h2>Pipeline Overview</h2>
                 </div>
                 <Icons.GitBranch size={21} />
               </div>
@@ -768,8 +751,8 @@ function Dashboard() {
                 {[
                   ["leads", "All Leads", Icons.Building2],
                   ["potential", "Potential", Icons.Kanban],
-                  ["documents", "Dokumen", Icons.Files],
-                  ["deals", "Sales Deal", Icons.BadgeCheck],
+                  ["documents", "Documents", Icons.Files],
+                  ["deals", "Sales Deals", Icons.BadgeCheck],
                 ].map(([key, label, Icon]: any, i) => (
                   <React.Fragment key={key}>
                     {i > 0 && (
@@ -788,7 +771,7 @@ function Dashboard() {
             </section>
             <section className="panel storage-summary">
               <div className="section-heading">
-                <h2>Penyimpanan workspace</h2>
+                <h2>Storage</h2>
                 <Icons.Cloud size={21} />
               </div>
               <div className="storage-detail">
@@ -797,17 +780,14 @@ function Dashboard() {
                 </span>
                 <div>
                   <strong>Google Drive</strong>
-                  <p>Dokumen, deck, bukti, dan ekspor.</p>
                   <Badge tone={summary.drive.connected ? "success" : "warning"}>
-                    {summary.drive.connected
-                      ? "Terhubung"
-                      : "Menunggu koneksi OAuth aplikasi"}
+                    {summary.drive.connected ? "Connected" : "Not connected"}
                   </Badge>
                 </div>
               </div>
               {canAdmin(user!.role) && (
                 <Link className="text-link" to="/admin/configuration">
-                  Kelola integrasi <Icons.ArrowUpRight size={14} />
+                  Manage integration <Icons.ArrowUpRight size={14} />
                 </Link>
               )}
             </section>
@@ -827,30 +807,28 @@ function GlobalSearch({ close }: { close: () => void }) {
     enabled: q.trim().length >= 2,
   });
   return (
-    <Modal title="Cari di workspace" onClose={close}>
+    <Modal title="Search" onClose={close}>
       <div className="global-search">
         <div className="search-field">
           <Icons.Search size={20} />
           <Input
-            aria-label="Pencarian global"
+            aria-label="Global search"
             autoFocus
-            placeholder="Perusahaan, proyek, atau kode…"
+            placeholder="Company, project, or code…"
             value={value}
             onChange={(e) => setValue(e.target.value)}
           />
         </div>
         {q.length < 2 ? (
-          <p className="muted">
-            Ketik minimal 2 karakter. Hasil mengikuti hak aksesmu.
-          </p>
+          <p className="muted">Enter at least 2 characters.</p>
         ) : result.isPending ? (
           <Skeleton rows={3} />
         ) : result.error ? (
           <ErrorPanel error={result.error} />
         ) : !result.data.items.length ? (
           <EmptyState
-            title="Belum ditemukan"
-            description="Coba nama perusahaan atau kode proyek yang lain."
+            title="No results"
+            description="Try a different company name or record code."
           />
         ) : (
           <div className="search-results">
@@ -892,7 +870,7 @@ function SecurityPage() {
     try {
       await post("/api/auth/password", { currentPassword, password });
       clearSession(client);
-      toast("Password diperbarui. Masuk kembali untuk melanjutkan.");
+      toast("Password updated. Please sign in again.");
       navigate("/login");
     } catch (e) {
       setError(e);
@@ -904,20 +882,17 @@ function SecurityPage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">PROFIL</span>
-          <h1>Keamanan akun</h1>
-          <p>Pengaturan keamanan untuk akunmu sendiri.</p>
+          <span className="eyebrow">PROFILE</span>
+          <h1>Account Security</h1>
         </div>
       </div>
       <section className="panel security-form">
-        <h2>Ganti password</h2>
-        <p className="muted">
-          Semua sesi akan dicabut setelah password diganti.
-        </p>
+        <h2>Change Password</h2>
+        <p className="muted">Active sessions will be signed out.</p>
         <form noValidate onSubmit={save}>
           {!!error && <ErrorPanel error={error} />}
           <label>
-            Password saat ini
+            Current Password
             <Input
               type="password"
               autoComplete="current-password"
@@ -927,7 +902,7 @@ function SecurityPage() {
             />
           </label>
           <label>
-            Password baru
+            New Password
             <Input
               type="password"
               autoComplete="new-password"
@@ -938,20 +913,18 @@ function SecurityPage() {
               onChange={(e) => setPassword(e.target.value)}
             />
           </label>
-          <Button busy={busy}>Simpan password</Button>
+          <Button busy={busy}>Save Password</Button>
         </form>
         {canAdmin(user!.role) && (
           <div className="security-mfa">
-            <h3>Verifikasi dua langkah</h3>
+            <h3>Two-Factor Authentication</h3>
             <p>
               {user!.mfaEnabled
-                ? "Authenticator telah diaktifkan."
-                : "Authenticator diperlukan untuk mengakses console."}
+                ? "Authenticator enabled."
+                : "Required for Admin Console access."}
             </p>
             <Link className="button secondary" to="/mfa">
-              {user!.mfaEnabled
-                ? "Verifikasi ulang MFA"
-                : "Setup authenticator"}
+              {user!.mfaEnabled ? "Re-verify MFA" : "Set up MFA"}
             </Link>
           </div>
         )}
@@ -963,11 +936,11 @@ function NotFound() {
   return (
     <div className="page">
       <EmptyState
-        title="Halaman tidak ditemukan"
-        description="Tautan mungkin berubah atau halaman sudah tidak tersedia."
+        title="Page not found"
+        description="The requested page does not exist."
         action={
           <Link className="button" to="/">
-            Kembali ke beranda
+            Back to Dashboard
           </Link>
         }
       />
@@ -987,7 +960,7 @@ function App() {
                     <div
                       className="page"
                       role="status"
-                      aria-label="Memuat halaman"
+                      aria-label="Loading page"
                     >
                       <Skeleton />
                     </div>

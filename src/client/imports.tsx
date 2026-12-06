@@ -46,7 +46,7 @@ export function ImportButton({ module }: { module: string }) {
   return (
     <>
       <Button variant="secondary" onClick={() => setOpen(true)}>
-        <Upload size={15} /> Impor Excel
+        <Upload size={15} /> Import Excel
       </Button>
       {open && <ImportWizard module={module} onClose={() => setOpen(false)} />}
     </>
@@ -79,20 +79,20 @@ function LinkPicker({
   return (
     <div className="import-link">
       <Input
-        aria-label={`Cari relasi baris ${row.row}`}
-        placeholder={`Cari ${getModule(row.linkType!)?.label}…`}
+        aria-label={`Search relation for row ${row.row}`}
+        placeholder={`Search ${getModule(row.linkType!)?.label}…`}
         value={search}
         onChange={(e) => setSearch(e.target.value)}
       />
       <Select
-        aria-label={`Relasi baris ${row.row}`}
+        aria-label={`Relation for row ${row.row}`}
         value={value}
         onChange={(e) => {
           setRemembered(merged.get(e.target.value));
           onChange(e.target.value);
         }}
       >
-        <option value="">Pilih relasi yang benar</option>
+        <option value="">Select linked record</option>
         {[...merged.values()].map((r) => (
           <option key={r.id} value={r.id}>
             {r.code} · {r.title}
@@ -100,9 +100,7 @@ function LinkPicker({
         ))}
       </Select>
       {q.error && (
-        <small className="error-text">
-          Relasi gagal dimuat. Coba ubah pencarian.
-        </small>
+        <small className="error-text">Failed to load records.</small>
       )}
     </div>
   );
@@ -212,7 +210,7 @@ function ImportWizard({
         { method: "POST", body },
       );
       setResult(r);
-      toast(`${r.summary.imported} baris berhasil diimpor.`);
+      toast(`${r.summary.imported} rows imported.`);
       await client.invalidateQueries();
     } catch (e) {
       setError(e);
@@ -228,9 +226,9 @@ function ImportWizard({
       !result &&
       selected.length &&
       !(await confirm({
-        title: "Tutup preview?",
-        message: "Pilihan baris belum disimpan.",
-        confirmLabel: "Tutup preview",
+        title: "Discard preview?",
+        message: "Selected rows have not been imported.",
+        confirmLabel: "Discard",
         danger: true,
       }))
     )
@@ -241,13 +239,12 @@ function ImportWizard({
     <Modal
       wide
       className="import-modal"
-      title={`Impor ${module === "configuration" ? "Configuration" : getModule(module as ModuleKey)?.label}`}
-      description="Excel → preview & review → arsip Google Drive → database"
+      title={`Import ${module === "configuration" ? "Configuration" : getModule(module as ModuleKey)?.label}`}
       onClose={close}
     >
       <div className="import-wizard">
-        <div className="import-steps" aria-label="Tahap impor">
-          {["Pilih file", "Tinjau data", "Selesai"].map((s, i) => (
+        <div className="import-steps" aria-label="Import steps">
+          {["Select File", "Review Rows", "Done"].map((s, i) => (
             <span
               key={s}
               className={(result ? 2 : preview ? 1 : 0) === i ? "active" : ""}
@@ -262,35 +259,31 @@ function ImportWizard({
             variant={tab === "import" ? "" : "secondary"}
             onClick={() => setTab("import")}
           >
-            Impor
+            Import
           </Button>
           <Button
             variant={tab === "history" ? "" : "secondary"}
             onClick={() => setTab("history")}
           >
-            <History size={15} /> Riwayat
+            <History size={15} /> History
           </Button>
           {module === "configuration" && (
             <Button
               variant={tab === "catalog" ? "" : "secondary"}
               onClick={() => setTab("catalog")}
             >
-              Katalog legacy ({catalog.data?.items.length || 0})
+              Legacy Catalog ({catalog.data?.items.length || 0})
             </Button>
           )}
         </div>
         <FormError error={error} />
         {tab === "history" ? (
           <>
-            <p className="muted">
-              30 batch terakhir milik akun ini. Sumber asli dan laporan review
-              disimpan di Drive.
-            </p>
             <FormError error={history.error} />
             {history.isPending ? (
-              <p role="status">Memuat riwayat…</p>
+              <p role="status">Loading history…</p>
             ) : !history.data?.items.length ? (
-              <p>Belum ada riwayat impor.</p>
+              <p>No import history.</p>
             ) : (
               <div className="import-history">
                 {history.data.items.map((b: any) => (
@@ -298,25 +291,25 @@ function ImportWizard({
                     <strong>{b.filename}</strong>
                     <small>
                       {date(b.created_at)} · {b.sheet} ·{" "}
-                      {b.status === "committed" ? "Selesai" : "Preview"}
+                      {b.status === "committed" ? "Committed" : "Preview"}
                     </small>
                     <span>
-                      {b.summary.imported ?? b.summary.rows ?? 0} baris{" "}
-                      {b.status === "committed" ? "diimpor" : "ditinjau"}
+                      {b.summary.imported ?? b.summary.rows ?? 0} rows{" "}
+                      {b.status === "committed" ? "imported" : "previewed"}
                     </span>
                     <div>
                       {b.archive_file_id && (
                         <a
                           href={`/api/v1/drive/files/${b.archive_file_id}/download`}
                         >
-                          File sumber
+                          Source file
                         </a>
                       )}
                       {b.report_file_id && (
                         <a
                           href={`/api/v1/drive/files/${b.report_file_id}/download`}
                         >
-                          Laporan review
+                          Review report
                         </a>
                       )}
                     </div>
@@ -327,11 +320,9 @@ function ImportWizard({
           </>
         ) : tab === "catalog" ? (
           <>
-            <p>
-              Katalog hasil Configuration disimpan terpisah sebagai referensi
-              legacy. Person dan Closer tidak membuat akun atau memberi akses
-              login. Aturan akses, status pipeline, dan konfigurasi aktif tetap
-              diatur melalui pengaturan berversi.
+            <p className="muted small">
+              Reference-only legacy values; does not create user accounts or
+              override active settings.
             </p>
             <FormError error={catalog.error} />
             <div className="import-catalog">
@@ -346,32 +337,27 @@ function ImportWizard({
         ) : result ? (
           <div className="import-complete" role="status">
             <CheckCircle2 size={48} />
-            <h2>Impor selesai.</h2>
+            <h2>Import Complete</h2>
             <p>
-              {result.summary.imported} baris disimpan,{" "}
-              {result.summary.duplicates} baris sudah pernah diimpor,{" "}
-              {result.summary.notSelected} baris tidak dipilih.
-            </p>
-            <p className="muted">
-              File sumber dan keputusan review sudah diarsipkan di Google Drive.
-              Semua perubahan tercatat di log.
+              {result.summary.imported} imported · {result.summary.duplicates}{" "}
+              duplicates · {result.summary.notSelected} skipped.
             </p>
             <div className="table-tools">
               <a
                 className="button secondary"
                 href={`/api/v1/drive/files/${result.archiveFileId}/download`}
               >
-                File sumber
+                Source file
               </a>
               {result.reportFileId && (
                 <a
                   className="button secondary"
                   href={`/api/v1/drive/files/${result.reportFileId}/download`}
                 >
-                  Laporan review
+                  Review report
                 </a>
               )}
-              <Button onClick={onClose}>Selesai</Button>
+              <Button onClick={onClose}>Done</Button>
             </div>
           </div>
         ) : !preview ? (
@@ -380,23 +366,18 @@ function ImportWizard({
               <FileSpreadsheet size={28} />
               <div>
                 <strong>{profile.sheet}</strong>
-                <p>
-                  Header sampai baris {profile.headerRow}.{" "}
-                  {module === "configuration"
-                    ? "Setiap kolom adalah daftar tersendiri."
-                    : "Urutan dan judul kolom mengikuti file Excel asli."}
-                </p>
+                <p>Header row {profile.headerRow}</p>
                 <small>{profile.file}</small>
               </div>
             </div>
             <label className="import-upload">
               <Upload size={26} />
-              <strong>Pilih file Excel</strong>
-              <span>.xlsx · maksimal 10 MB · tanpa password</span>
+              <strong>Choose Excel file</strong>
+              <span>.xlsx · max 10 MB</span>
               <Input
                 type="file"
                 accept=".xlsx"
-                aria-label="File Excel untuk impor"
+                aria-label="Excel file to import"
                 disabled={!!busy}
                 onChange={(e) => {
                   setFile(e.target.files?.[0] || null);
@@ -409,21 +390,16 @@ function ImportWizard({
                 </b>
               )}
             </label>
-            <p className="muted small">
-              Formula dibaca dari nilai cache tanpa dijalankan. Baris template
-              kosong dilewati; data tanpa identitas ditandai untuk diperiksa.
-              File asli tidak diubah.
-            </p>
             <div className="form-actions">
               <Button variant="secondary" onClick={close}>
-                Batal
+                Cancel
               </Button>
               <Button
                 disabled={!file}
                 busy={busy === "preview"}
                 onClick={analyze}
               >
-                Preview data <ArrowRight size={16} />
+                Preview <ArrowRight size={16} />
               </Button>
             </div>
           </>
@@ -432,39 +408,33 @@ function ImportWizard({
             <div className="import-summary">
               <div>
                 <strong>{rows.length}</strong>
-                <span>Baris bisnis</span>
+                <span>Rows</span>
               </div>
               <div>
                 <strong>{preview.skipped}</strong>
-                <span>Template dilewati</span>
+                <span>Skipped</span>
               </div>
               <div>
                 <strong>{preview.summary.errors}</strong>
-                <span>Perlu perbaikan</span>
+                <span>Errors</span>
               </div>
               <div>
                 <strong>{selected.length}</strong>
-                <span>Dipilih</span>
+                <span>Selected</span>
               </div>
             </div>
             <div className="import-notice">
               <AlertTriangle size={18} />
               <span>
                 {module === "receivables"
-                  ? "Piutang diimpor sebagai saldo awal historis. Pembayaran, pajak, dan invoice tidak dibuat otomatis."
+                  ? "Imported as opening balances; payments and taxes are not auto-generated."
                   : module === "configuration"
-                    ? "Katalog legacy ditambahkan tanpa menimpa konfigurasi aktif atau membuat akun login."
-                    : "Setiap baris membuat data baru. Cocokkan relasi dan PIC; nama yang sama tidak digabung otomatis."}{" "}
-                Untuk file revisi, periksa duplikat secara manual.
+                    ? "Appends legacy reference items only."
+                    : "Each selected row creates a new record."}
               </span>
             </div>
             <details>
-              <summary>Format dan kolom yang dibaca · {preview.sheet}</summary>
-              <p className="small muted">
-                Semua nilai kolom, termasuk kolom tambahan, dipertahankan dalam
-                provenance. Status yang belum dipetakan ditandai sebagai legacy
-                review.
-              </p>
+              <summary>Detected columns · {preview.sheet}</summary>
               <div className="import-columns">
                 {Object.entries(preview.columns).map(([col, label]) => (
                   <span key={col}>
@@ -475,9 +445,9 @@ function ImportWizard({
             </details>
             <div className="import-controls">
               <label>
-                Pemilik untuk semua baris
+                Owner for all rows
                 <Select
-                  aria-label="Pemilik seluruh baris"
+                  aria-label="Owner for all rows"
                   value={owner}
                   onChange={(e) => {
                     setOwner(e.target.value);
@@ -519,7 +489,7 @@ function ImportWizard({
                   setAck(false);
                 }}
               >
-                Isi kandidat relasi tunggal
+                Auto-fill single matches
               </Button>
               <Button
                 variant="secondary"
@@ -535,7 +505,7 @@ function ImportWizard({
                   setAck(false);
                 }}
               >
-                Pilih semua yang valid
+                Select all valid
               </Button>
               <Button
                 variant="ghost"
@@ -551,15 +521,15 @@ function ImportWizard({
                   setAck(false);
                 }}
               >
-                Kosongkan pilihan
+                Clear selection
               </Button>
             </div>
             <div className="table-tools">
               <div className="search-field">
                 <Search size={15} />
                 <Input
-                  aria-label="Cari baris impor"
-                  placeholder="Cari nama atau nomor baris…"
+                  aria-label="Search rows"
+                  placeholder="Search title or row #…"
                   value={search}
                   onChange={(e) => {
                     setSearch(e.target.value);
@@ -568,26 +538,26 @@ function ImportWizard({
                 />
               </div>
               <Select
-                aria-label="Filter baris impor"
+                aria-label="Filter rows"
                 value={filter}
                 onChange={(e) => {
                   setFilter(e.target.value);
                   setPage(0);
                 }}
               >
-                <option value="">Semua baris</option>
-                <option value="issues">Ada catatan / error</option>
-                <option value="selected">Dipilih</option>
+                <option value="">All rows</option>
+                <option value="issues">With warnings / errors</option>
+                <option value="selected">Selected</option>
               </Select>
             </div>
             <div className="import-table-wrap">
               <table className="import-table">
                 <thead>
                   <tr>
-                    <th>Pilih</th>
-                    <th>Baris / data</th>
-                    <th>Relasi & pemilik</th>
-                    <th>Validasi</th>
+                    <th>Select</th>
+                    <th>Row / Record</th>
+                    <th>Relation & Owner</th>
+                    <th>Status</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -599,7 +569,7 @@ function ImportWizard({
                       <td>
                         <Input
                           type="checkbox"
-                          aria-label={`Pilih baris ${r.row}`}
+                          aria-label={`Select row ${r.row}`}
                           disabled={!eligible(r, choices[r.row]) || !!busy}
                           checked={choices[r.row]?.enabled || false}
                           onChange={(e) =>
@@ -609,12 +579,12 @@ function ImportWizard({
                       </td>
                       <td>
                         <small>#{r.data.sourceRow || r.row}</small>
-                        <strong>{r.title || "Tanpa identitas"}</strong>
+                        <strong>{r.title || "Untitled"}</strong>
                         <button
                           className="text-button"
                           onClick={() => setDetail(r)}
                         >
-                          Lihat seluruh data
+                          View raw row
                         </button>
                         {r.amount !== null && (
                           <small>
@@ -633,7 +603,7 @@ function ImportWizard({
                           />
                         )}
                         <Select
-                          aria-label={`Pemilik baris ${r.row}`}
+                          aria-label={`Owner for row ${r.row}`}
                           value={choices[r.row]?.ownerId}
                           onChange={(e) =>
                             change(r.row, { ownerId: e.target.value })
@@ -645,17 +615,17 @@ function ImportWizard({
                             </option>
                           ))}
                         </Select>
-                        {r.owner && <small>PIC Excel: {r.owner}</small>}
+                        {r.owner && <small>Sheet PIC: {r.owner}</small>}
                       </td>
                       <td>
                         {r.duplicate ? (
-                          <Badge>Sudah diimpor</Badge>
+                          <Badge>Duplicate</Badge>
                         ) : r.errors.length ? (
-                          <Badge tone="danger">Perbaiki sumber</Badge>
+                          <Badge tone="danger">Fix source</Badge>
                         ) : r.linkType && !choices[r.row]?.linkId ? (
-                          <Badge tone="warning">Pilih relasi</Badge>
+                          <Badge tone="warning">Select relation</Badge>
                         ) : (
-                          <Badge tone="success">Siap direview</Badge>
+                          <Badge tone="success">Ready</Badge>
                         )}
                         {r.errors.map((s) => (
                           <p className="error-text small" key={s}>
@@ -664,7 +634,7 @@ function ImportWizard({
                         ))}
                         {r.issues.length > 0 && (
                           <details>
-                            <summary>{r.issues.length} catatan review</summary>
+                            <summary>{r.issues.length} warnings</summary>
                             {r.issues.map((s) => (
                               <p className="small" key={s}>
                                 {s}
@@ -677,25 +647,25 @@ function ImportWizard({
                   ))}
                 </tbody>
               </table>
-              {!shown.length && <p>Tidak ada baris sesuai filter.</p>}
+              {!shown.length && <p>No matching rows.</p>}
             </div>
             <div className="import-pagination">
               <span>
-                {shown.length} baris · halaman {current + 1}/{pages}
+                {shown.length} rows · page {current + 1}/{pages}
               </span>
               <Button
                 variant="secondary"
                 disabled={current === 0}
                 onClick={() => setPage(current - 1)}
               >
-                Sebelumnya
+                Previous
               </Button>
               <Button
                 variant="secondary"
                 disabled={current >= pages - 1}
                 onClick={() => setPage(current + 1)}
               >
-                Berikutnya
+                Next
               </Button>
             </div>
             <label className="import-ack">
@@ -704,9 +674,7 @@ function ImportWizard({
                 checked={ack}
                 onChange={(e) => setAck(e.target.checked)}
               />
-              Saya sudah memeriksa {selected.length} baris terpilih, PIC, relasi
-              proyek, dan catatan legacy. Baris lain dilewati. Sumber dan
-              laporan akan diarsipkan di Google Drive.
+              Confirm import of {selected.length} selected rows.
             </label>
             <div className="form-actions">
               <Button
@@ -718,7 +686,7 @@ function ImportWizard({
                   setError(null);
                 }}
               >
-                Ganti file
+                Change file
               </Button>
               <Button
                 disabled={!ack || !selected.length}
@@ -726,8 +694,8 @@ function ImportWizard({
                 onClick={commit}
               >
                 {busy === "commit"
-                  ? "Mengarsipkan & menyimpan…"
-                  : `Impor ${selected.length} baris`}
+                  ? "Importing…"
+                  : `Import ${selected.length} rows`}
               </Button>
             </div>
           </>
@@ -735,14 +703,14 @@ function ImportWizard({
         {busy && (
           <p className="small muted" role="status">
             {busy === "preview"
-              ? "Membaca workbook dan memvalidasi baris…"
-              : "Menunggu arsip Google Drive dan transaksi database. Biarkan dialog tetap terbuka."}
+              ? "Validating workbook…"
+              : "Archiving and saving records…"}
           </p>
         )}
       </div>
       {detail && (
         <Modal
-          title={`Data sumber · baris ${detail.data.sourceRow || detail.row}`}
+          title={`Raw data · row ${detail.data.sourceRow || detail.row}`}
           onClose={() => setDetail(null)}
         >
           <dl className="import-raw">
@@ -753,7 +721,7 @@ function ImportWizard({
                 </dt>
                 <dd>
                   {v.formulaCacheMissing
-                    ? "Cache formula tidak tersedia"
+                    ? "Cached formula value unavailable"
                     : String(v.value ?? "")}
                 </dd>
               </div>

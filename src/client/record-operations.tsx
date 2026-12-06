@@ -35,11 +35,11 @@ export function RecordOperation({
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const labels = {
-    edit: r.type === "deals" ? "Amendemen Sales Deal" : "Edit detail",
+    edit: r.type === "deals" ? "Amend Deal" : "Edit Details",
     handover: "Handover Potential",
-    archive: "Arsipkan data",
-    restore: "Pulihkan arsip",
-    void: "Void invoice",
+    archive: "Archive Record",
+    restore: "Restore Record",
+    void: "Void Invoice",
   };
   const editAmount =
     operation === "edit" &&
@@ -71,7 +71,7 @@ export function RecordOperation({
         `/api/v1/record/${r.id}/${operation === "edit" ? "financial-details" : operation}`,
         body,
       );
-      toast("Perubahan tersimpan dan tercatat di riwayat.");
+      toast("Changes saved.");
       onDone();
     } catch (e) {
       setError(e);
@@ -105,11 +105,11 @@ export function RecordOperation({
         <FormError error={error} />
         {["edit", "handover"].includes(operation) && (
           <>
-            {operation === "edit" && field("title", "Nama proyek / subjek")}
+            {operation === "edit" && field("title", "Project / Subject")}
             <label>
-              Pemilik / salesperson
+              Owner / Salesperson
               <Select
-                aria-label="Pemilik baru"
+                aria-label="New owner"
                 value={values.ownerId}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, ownerId: e.target.value }))
@@ -131,15 +131,15 @@ export function RecordOperation({
         )}
         {operation === "edit" && (
           <>
-            {editAmount && field("amount", "Nominal (Rp)")}
+            {editAmount && field("amount", "Amount (Rp)")}
             {(r.type !== "receivables" || r.status === "Draft") &&
-              field("dueOn", "Tanggal target / jatuh tempo", "date")}
+              field("dueOn", "Due / Target Date", "date")}
             {r.type === "receivables" &&
               r.status === "Draft" &&
-              field("invoiceNumber", "Nomor invoice")}
+              field("invoiceNumber", "Invoice Number")}
             {r.type === "deals" && (
               <label>
-                Scope kesepakatan
+                Scope
                 <textarea
                   value={values.scope}
                   onChange={(e) =>
@@ -149,7 +149,7 @@ export function RecordOperation({
               </label>
             )}
             <label>
-              Catatan
+              Notes
               <textarea
                 value={values.notes}
                 onChange={(e) =>
@@ -157,41 +157,17 @@ export function RecordOperation({
                 }
               />
             </label>
-            <p className="muted small">
-              Nilai invoice terbit tidak diedit langsung. Amendemen deal
-              menyimpan nilai sebelum/sesudah dan tidak mengubah snapshot
-              persetujuan awal.
-            </p>
           </>
         )}
-        {operation === "archive" && (
-          <p>
-            Data akan disembunyikan dari daftar aktif. Relasi, berkas dan
-            riwayat tetap tersimpan. Data turunan aktif harus ditangani terlebih
-            dahulu.
-          </p>
-        )}
-        {operation === "restore" && (
-          <p>
-            Data akan kembali terlihat di daftar aktif; status bisnis dan
-            riwayat sebelumnya tetap dipertahankan.
-          </p>
-        )}
-        {operation === "void" && (
-          <p>
-            Invoice akan dibatalkan dan dikeluarkan dari outstanding. Invoice
-            dengan pembayaran aktif harus direversal secara sah terlebih dahulu.
-          </p>
-        )}
         <label>
-          Alasan perubahan
+          Reason
           <textarea
-            aria-label="Alasan perubahan"
+            aria-label="Reason"
             value={values.reason}
             onChange={(e) =>
               setValues((v) => ({ ...v, reason: e.target.value }))
             }
-            placeholder="Minimal 5 karakter; tersimpan dalam riwayat."
+            placeholder="Min. 5 characters"
           />
         </label>
         <div className="dialog-footer">
@@ -201,7 +177,7 @@ export function RecordOperation({
             disabled={busy}
             onClick={onClose}
           >
-            Batal
+            Cancel
           </Button>
           <Button
             type="submit"

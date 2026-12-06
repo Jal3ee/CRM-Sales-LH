@@ -56,24 +56,24 @@ export function EntryStamp({
     <div className="record-facts">
       <span>
         {r.type === "potential"
-          ? "ID Project"
+          ? "Project ID"
           : r.type === "leads"
             ? "Company ID"
             : "ID"}
         <strong>{r.code}</strong>
       </span>
       <span>
-        Data masuk<strong>{date(r.entered_at, true)}</strong>
+        Created<strong>{date(r.entered_at, true)}</strong>
       </span>
       <span>
-        Minggu
+        Week
         <strong>
           {r.entered_week ? `${r.entered_week_year}-${r.entered_week}` : "\u2014"}
         </strong>
       </span>
       {r.type === "potential" && h && (
         <span
-          title={`Hari tanpa aktivitas client tercatat (ambang ${h.rotten_threshold} hari). Aktivitas terakhir: ${date(h.last_activity_at, true)}. Edit data tidak mereset hitungan.`}
+          title={`Days without client activity (threshold: ${h.rotten_threshold}d). Last activity: ${date(h.last_activity_at, true)}.`}
         >
           Rotten Days
           <strong
@@ -86,8 +86,8 @@ export function EntryStamp({
             }}
           >
             {h.rotten ? "⚠ " : ""}
-            {h.rotten_days} hari
-            {h.stagnant_days > 0 ? ` (Stagnant ${h.stagnant_days} hr)` : ""}
+            {h.rotten_days}d
+            {h.stagnant_days > 0 ? ` (Stagnant ${h.stagnant_days}d)` : ""}
           </strong>
         </span>
       )}
@@ -96,9 +96,9 @@ export function EntryStamp({
 }
 export function CalendarIntegration() {
   const status = useQuery({
-    queryKey: ["calendar-status"],
-    queryFn: () => api("/api/v1/calendar/status"),
-  }),
+      queryKey: ["calendar-status"],
+      queryFn: () => api("/api/v1/calendar/status"),
+    }),
     toast = useToast(),
     { user } = useAuth();
   const [busy, setBusy] = useState(false);
@@ -107,20 +107,13 @@ export function CalendarIntegration() {
       <div className="section-heading">
         <h3>Google Calendar</h3>
         <Badge tone={status.data?.connected ? "success" : "warning"}>
-          {status.data?.connected ? "Terhubung" : "Belum terhubung"}
+          {status.data?.connected ? "Connected" : "Disconnected"}
         </Badge>
       </div>
-      <p>
-        Meeting disimpan di CRM dan dapat disinkronkan ke kalender utama akun
-        Google workspace yang dihubungkan. Izin Calendar terpisah dari Drive.
-      </p>
       {status.error && <FormError error={status.error} />}
-      <p className="muted small">
-        Aktifkan Google Calendar API dan daftarkan Authorized redirect URI
-        berikut pada OAuth client:
-      </p>
+      <small className="muted">OAuth Redirect URI</small>
       <code className="integration-uri">
-        {status.data?.redirectUri || "Memuat..."}
+        {status.data?.redirectUri || "Loading..."}
       </code>
       {user && canAdmin(user.role) && (
         <Button
@@ -138,8 +131,8 @@ export function CalendarIntegration() {
           }}
         >
           {status.data?.connected
-            ? "Hubungkan ulang Calendar"
-            : "Hubungkan Google Calendar"}
+            ? "Reconnect Calendar"
+            : "Connect Google Calendar"}
         </Button>
       )}
     </section>
@@ -147,9 +140,9 @@ export function CalendarIntegration() {
 }
 export function FonnteIntegration() {
   const status = useQuery({
-    queryKey: ["fonnte-status"],
-    queryFn: () => api("/api/v1/fonnte/status"),
-  }),
+      queryKey: ["fonnte-status"],
+      queryFn: () => api("/api/v1/fonnte/status"),
+    }),
     preview = useQuery({
       queryKey: ["fonnte-preview"],
       queryFn: () => api("/api/v1/fonnte/preview"),
@@ -185,7 +178,7 @@ export function FonnteIntegration() {
       });
       setToken("");
       await status.refetch();
-      toast("Konfigurasi WhatsApp Fonnte Daily Digest tersimpan.");
+      toast("WhatsApp digest settings saved.");
     } catch (err) {
       toast((err as Error).message, true);
     } finally {
@@ -198,7 +191,7 @@ export function FonnteIntegration() {
     try {
       await post("/api/v1/fonnte/test-digest", {});
       await status.refetch();
-      toast("Daily Digest WhatsApp berhasil dikirim lewat Fonnte!");
+      toast("Test digest sent.");
     } catch (err) {
       toast((err as Error).message, true);
     } finally {
@@ -209,65 +202,83 @@ export function FonnteIntegration() {
   return (
     <section className="panel calendar-integration" style={{ marginTop: 14 }}>
       <div className="section-heading">
-        <div>
-          <h3>WhatsApp Daily Digest (Fonnte)</h3>
-          <p className="muted small">
-            Pengingat proaktif harian otomatis (Potential jatuh tempo, Stagnant/Rotten, SLA, dan ringkasan Deal minggu ini). Data <code>Legacy Review</code> otomatis dilewati.
-          </p>
-        </div>
-        <Badge tone={status.data?.configured && status.data?.enabled ? "success" : "warning"}>
+        <h3>WhatsApp Daily Digest (Fonnte)</h3>
+        <Badge
+          tone={
+            status.data?.configured && status.data?.enabled
+              ? "success"
+              : "warning"
+          }
+        >
           {status.data?.configured
             ? status.data?.enabled
-              ? "Aktif Harian"
-              : "Token Tersimpan (Nonaktif)"
-            : "Token Belum Diisi"}
+              ? "Active"
+              : "Paused"
+            : "Not Configured"}
         </Badge>
       </div>
       {status.error && <FormError error={status.error} />}
       {user && canAdmin(user.role) && (
-        <form onSubmit={saveConfig} className="action-form" style={{ marginTop: 10 }}>
+        <form
+          onSubmit={saveConfig}
+          className="action-form"
+          style={{ marginTop: 10 }}
+        >
           <div className="form-grid">
             <label>
-              API Token Fonnte {status.data?.configured ? "(Sudah terisi · isi hanya jika ganti)" : ""}
+              Fonnte API Token{" "}
+              {status.data?.configured ? "(leave blank to keep)" : ""}
               <Input
                 type="password"
-                aria-label="API Token Fonnte"
+                aria-label="Fonnte API Token"
                 value={token}
                 onChange={(e) => setToken(e.target.value)}
-                placeholder={status.data?.configured ? "••••••••••••" : "Masukkan Token Fonnte"}
+                placeholder={
+                  status.data?.configured
+                    ? "••••••••••••"
+                    : "Enter Fonnte token"
+                }
               />
             </label>
             <label>
-              Nomor WA / Group ID Target
+              Target Phone / Group ID
               <Input
-                aria-label="Nomor atau Group ID Target Fonnte"
+                aria-label="Target Phone or Group ID"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
-                placeholder="6281234567890 atau 120363...@g.us"
+                placeholder="6281234567890 or 120363...@g.us"
               />
             </label>
             <label>
-              Jam Kirim Harian (WITA 0–23)
+              Send Hour (WITA 0–23)
               <Input
                 type="number"
                 min={0}
                 max={23}
-                aria-label="Jam kirim Daily Digest"
+                aria-label="Daily digest hour"
                 value={digestHour}
                 onChange={(e) => setDigestHour(e.target.value)}
               />
             </label>
           </div>
-          <label style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer", fontSize: 13 }}>
+          <label
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              cursor: "pointer",
+              fontSize: 13,
+            }}
+          >
             <input
               type="checkbox"
               checked={enabled}
               onChange={(e) => setEnabled(e.target.checked)}
             />
-            <span>Aktifkan pengiriman otomatis Daily Digest setiap hari</span>
+            <span>Enable daily automatic digest</span>
           </label>
           <div className="inline-actions" style={{ flexWrap: "wrap", gap: 8 }}>
-            <Button busy={busy}>Simpan Konfigurasi Fonnte</Button>
+            <Button busy={busy}>Save Settings</Button>
             <Button
               type="button"
               variant="secondary"
@@ -275,11 +286,11 @@ export function FonnteIntegration() {
               disabled={!status.data?.configured || !target.trim()}
               onClick={sendTest}
             >
-              Kirim Test Digest Sekarang
+              Send Test Digest
             </Button>
             {status.data?.lastDigestDay && (
               <small className="muted">
-                Terkirim terakhir: <strong>{status.data.lastDigestDay}</strong>
+                Last sent: <strong>{status.data.lastDigestDay}</strong>
               </small>
             )}
           </div>
@@ -288,7 +299,7 @@ export function FonnteIntegration() {
       {preview.data?.message && (
         <details style={{ marginTop: 12 }}>
           <summary className="text-button" style={{ cursor: "pointer" }}>
-            Lihat Preview Pesan Daily Digest Hari Ini
+            Preview Today's Digest
           </summary>
           <pre
             style={{
@@ -332,9 +343,9 @@ export function MeetingPanel({
     const invites =
       m.attendees.length > 0 &&
       (await confirm({
-        title: "Kirim undangan meeting?",
-        message: `Sinkronkan ${m.title} dan kirim undangan Google Calendar kepada ${m.attendees.length} peserta?`,
-        confirmLabel: "Sinkronkan & undang",
+        title: "Send meeting invites?",
+        message: `Sync "${m.title}" and send Google Calendar invites to ${m.attendees.length} attendee(s)?`,
+        confirmLabel: "Sync & Invite",
       }));
     if (m.attendees.length && !invites) return;
     setBusy(m.id);
@@ -344,7 +355,7 @@ export function MeetingPanel({
         version: m.version,
         sendInvites: !!invites,
       });
-      toast("Meeting tersinkron ke Google Calendar.");
+      toast("Meeting synced to Google Calendar.");
     } catch (e) {
       setError(e);
     } finally {
@@ -375,8 +386,8 @@ export function MeetingPanel({
       await refresh();
       toast(
         status === "Completed"
-          ? "Meeting ditandai selesai & tercatat di data proyek."
-          : "Meeting dibatalkan.",
+          ? "Meeting marked completed."
+          : "Meeting cancelled.",
       );
     } catch (e) {
       setError(e);
@@ -387,13 +398,7 @@ export function MeetingPanel({
   return (
     <section className="workspace-section">
       <div className="section-heading">
-        <div>
-          <h3>Meeting client (Initial Meet & Nego Meet)</h3>
-          <p className="muted small">
-            Setiap set up meeting otomatis mencatat tanggal, jam, PIC, lokasi,
-            dan catatan evaluasi ke data Potential & tindak lanjut.
-          </p>
-        </div>
+        <h3>Client Meetings</h3>
         {writable && (
           <div className="inline-actions">
             <Button
@@ -403,7 +408,7 @@ export function MeetingPanel({
                 setEditing(null);
               }}
             >
-              + Set Initial Meet
+              + Initial Meet
             </Button>
             <Button
               variant="secondary"
@@ -412,7 +417,7 @@ export function MeetingPanel({
                 setEditing(null);
               }}
             >
-              + Set Nego Meet
+              + Nego Meet
             </Button>
             <Button
               onClick={() => {
@@ -420,27 +425,13 @@ export function MeetingPanel({
                 setEditing(null);
               }}
             >
-              Tambah meeting
+              Add Meeting
             </Button>
           </div>
         )}
       </div>
-      {!calendar.data?.connected && (
-        <div className="callout">
-          <div>
-            <strong>Google Calendar belum terhubung</strong>
-            <p>
-              Meeting tetap dapat dicatat. Lead / Analyst / Manager
-              menghubungkan Calendar dari Pengaturan → Integrasi, lalu
-              sinkronkan dari sini.
-            </p>
-          </div>
-        </div>
-      )}
       <FormError error={error} />
-      {!items.length && (
-        <EmptyState description="Belum ada meeting. Gunakan tombol + Set Initial Meet atau + Set Nego Meet di atas untuk mencatat jadwal dalam 1 klik." />
-      )}
+      {!items.length && <EmptyState description="No meetings scheduled." />}
       <div className="workspace-list">
         {items.map((m) => (
           <article className="workspace-item" key={m.id}>
@@ -458,7 +449,7 @@ export function MeetingPanel({
                   {m.purpose}
                 </Badge>
                 <h4>{m.title}</h4>
-                <p>PIC Klien: {m.client_name}</p>
+                <p>Client PIC: {m.client_name}</p>
               </div>
               <Badge
                 tone={
@@ -474,28 +465,28 @@ export function MeetingPanel({
             </div>
             <dl className="compact-data">
               <div>
-                <dt>Mulai</dt>
+                <dt>Start</dt>
                 <dd>
                   {date(m.starts_at, true)} · {m.timezone}
                 </dd>
               </div>
               <div>
-                <dt>Selesai</dt>
+                <dt>End</dt>
                 <dd>{date(m.ends_at, true)}</dd>
               </div>
               <div>
                 <dt>Calendar</dt>
                 <dd>
                   {m.calendar_state === "synced"
-                    ? "Tersinkron"
+                    ? "Synced"
                     : m.calendar_state === "error"
-                      ? "Gagal sinkron · dapat dicoba lagi"
-                      : "Tercatat di CRM"}
+                      ? "Sync failed"
+                      : "Saved in CRM"}
                 </dd>
               </div>
               {m.location && (
                 <div>
-                  <dt>Lokasi / Google Meet</dt>
+                  <dt>Location</dt>
                   <dd>
                     {m.location.includes("https://") ? (
                       <a
@@ -508,7 +499,7 @@ export function MeetingPanel({
                         className="text-button"
                       >
                         {m.location.includes("meet.google.com")
-                          ? "🎥 Gabung Google Meet ↗"
+                          ? "Join Google Meet ↗"
                           : m.location}
                       </a>
                     ) : (
@@ -519,21 +510,24 @@ export function MeetingPanel({
               )}
               {m.completed_at && (
                 <div>
-                  <dt>Dicatat selesai</dt>
+                  <dt>Completed</dt>
                   <dd>{date(m.completed_at, true)}</dd>
                 </div>
               )}
             </dl>
             {m.notes && (
               <div className="meeting-notes-box">
-                <small className="muted">Catatan & Hasil Meeting:</small>
+                <small className="muted">Notes:</small>
                 <p className="preserve-lines">{m.notes}</p>
               </div>
             )}
             {m.attendees?.length > 0 && (
               <div className="meeting-attendees-row">
-                <small className="muted">Undangan Terintegrasi:</small>
-                <div className="inline-actions" style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}>
+                <small className="muted">Attendees:</small>
+                <div
+                  className="inline-actions"
+                  style={{ flexWrap: "wrap", gap: 6, marginTop: 4 }}
+                >
                   {m.attendees.map((a: any) => (
                     <Badge
                       key={a.email}
@@ -561,11 +555,11 @@ export function MeetingPanel({
                       busy={busy === m.id}
                       onClick={() => quickStatus(m, "Completed")}
                     >
-                      ✓ Tandai Selesai
+                      ✓ Mark Completed
                     </Button>
                   )}
                   <Button variant="secondary" onClick={() => setEditing(m)}>
-                    Edit / hasil meeting
+                    Edit
                   </Button>
                   <Button
                     variant="ghost"
@@ -574,8 +568,8 @@ export function MeetingPanel({
                     onClick={() => sync(m)}
                   >
                     {m.calendar_state === "synced"
-                      ? "Sinkronkan ulang GMeet"
-                      : "Buat GMeet & Sinkronkan"}
+                      ? "Resync Meet"
+                      : "Create Meet & Sync"}
                   </Button>
                 </>
               )}
@@ -589,7 +583,7 @@ export function MeetingPanel({
                   rel="noreferrer"
                   className="text-button"
                 >
-                  🎥 Buka Google Meet ↗
+                  Open Meet ↗
                 </a>
               )}
               {m.calendar_link && (
@@ -599,7 +593,7 @@ export function MeetingPanel({
                   rel="noreferrer"
                   className="text-button"
                 >
-                  Buka Calendar ↗
+                  Open Calendar ↗
                 </a>
               )}
               <a
@@ -608,7 +602,7 @@ export function MeetingPanel({
                 rel="noreferrer"
                 className="text-button"
               >
-                📅 Quick GCal & GMeet ↗
+                Quick GCal ↗
               </a>
             </div>
           </article>
@@ -625,8 +619,8 @@ export function MeetingPanel({
             await refresh();
             toast(
               synced
-                ? "Jadwal tersimpan, Google Meet dibuat & undangan terkirim!"
-                : "Meeting tersimpan & otomatis tercatat pada ringkasan proyek.",
+                ? "Meeting scheduled and synced to Google Meet."
+                : "Meeting saved.",
             );
             setEditing(undefined);
           }}
@@ -645,7 +639,9 @@ function buildGoogleCalendarTemplateUrl(m: any, r: RecordItem) {
   const guestEmails = Array.from(
     new Set([
       ALWAYS_SALES_EMAIL,
-      ...(m.attendees || []).map((a: any) => String(a.email || "").trim()).filter(Boolean),
+      ...(m.attendees || [])
+        .map((a: any) => String(a.email || "").trim())
+        .filter(Boolean),
     ]),
   );
   const params = new URLSearchParams({
@@ -695,7 +691,10 @@ function MeetingForm({
   const slot = defaultSlot();
   const existingAttendeeEmails: string[] = (current?.attendees || [])
     .map((a: any) => String(a.email || "").trim().toLowerCase())
-    .filter((e: string) => e && e !== ALWAYS_SALES_EMAIL && e !== "sales@lindungihuta.com");
+    .filter(
+      (e: string) =>
+        e && e !== ALWAYS_SALES_EMAIL && e !== "sales@lindungihuta.com",
+    );
   const teamEmailSet = new Set(
     teamUsers
       .map((u) => (u.email || "").trim().toLowerCase())
@@ -711,21 +710,21 @@ function MeetingForm({
       : [];
 
   const [v, set] = useState({
-    purpose: current?.purpose || defaultPurpose,
-    title: current?.title || `${r.company} / ${defaultPurpose}`,
-    clientName:
-      current?.client_name ||
-      String(r.data.contact || r.data.authority || r.company || ""),
-    clientEmail: initialClientEmails,
-    starts: current ? localTime(current.starts_at, zone) : slot.starts,
-    ends: current ? localTime(current.ends_at, zone) : slot.ends,
-    timezone: zone,
-    location:
-      current?.location ||
-      String(r.data.lastMeetingLocation || "Google Meet (Auto-Create)"),
-    notes: current?.notes || "",
-    status: current?.status || "Scheduled",
-  }),
+      purpose: current?.purpose || defaultPurpose,
+      title: current?.title || `${r.company} / ${defaultPurpose}`,
+      clientName:
+        current?.client_name ||
+        String(r.data.contact || r.data.authority || r.company || ""),
+      clientEmail: initialClientEmails,
+      starts: current ? localTime(current.starts_at, zone) : slot.starts,
+      ends: current ? localTime(current.ends_at, zone) : slot.ends,
+      timezone: zone,
+      location:
+        current?.location ||
+        String(r.data.lastMeetingLocation || "Google Meet (Auto-Create)"),
+      notes: current?.notes || "",
+      status: current?.status || "Scheduled",
+    }),
     [selectedTeammates, setSelectedTeammates] = useState<string[]>(
       initialTeammateEmails,
     ),
@@ -808,7 +807,11 @@ function MeetingForm({
   const endParts = (v.ends || "").split("T");
   const endTime = endParts[1] || "11:00";
 
-  function setDateAndTimes(newDate: string, newStartTime: string, newEndTime?: string) {
+  function setDateAndTimes(
+    newDate: string,
+    newStartTime: string,
+    newEndTime?: string,
+  ) {
     if (!newDate) return;
     const st = newStartTime || "10:00";
     let et = newEndTime || endTime || "11:00";
@@ -829,7 +832,8 @@ function MeetingForm({
     setBusy(true);
     setError(undefined);
     try {
-      if (!v.starts || !v.ends) throw new Error("Isi tanggal dan jam meeting.");
+      if (!v.starts || !v.ends)
+        throw new Error("Date and time are required.");
       const { starts, ends, clientEmail, ...body } = v;
       const clientList = clientEmail
         .split(/[,;\n]/)
@@ -887,8 +891,7 @@ function MeetingForm({
   return (
     <Modal
       wide
-      title={current ? "Edit Meeting & Google Meet" : "Set Up Google Meet & Jadwal"}
-      description="Tinggal ketik email PIC Client, pilih tanggal & jam, serta pilih rekan tim. Otomatis tag sales@lindungihutan.com dan membuat room Google Meet."
+      title={current ? "Edit Meeting" : "Schedule Meeting"}
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -901,10 +904,17 @@ function MeetingForm({
       >
         <FormError error={error} />
         <div className="form-grid" style={{ alignItems: "start" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Jenis meeting
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Meeting Type
             <Select
-              aria-label="Jenis meeting"
+              aria-label="Meeting type"
               value={v.purpose}
               onChange={(e) => update("purpose", e.target.value)}
             >
@@ -913,10 +923,17 @@ function MeetingForm({
               ))}
             </Select>
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Judul meeting
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Title
             <Input
-              aria-label="Judul meeting"
+              aria-label="Meeting title"
               value={v.title}
               onChange={(e) => update("title", e.target.value)}
             />
@@ -924,23 +941,37 @@ function MeetingForm({
         </div>
 
         <div className="form-grid" style={{ alignItems: "start" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Nama PIC Client
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Client PIC
             <Input
-              aria-label="Nama PIC client"
+              aria-label="Client PIC"
               value={v.clientName}
               onChange={(e) => update("clientName", e.target.value)}
-              placeholder="Contoh: Budi Santoso"
+              placeholder="Full name"
             />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Email PIC Client (Auto-Invite)
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Client Email
             <Input
-              aria-label="Email peserta meeting"
+              aria-label="Client email"
               type="email"
               value={v.clientEmail}
               onChange={(e) => update("clientEmail", e.target.value)}
-              placeholder="pic@perusahaanklien.com (pisahkan koma jika >1)"
+              placeholder="name@company.com (comma-separated)"
             />
           </label>
         </div>
@@ -966,7 +997,7 @@ function MeetingForm({
             }}
           >
             <small className="muted">
-              <strong>Tanggal & Jam Meeting</strong> (Zona: {v.timezone})
+              <strong>Date & Time</strong> ({v.timezone})
             </small>
             <div className="inline-actions" style={{ gap: 6, flexWrap: "wrap" }}>
               <button
@@ -974,28 +1005,28 @@ function MeetingForm({
                 className="text-button"
                 onClick={() => applyQuickPreset(0, 10)}
               >
-                Hari ini 10:00
+                Today 10:00
               </button>
               <button
                 type="button"
                 className="text-button"
                 onClick={() => applyQuickPreset(0, 14)}
               >
-                Hari ini 14:00
+                Today 14:00
               </button>
               <button
                 type="button"
                 className="text-button"
                 onClick={() => applyQuickPreset(1, 10)}
               >
-                Besok 10:00
+                Tomorrow 10:00
               </button>
               <button
                 type="button"
                 className="text-button"
                 onClick={() => applyQuickPreset(1, 14)}
               >
-                Besok 14:00
+                Tomorrow 14:00
               </button>
             </div>
           </div>
@@ -1007,10 +1038,17 @@ function MeetingForm({
               alignItems: "start",
             }}
           >
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-              Tanggal
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                margin: 0,
+              }}
+            >
+              Date
               <Input
-                aria-label="Tanggal meeting"
+                aria-label="Meeting date"
                 type="date"
                 value={startDate}
                 onChange={(e) =>
@@ -1018,10 +1056,17 @@ function MeetingForm({
                 }
               />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-              Jam Mulai
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                margin: 0,
+              }}
+            >
+              Start Time
               <Input
-                aria-label="Jam mulai meeting"
+                aria-label="Start time"
                 type="time"
                 value={startTime}
                 onChange={(e) =>
@@ -1029,10 +1074,17 @@ function MeetingForm({
                 }
               />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-              Jam Selesai
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                margin: 0,
+              }}
+            >
+              End Time
               <Input
-                aria-label="Jam selesai meeting"
+                aria-label="End time"
                 type="time"
                 value={endTime}
                 onChange={(e) =>
@@ -1040,10 +1092,17 @@ function MeetingForm({
                 }
               />
             </label>
-            <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-              Zona Waktu
+            <label
+              style={{
+                display: "flex",
+                flexDirection: "column",
+                gap: 6,
+                margin: 0,
+              }}
+            >
+              Timezone
               <Select
-                aria-label="Zona waktu meeting"
+                aria-label="Timezone"
                 value={v.timezone}
                 onChange={(e) => update("timezone", e.target.value)}
               >
@@ -1076,9 +1135,9 @@ function MeetingForm({
             }}
           >
             <small className="muted">
-              <strong>Tag Otomatis & Pilih Rekan Tim (Auto-Invite Email)</strong>
+              <strong>Team Attendees</strong>
             </small>
-            <Badge tone="success">✓ Auto-tag: {ALWAYS_SALES_EMAIL}</Badge>
+            <Badge tone="success">✓ {ALWAYS_SALES_EMAIL}</Badge>
           </div>
           <div
             className="inline-actions"
@@ -1091,7 +1150,9 @@ function MeetingForm({
                 <button
                   key={u.id}
                   type="button"
-                  className={active ? "button primary small" : "button secondary small"}
+                  className={
+                    active ? "button primary small" : "button secondary small"
+                  }
                   style={{ padding: "5px 10px", fontSize: 12 }}
                   onClick={() => {
                     if (uEmail) {
@@ -1118,7 +1179,7 @@ function MeetingForm({
             }}
           >
             <Input
-              aria-label="Tambah email rekan tim"
+              aria-label="Add teammate email"
               type="email"
               style={{ flex: 1 }}
               value={customTeammateEmail}
@@ -1129,7 +1190,7 @@ function MeetingForm({
                   addCustomTeammate();
                 }
               }}
-              placeholder="Ketik email rekan tambahan (mis. rekan@lindungihutan.com)"
+              placeholder="teammate@lindungihutan.com"
             />
             <Button
               type="button"
@@ -1137,7 +1198,7 @@ function MeetingForm({
               style={{ flexShrink: 0 }}
               onClick={addCustomTeammate}
             >
-              + Tambah Rekan
+              + Add
             </Button>
           </div>
           {selectedTeammates.length > 0 && (
@@ -1169,19 +1230,33 @@ function MeetingForm({
         </div>
 
         <div className="form-grid" style={{ alignItems: "start" }}>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Lokasi / Tautan Google Meet
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Location / Meet Link
             <Input
-              aria-label="Lokasi / tautan meeting"
+              aria-label="Location or Meet link"
               value={v.location}
               onChange={(e) => update("location", e.target.value)}
-              placeholder="Otomatis terisi link Google Meet saat tersinkron"
+              placeholder="Google Meet link or address"
             />
           </label>
-          <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-            Status meeting
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Status
             <Select
-              aria-label="Status meeting"
+              aria-label="Meeting status"
               value={v.status}
               onChange={(e) => update("status", e.target.value)}
             >
@@ -1207,21 +1282,26 @@ function MeetingForm({
             onChange={(e) => setAutoGmeet(e.target.checked)}
           />
           <span>
-            <strong>Auto-Create Google Meet & Kirim Undangan Email</strong> ke{" "}
-            <code>{ALWAYS_SALES_EMAIL}</code>, rekan terpilih, dan PIC Client
-            {!calendarConnected &&
-              " (akan langsung aktif begitu Google Calendar dihubungkan di Integrasi)"}
+            Auto-create Google Meet & send email invites
+            {!calendarConnected && " (requires Calendar connection)"}
           </span>
         </label>
 
-        <label style={{ display: "flex", flexDirection: "column", gap: 6, margin: 0 }}>
-          Agenda / Catatan & Evaluasi Meeting
+        <label
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            margin: 0,
+          }}
+        >
+          Agenda / Notes
           <textarea
-            aria-label="Catatan meeting"
+            aria-label="Meeting notes"
             rows={3}
             value={v.notes}
             onChange={(e) => update("notes", e.target.value)}
-            placeholder="Agenda pembahasan atau hasil evaluasi meeting..."
+            placeholder="Agenda or meeting outcome..."
           />
         </label>
         <div className="dialog-footer" style={{ marginTop: 4 }}>
@@ -1231,12 +1311,12 @@ function MeetingForm({
             disabled={busy}
             onClick={onClose}
           >
-            Batal
+            Cancel
           </Button>
           <Button busy={busy}>
             {autoGmeet && calendarConnected
-              ? "Simpan & Buat Google Meet"
-              : "Simpan & Jadwalkan Meeting"}
+              ? "Save & Create Meet"
+              : "Save Meeting"}
           </Button>
         </div>
       </form>
@@ -1262,16 +1342,12 @@ export function ProposalPanel({
   async function command(p: any, action: string) {
     if (
       !(await confirm({
-        title:
-          action === "send" ? "Konfirmasi pengiriman?" : "Batalkan request?",
+        title: action === "send" ? "Confirm delivery?" : "Cancel request?",
         message:
           action === "send"
-            ? "Pastikan lampiran telah dikirim kepada client. CRM akan mencatat waktu sekarang sebagai tanggal kirim; aplikasi tidak mengirim email secara otomatis."
-            : "Request tetap tersimpan dalam riwayat.",
-        confirmLabel:
-          action === "send"
-            ? "Sudah dikirim, catat sekarang"
-            : "Batalkan request",
+            ? "Record current time as the sent timestamp?"
+            : "Cancel this proposal request?",
+        confirmLabel: action === "send" ? "Confirm Sent" : "Cancel Request",
       }))
     )
       return;
@@ -1282,7 +1358,7 @@ export function ProposalPanel({
         version: p.version,
         action,
       });
-      toast("Status proposal tersimpan.");
+      toast("Proposal status updated.");
       refresh();
     } catch (e) {
       setError(e);
@@ -1301,7 +1377,7 @@ export function ProposalPanel({
         action: "attach",
         fileId: f.id,
       });
-      toast("Lampiran tersimpan di Drive dan terhubung ke request.");
+      toast("Attachment uploaded.");
       refresh();
     } catch (e) {
       setError(e);
@@ -1312,20 +1388,14 @@ export function ProposalPanel({
   return (
     <section className="workspace-section">
       <div className="section-heading">
-        <div>
-          <h3>Proposal & LoI</h3>
-          <p className="muted small">
-            1. Tanggal request client → 2. Lampiran Drive → 3. Konfirmasi
-            pengiriman.
-          </p>
-        </div>
+        <h3>Proposals & LoI</h3>
         {writable && (
-          <Button onClick={() => setEditing(null)}>Catat request</Button>
+          <Button onClick={() => setEditing(null)}>New Request</Button>
         )}
       </div>
       <FormError error={error} />
       {!items.length && (
-        <EmptyState description="Simpan tanggal permintaan client terlebih dahulu. Lampiran tersedia setelah request dibuat." />
+        <EmptyState description="No proposal or LoI requests." />
       )}
       <div className="workspace-list">
         {items.map((p) => (
@@ -1346,16 +1416,14 @@ export function ProposalPanel({
             </div>
             <dl className="compact-data">
               <div>
-                <dt>Client request</dt>
+                <dt>Requested</dt>
                 <dd>
                   {date(p.requested_on)} · {isoWeek(String(p.requested_on))}
                 </dd>
               </div>
               <div>
-                <dt>Dikirim</dt>
-                <dd>
-                  {p.sent_at ? date(p.sent_at, true) : "Belum dikonfirmasi"}
-                </dd>
+                <dt>Sent</dt>
+                <dd>{p.sent_at ? date(p.sent_at, true) : "Pending"}</dd>
               </div>
             </dl>
             {p.notes && <p>{p.notes}</p>}
@@ -1364,12 +1432,12 @@ export function ProposalPanel({
                 className="text-button"
                 href={`/api/v1/drive/files/${p.file_id}/download`}
               >
-                {p.file_name || "Unduh lampiran"}
+                {p.file_name || "Download attachment"}
               </a>
             )}
             {busy === p.id && (
               <p role="status">
-                {progress ? `Mengunggah ${progress}%` : "Menyimpan..."}
+                {progress ? `Uploading ${progress}%` : "Saving..."}
               </p>
             )}
             {writable && p.status === "Draft" && (
@@ -1379,12 +1447,12 @@ export function ProposalPanel({
                   disabled={!!busy}
                   onClick={() => setEditing(p)}
                 >
-                  Edit request
+                  Edit
                 </Button>
                 <label className="button secondary upload-control">
-                  {p.file_id ? "Ganti lampiran" : "Unggah lampiran"}
+                  {p.file_id ? "Replace File" : "Upload File"}
                   <Input
-                    aria-label={`Lampiran ${p.kind}`}
+                    aria-label={`${p.kind} attachment`}
                     type="file"
                     disabled={!!busy}
                     onChange={(e) => {
@@ -1398,14 +1466,14 @@ export function ProposalPanel({
                   disabled={!p.file_id || !!busy}
                   onClick={() => command(p, "send")}
                 >
-                  Konfirmasi pengiriman
+                  Mark Sent
                 </Button>
                 <Button
                   variant="ghost"
                   disabled={!!busy}
                   onClick={() => command(p, "cancel")}
                 >
-                  Batalkan
+                  Cancel
                 </Button>
               </div>
             )}
@@ -1419,7 +1487,7 @@ export function ProposalPanel({
           onClose={() => setEditing(undefined)}
           onDone={async () => {
             await refresh();
-            toast("Data tersimpan.");
+            toast("Request saved.");
             setEditing(undefined);
           }}
         />
@@ -1447,8 +1515,7 @@ function ProposalForm({
     [error, setError] = useState<unknown>();
   return (
     <Modal
-      title={current ? "Edit request proposal" : "Request proposal / LoI"}
-      description="Tanggal request wajib sebelum mengunggah lampiran. Tanggal kirim dicatat otomatis saat pengiriman dikonfirmasi."
+      title={current ? "Edit Request" : "New Proposal / LoI"}
       onClose={() => {
         if (!busy) onClose();
       }}
@@ -1483,9 +1550,9 @@ function ProposalForm({
       >
         <FormError error={error} />
         <label>
-          Jenis
+          Type
           <Select
-            aria-label="Jenis proposal"
+            aria-label="Document type"
             value={kind}
             onChange={(e) => setKind(e.target.value)}
           >
@@ -1494,16 +1561,16 @@ function ProposalForm({
           </Select>
         </label>
         <label>
-          Tanggal client request
+          Request Date
           <Input
-            aria-label="Tanggal client request"
+            aria-label="Request date"
             type="date"
             value={requestedOn}
             onChange={(e) => setDate(e.target.value)}
           />
         </label>
         <label>
-          Catatan
+          Notes
           <textarea value={notes} onChange={(e) => setNotes(e.target.value)} />
         </label>
         <div className="dialog-footer">
@@ -1513,9 +1580,9 @@ function ProposalForm({
             disabled={busy}
             onClick={onClose}
           >
-            Batal
+            Cancel
           </Button>
-          <Button busy={busy}>Simpan request</Button>
+          <Button busy={busy}>Save Request</Button>
         </div>
       </form>
     </Modal>
@@ -1537,8 +1604,8 @@ export function HandoverPanel({
     toast = useToast(),
     { user } = useAuth();
   const [status, setStatus] = useState(
-    String(r.data.handoverStatus || "Belum"),
-  ),
+      String(r.data.handoverStatus || "Belum"),
+    ),
     [closer, setCloser] = useState(String(r.data.closerId || "")),
     [reason, setReason] = useState(""),
     [busy, setBusy] = useState(false),
@@ -1561,8 +1628,8 @@ export function HandoverPanel({
       await refresh();
       toast(
         kind === "manager"
-          ? "Konfirmasi Manager (Forecast SQL) tercatat."
-          : "Konfirmasi Lead (Cycle Time & Next Action SQL) tercatat.",
+          ? "Manager SQL forecast confirmed."
+          : "Lead SQL check confirmed.",
       );
     } catch (e) {
       setError(e);
@@ -1574,13 +1641,7 @@ export function HandoverPanel({
     <section className="workspace-section">
       <div className="workspace-item" style={{ marginBottom: 16 }}>
         <div className="section-heading">
-          <div>
-            <h4>Status Kualifikasi SQL (Konversi Otomatis CRM)</h4>
-            <p className="muted small">
-              Mengukur kelayakan SQL Submitted, SQL Accepted, Punishment Tracker,
-              serta konfirmasi Manager & Lead.
-            </p>
-          </div>
+          <h4>SQL Qualification</h4>
           <div className="inline-actions">
             <Badge
               tone={
@@ -1596,8 +1657,8 @@ export function HandoverPanel({
             {sqlEval.submitted && (
               <Badge tone={sqlEval.punishmentTracker ? "danger" : "success"}>
                 {sqlEval.punishmentTracker
-                  ? "⚠ Punishment Tracker Aktif (Non-Ideal)"
-                  : "✓ Kondisi Ideal (0 Rotten)"}
+                  ? "⚠ Punishment Tracker"
+                  : "✓ Healthy (0 Rotten)"}
               </Badge>
             )}
           </div>
@@ -1613,36 +1674,36 @@ export function HandoverPanel({
         >
           <div>
             {sqlEval.checks.funnelDecision ? "✓" : "✗"} Funnel:{" "}
-            <strong>{String(r.data.funnel || "Prospect")}</strong> (Wajib{" "}
+            <strong>{String(r.data.funnel || "Prospect")}</strong> (req.{" "}
             <code>Decision</code>)
           </div>
           <div>
             {sqlEval.checks.stageMinimumProposalSent ? "✓" : "✗"} Stage:{" "}
-            <strong>{r.status}</strong> (Min. <code>Proposal Sent</code>)
+            <strong>{r.status}</strong> (min. <code>Proposal Sent</code>)
           </div>
           <div>
-            {sqlEval.checks.assignedSalesperson ? "✓" : "✗"} Assigned to:{" "}
+            {sqlEval.checks.assignedSalesperson ? "✓" : "✗"} Owner:{" "}
             <strong>{r.owner_name}</strong>
           </div>
           <div>
-            {sqlEval.checks.handoverAccepted ? "✓" : "✗"} Handover BD/CL:{" "}
-            <strong>{String(r.data.handoverStatus || "Belum")}</strong> (Min.{" "}
-            <code>Partial</code> u/ Accepted)
+            {sqlEval.checks.handoverAccepted ? "✓" : "✗"} Handover:{" "}
+            <strong>{String(r.data.handoverStatus || "Belum")}</strong> (min.{" "}
+            <code>Partial</code>)
           </div>
           <div>
-            {sqlEval.checks.fieldsComplete ? "✓" : "✗"} Kelengkapan A–N, V, Z:{" "}
+            {sqlEval.checks.fieldsComplete ? "✓" : "✗"} Required Fields:{" "}
             <strong>
               {sqlEval.checks.fieldsComplete
-                ? "Lengkap"
-                : `Kurang ${sqlEval.missingFields.join(", ")}`}
+                ? "Complete"
+                : `Missing ${sqlEval.missingFields.join(", ")}`}
             </strong>
           </div>
           <div>
-            {sqlEval.checks.idealHealthAndSla ? "✓" : "✗"} Cycle Time & Rotten:{" "}
+            {sqlEval.checks.idealHealthAndSla ? "✓" : "✗"} Health:{" "}
             <strong>
               {r.health?.rotten
-                ? `Rotten (${r.health.rotten_days} hr)`
-                : "Ideal (Tanpa Rotten)"}
+                ? `Rotten (${r.health.rotten_days}d)`
+                : "Healthy"}
             </strong>
           </div>
         </div>
@@ -1658,19 +1719,19 @@ export function HandoverPanel({
         >
           <div style={{ fontSize: 12 }}>
             <span style={{ marginRight: 12 }}>
-              Forecast Manager:{" "}
+              Manager Forecast:{" "}
               <strong>
                 {r.data.sqlManagerConfirmedAt
                   ? `✓ ${r.data.sqlManagerConfirmedBy || "Manager"} (${date(String(r.data.sqlManagerConfirmedAt), true)})`
-                  : "Belum dikonfirmasi"}
+                  : "Pending"}
               </strong>
             </span>
             <span>
-              Next Action & Cycle Time Lead:{" "}
+              Lead Check:{" "}
               <strong>
                 {r.data.sqlLeadConfirmedAt
                   ? `✓ ${r.data.sqlLeadConfirmedBy || "Lead"} (${date(String(r.data.sqlLeadConfirmedAt), true)})`
-                  : "Belum dikonfirmasi"}
+                  : "Pending"}
               </strong>
             </span>
           </div>
@@ -1682,8 +1743,8 @@ export function HandoverPanel({
                 onClick={() => confirmSql("manager")}
               >
                 {r.data.sqlManagerConfirmedAt
-                  ? "✓ Perbarui Konfirmasi Forecast (Mgr)"
-                  : "Konfirmasi Forecast (Manager)"}
+                  ? "✓ Reconfirm Forecast"
+                  : "Confirm Forecast"}
               </Button>
             )}
             {user && ["Lead", "Manager"].includes(user.role) && (
@@ -1693,30 +1754,25 @@ export function HandoverPanel({
                 onClick={() => confirmSql("lead")}
               >
                 {r.data.sqlLeadConfirmedAt
-                  ? "✓ Perbarui Cek Next Action (Lead)"
-                  : "Konfirmasi Next Action (Lead)"}
+                  ? "✓ Reconfirm Next Action"
+                  : "Confirm Next Action"}
               </Button>
             )}
           </div>
         </div>
       </div>
-      <h3>Handover ke CL</h3>
-      <p className="muted">
-        Partial mencatat kolaborasi dengan CL dan mempertahankan PIC saat ini.
-        Full memindahkan PIC ke CL. Waktu handover dicatat otomatis; riwayat
-        tidak ditimpa.
-      </p>
+      <h3>CL Handover</h3>
       <dl className="compact-data">
         <div>
-          <dt>Status saat ini</dt>
+          <dt>Current Status</dt>
           <dd>{String(r.data.handoverStatus || "Belum")}</dd>
         </div>
         <div>
-          <dt>CL penerima</dt>
-          <dd>{String(r.data.closerName || "Belum ditentukan")}</dd>
+          <dt>Assigned CL</dt>
+          <dd>{String(r.data.closerName || "Unassigned")}</dd>
         </div>
         <div>
-          <dt>Handover terakhir</dt>
+          <dt>Last Handover</dt>
           <dd>{date(r.handover_at, true)}</dd>
         </div>
       </dl>
@@ -1736,7 +1792,7 @@ export function HandoverPanel({
                 reason,
               });
               await refresh();
-              toast("Handover tersimpan.");
+              toast("Handover saved.");
               setReason("");
             } catch (e) {
               setError(e);
@@ -1747,9 +1803,9 @@ export function HandoverPanel({
         >
           <FormError error={error} />
           <label>
-            Status handover
+            Handover Status
             <Select
-              aria-label="Status handover"
+              aria-label="Handover status"
               value={status}
               onChange={(e) => setStatus(e.target.value)}
             >
@@ -1760,13 +1816,13 @@ export function HandoverPanel({
           </label>
           {status !== "Belum" && (
             <label>
-              CL penerima
+              Assigned CL
               <Select
-                aria-label="CL penerima"
+                aria-label="Assigned CL"
                 value={closer}
                 onChange={(e) => setCloser(e.target.value)}
               >
-                <option value="">Pilih CL aktif</option>
+                <option value="">Select active CL</option>
                 {(catalog.data?.users || [])
                   .filter(
                     (u: any) =>
@@ -1781,14 +1837,14 @@ export function HandoverPanel({
             </label>
           )}
           <label>
-            Catatan handover
+            Notes
             <textarea
-              aria-label="Catatan handover"
+              aria-label="Handover notes"
               value={reason}
               onChange={(e) => setReason(e.target.value)}
             />
           </label>
-          <Button busy={busy}>Simpan handover</Button>
+          <Button busy={busy}>Save Handover</Button>
         </form>
       )}
       <div className="timeline">

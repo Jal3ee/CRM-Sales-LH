@@ -40,7 +40,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <span>{t.message}</span>
             <button
               className="icon-button"
-              aria-label="Tutup pemberitahuan"
+              aria-label="Dismiss notification"
               onClick={() => setItems((v) => v.filter((x) => x.id !== t.id))}
             >
               <X size={16} />
@@ -176,7 +176,7 @@ export function Modal({
             <button
               className="icon-button"
               onClick={onClose}
-              aria-label="Tutup dialog"
+              aria-label="Close dialog"
             >
               <X size={20} />
             </button>
@@ -229,13 +229,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
         >
           <div className="confirmation-actions">
             <Button variant="secondary" onClick={() => finish(false)}>
-              Kembali
+              Cancel
             </Button>
             <Button
               variant={pending.danger ? "danger" : ""}
               onClick={() => finish(true)}
             >
-              {pending.confirmLabel || "Lanjutkan"}
+              {pending.confirmLabel || "Confirm"}
             </Button>
           </div>
         </Modal>
@@ -257,14 +257,14 @@ export function ErrorPanel({
       <div>
         <strong>
           {e.code === "MFA_REQUIRED"
-            ? "Verifikasi dua langkah diperlukan"
-            : e.message || "Data belum dapat dimuat."}
+            ? "Two-factor authentication required"
+            : e.message || "Unable to load data."}
         </strong>
-        {e.requestId && <small>Kode bantuan: {e.requestId.slice(0, 8)}</small>}
+        {e.requestId && <small>Ref: {e.requestId.slice(0, 8)}</small>}
         <div className="inline-actions">
           {retry && (
             <Button variant="secondary" onClick={retry}>
-              Coba lagi
+              Retry
             </Button>
           )}
           {["MFA_REQUIRED", "REAUTH_REQUIRED"].includes(e.code) && (
@@ -275,7 +275,7 @@ export function ErrorPanel({
                 if (ok) retry?.();
               }}
             >
-              Verifikasi MFA <ArrowUpRight size={14} />
+              Verify MFA <ArrowUpRight size={14} />
             </Button>
           )}
         </div>
@@ -292,7 +292,7 @@ export function FormError({ error }: { error: unknown }) {
   const e = error as ApiError;
   return (
     <div ref={ref} tabIndex={-1} className="form-error" role="alert">
-      <strong>{e.message || "Periksa kembali data."}</strong>
+      <strong>{e.message || "Please check your input."}</strong>
       {Object.entries(e.fields || {}).map(([key, message]) => (
         <a href={`#field-${key}`} key={key}>
           {message}
@@ -302,12 +302,12 @@ export function FormError({ error }: { error: unknown }) {
   );
 }
 export function EmptyState({
-  title = "Belum ada data",
+  title = "No records found",
   description,
   action,
 }: {
   title?: string;
-  description: string;
+  description?: string;
   action?: ReactNode;
 }) {
   return (
@@ -316,14 +316,14 @@ export function EmptyState({
         <SearchX size={26} />
       </span>
       <h3>{title}</h3>
-      <p>{description}</p>
+      {description ? <p>{description}</p> : null}
       {action}
     </div>
   );
 }
 export function Skeleton({ rows = 5 }: { rows?: number }) {
   return (
-    <div className="skeleton-list" aria-label="Memuat data" aria-busy="true">
+    <div className="skeleton-list" aria-label="Loading" aria-busy="true">
       {Array.from({ length: rows }, (_, i) => (
         <div className="skeleton-row" key={i}>
           <span />

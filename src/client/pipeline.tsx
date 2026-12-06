@@ -18,10 +18,8 @@ import {
   GripVertical,
   ArrowRight,
   Clock,
-  Plus,
   Search,
   LayoutList,
-  AlertTriangle,
 } from "lucide-react";
 import { api, post, money, date } from "./api";
 import { Input, Select } from "./controls";
@@ -43,14 +41,14 @@ import { stageTemperature, missingBant } from "../shared/pipeline";
 import { useAuth } from "./auth";
 import { canWriteModule } from "../shared/permissions";
 export function SlaBadge({ r }: { r: RecordItem }) {
-  if (!r.sla_due_at || r.outcome !== "open") return <Badge>Stop</Badge>;
+  if (!r.sla_due_at || r.outcome !== "open") return <Badge>Closed</Badge>;
   const hours = (new Date(r.sla_due_at).getTime() - Date.now()) / 3600000;
   return (
     <Badge tone={hours < 0 ? "danger" : hours < 12 ? "warning" : "success"}>
       <Clock size={12} />
       {hours < 0
-        ? `${Math.ceil(-hours)}j lewat SLA`
-        : `${Math.ceil(hours)}j tersisa`}
+        ? `${Math.ceil(-hours)}h overdue`
+        : `${Math.ceil(hours)}h left`}
     </Badge>
   );
 }
@@ -83,7 +81,7 @@ function Card({
           <button
             type="button"
             className="drag-handle"
-            aria-label={`Geser ${r.title}`}
+            aria-label={`Drag ${r.title}`}
             {...drag.listeners}
             {...drag.attributes}
           >
@@ -110,7 +108,7 @@ function Card({
         <SlaBadge r={r} />
       </div>
       <small className="muted">
-        <OpportunityHealth record={r} compact /> · Masuk tahap{" "}
+        <OpportunityHealth record={r} compact /> · Entered{" "}
         {date(r.stage_entered_at)} /{" "}
         {isoWeek(
           new Date(r.stage_entered_at || r.created_at).toLocaleDateString(
@@ -119,14 +117,14 @@ function Card({
           ),
         )}
       </small>
-      <p>{String(r.data.nextAction || "Belum ada tindak lanjut")}</p>
+      <p>{String(r.data.nextAction || "No next action")}</p>
       <div className="pipeline-card-bottom">
         <strong>{money(r.amount)}</strong>
         <Avatar name={r.owner_name || "User"} small />
       </div>
       {writable && r.outcome === "open" && (
         <button type="button" className="text-button" onClick={onMove}>
-          Ubah tahap <ArrowRight size={13} />
+          Move stage <ArrowRight size={13} />
         </button>
       )}
     </article>
@@ -178,7 +176,7 @@ function Column({
     <section
       className={`pipeline-column ${drop.isOver ? "over" : ""}`}
       ref={drop.setNodeRef}
-      aria-label={`Tahap ${stage}`}
+      aria-label={`Stage ${stage}`}
     >
       <header>
         <span
@@ -199,12 +197,12 @@ function Column({
         ))}
         {!cards.length && (
           <div className="pipeline-drop-hint">
-            {writable ? "Geser peluang ke sini" : "Belum ada peluang"}
+            {writable ? "Drop opportunities here" : "No opportunities"}
           </div>
         )}
         {cards.length < total && (
           <Button variant="secondary" busy={busy} onClick={more}>
-            Muat {Math.min(20, total - cards.length)} berikutnya
+            Load {Math.min(20, total - cards.length)} more
           </Button>
         )}
         <FormError error={error} />
@@ -324,7 +322,7 @@ export function PipelineBoard({
         temperature,
       });
       await publishMove(record, changed);
-      toast(`Tahap berubah ke ${stage}.`);
+      toast(`Moved to ${stage}.`);
       await done();
     } catch (e) {
       toast((e as Error).message, true);
@@ -342,13 +340,11 @@ export function PipelineBoard({
   if (q.error) return <ErrorPanel error={q.error} retry={() => q.refetch()} />;
   return (
     <>
-      <div className="pipeline-live" role="status">
-        {busy
-          ? "Menyimpan perpindahan…"
-          : q.isFetching
-            ? "Memperbarui board…"
-            : "Geser kartu untuk memindahkan tahap. Status langsung mengikuti Potential."}
-      </div>
+      {(busy || q.isFetching) && (
+        <div className="pipeline-live" role="status">
+          {busy ? "Saving…" : "Refreshing…"}
+        </div>
+      )}
       <DndContext
         sensors={sensors}
         onDragStart={(e) => setDragged(e.active.data.current?.record || null)}
@@ -357,7 +353,7 @@ export function PipelineBoard({
         accessibility={{
           screenReaderInstructions: {
             draggable:
-              "Tekan spasi untuk mengangkat kartu, panah untuk memindahkan, dan spasi untuk meletakkan. Gunakan tombol Ubah tahap untuk pilihan tahap langsung.",
+              "Press space to pick up, arrow keys to move, and space to drop. Or use Move stage.",
           },
         }}
       >
@@ -482,7 +478,9 @@ function MoveModal({
       if (stage === "Deal") {
         const missing = missingBant(record);
         if (missing.length)
-          throw new Error(`Lengkapi ${missing.join(", ")} sebelum Deal.`);
+          throw new Error(
+            `Complete ${missing.join(", ")} before moving to Deal.`,
+          );
         complete(record, stage);
         return;
       }
@@ -507,7 +505,7 @@ function MoveModal({
   return (
     <Modal
       wide
-      title="Perpindahan tahap & kualifikasi"
+      title="Move Stage"
       description={`${r.code} · ${r.company}`}
       onClose={onClose}
     >
@@ -515,9 +513,9 @@ function MoveModal({
         <FormError error={error} />
         <div className="stage-intensity-grid">
           <label>
-            Tahap
+            Stage
             <Select
-              aria-label="Tahap tujuan"
+              aria-label="Target stage"
               required
               value={stage}
               onChange={(e) => {
@@ -533,7 +531,7 @@ function MoveModal({
           <label>
             Intensity *
             <Select
-              aria-label="Intensity tujuan"
+              aria-label="Target intensity"
               required
               value={temperature}
               onChange={(e) => setTemperature(e.target.value)}
@@ -543,16 +541,6 @@ function MoveModal({
               ))}
             </Select>
           </label>
-        </div>
-        <div className="callout">
-          <AlertTriangle size={17} />
-          <div>
-            <strong>BANT wajib untuk Warm/Hot dan Deal.</strong>
-            <p>
-              Budget berupa angka terverifikasi; Authority, Needs dan Timeline
-              harus jelas.
-            </p>
-          </div>
         </div>
         <div className="form-grid">
           {[
@@ -575,12 +563,12 @@ function MoveModal({
           ))}
         </div>
         <label>
-          Alasan / konteks perpindahan
+          Reason / Notes
           <textarea
-            aria-label="Alasan perpindahan"
+            aria-label="Move reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Wajib jika kembali ke tahap sebelumnya."
+            placeholder="Required when moving backward"
           />
         </label>
         <div className="dialog-footer">
@@ -588,9 +576,7 @@ function MoveModal({
             Edit Potential
           </Button>
           <Button busy={busy} type="submit">
-            {stage === "Deal"
-              ? "Lanjut persetujuan Deal"
-              : "Simpan perpindahan"}
+            {stage === "Deal" ? "Continue to Deal" : "Save"}
           </Button>
         </div>
       </form>
@@ -610,25 +596,21 @@ export function PipelinePage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">PIPELINE AKTIF</span>
+          <span className="eyebrow">PIPELINE</span>
           <h1>Leads Tracking</h1>
-          <p>
-            Pantau stage, intensity, aktivitas, dan usia peluang dalam satu
-            tempat.
-          </p>
         </div>
         <Link className="button secondary" to="/potential">
           <LayoutList size={16} />
-          Tabel Potential
+          Potential Table
         </Link>
       </div>
       <div className="pipeline-toolbar">
         <div className="search-field">
           <Search size={17} />
           <Input
-            aria-label="Cari peluang di kanban"
+            aria-label="Search board"
             value={search}
-            placeholder="Cari perusahaan, proyek, atau kode…"
+            placeholder="Search company, project, or code…"
             onChange={(e) => {
               setSearch(e.target.value);
               setParams(

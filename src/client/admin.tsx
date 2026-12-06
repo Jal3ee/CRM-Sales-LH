@@ -45,6 +45,7 @@ import { useAuth } from "./auth";
 import { SETTING_GROUPS, type SettingDefinition } from "../shared/settings";
 import { ImportButton } from "./imports";
 import { BackupsPanel } from "./backups";
+
 export function AdminOverview() {
   const q = useQuery({
     queryKey: ["admin", "overview"],
@@ -55,11 +56,10 @@ export function AdminOverview() {
       <div className="page-heading">
         <div>
           <span className="eyebrow">ADMIN CONSOLE</span>
-          <h1>Workspace, terkendali.</h1>
-          <p>Kelola akses, pengaturan, dan aktivitas dari satu tempat.</p>
+          <h1>Admin Console</h1>
         </div>
         <Badge tone="success">
-          <ShieldCheck size={13} /> Verifikasi dua langkah aktif
+          <ShieldCheck size={13} /> 2FA Enforced
         </Badge>
       </div>
       {q.isPending ? (
@@ -72,26 +72,26 @@ export function AdminOverview() {
             <Stat
               icon={Users}
               value={q.data.users}
-              label="Akun aktif"
-              note="Di workspace"
+              label="Active Users"
+              note="Workspace"
             />
             <Stat
               icon={Activity}
               value={q.data.actions}
-              label="Aktivitas tercatat"
-              note="24 jam terakhir"
+              label="Logged Actions"
+              note="Last 24h"
             />
             <Stat
               icon={AlertTriangle}
               value={q.data.errors}
-              label="Gagal / ditolak"
-              note="24 jam terakhir"
+              label="Failed / Denied"
+              note="Last 24h"
             />
             <Stat
               icon={HardDrive}
               value={q.data.files}
-              label="Berkas Google Drive"
-              note="Metadata terhubung"
+              label="Drive Files"
+              note="Linked metadata"
             />
           </div>
           <div className="admin-shortcuts">
@@ -99,25 +99,25 @@ export function AdminOverview() {
               [
                 "/admin/users",
                 "Users & Teams",
-                "Akun, role, dan akses workspace.",
+                "Accounts, roles, and permissions.",
                 Users,
               ],
               [
                 "/admin/configuration",
                 "Configuration",
-                "Pengaturan seluruh modul dan integrasi.",
+                "Module settings and integrations.",
                 Settings2,
               ],
               [
                 "/admin/logs",
                 "Activity Logs",
-                "Telusuri aksi, perubahan, dan hasil proses.",
+                "Audit trail and system events.",
                 History,
               ],
               [
                 "/admin/usage",
-                "Durasi Aktif & QoL",
-                "Waktu pemakaian nyata (bukan idle), histori harian, dan blueprint otomatisasi.",
+                "Active Usage",
+                "Active user duration and daily history.",
                 Clock,
               ],
             ].map(([url, title, description, Icon]: any) => (
@@ -134,17 +134,19 @@ export function AdminOverview() {
     </div>
   );
 }
+
 function formatActiveDuration(seconds: number) {
   const s = Math.max(0, Math.round(seconds || 0));
-  if (s === 0) return "0 mnt";
-  if (s < 60) return `${s} dtk`;
+  if (s === 0) return "0m";
+  if (s < 60) return `${s}s`;
   const m = Math.floor(s / 60);
   const remS = s % 60;
-  if (m < 60) return remS > 0 ? `${m} mnt ${remS} dtk` : `${m} mnt`;
+  if (m < 60) return remS > 0 ? `${m}m ${remS}s` : `${m}m`;
   const h = Math.floor(m / 60);
   const remM = m % 60;
-  return remM > 0 ? `${h} jam ${remM} mnt` : `${h} jam`;
+  return remM > 0 ? `${h}h ${remM}m` : `${h}h`;
 }
+
 export function UsagePage() {
   const [days, setDays] = useState("14"),
     [userFilter, setUserFilter] = useState("");
@@ -181,33 +183,12 @@ export function UsagePage() {
     <div className="page">
       <div className="page-heading">
         <div>
-          <span className="eyebrow">
-            TELEMETRI PEMAKAIAN AKTUAL & OTOMATISASI
-          </span>
-          <h1>Durasi Pemakaian CRM & Blueprint QoL</h1>
-          <p>
-            Mengukur waktu aktif nyata setiap user saat benar-benar bergerak,
-            mengetik, atau berinteraksi (bukan tab diam/idle).
-          </p>
+          <span className="eyebrow">USAGE TELEMETRY</span>
+          <h1>Active Usage</h1>
         </div>
         <Badge tone="success">
-          <Clock size={13} /> Anti-Idle Tracking (Window 15 dtk)
+          <Clock size={13} /> 15s Active Window
         </Badge>
-      </div>
-
-      <div className="callout">
-        <Clock size={19} />
-        <div>
-          <strong>Metodologi Pengukuran Waktu Aktif Nyata (Zero-Idle)</strong>
-          <p>
-            Sistem hanya menghitung detik ketika tab CRM terlihat aktif{" "}
-            (<code>visibilityState === "visible"</code>) <strong>DAN</strong>{" "}
-            terdapat pergerakan nyata (gerakan kursor, klik, ketikan keyboard,
-            scroll, atau sentuhan layar) dalam jendela 15 detik terakhir. Jika
-            user meninggalkan layar atau diam lebih dari 15 detik, penghitung
-            otomatis berhenti.
-          </p>
-        </div>
       </div>
 
       {q.isPending ? (
@@ -220,45 +201,39 @@ export function UsagePage() {
             <Stat
               icon={Clock}
               value={formatActiveDuration(totalTodaySeconds)}
-              label="Total Waktu Aktif Hari Ini"
-              note={`${activeTodayUsers} user aktif bergerak hari ini`}
+              label="Active Today"
+              note={`${activeTodayUsers} active user(s)`}
             />
             <Stat
               icon={Activity}
               value={formatActiveDuration(totalPeriodSeconds)}
-              label={`Total Waktu Aktif (${days} Hari)`}
-              note="Akumulasi pergerakan nyata tim"
+              label={`Active (${days}d)`}
+              note="Team total"
             />
             <Stat
               icon={Sparkles}
-              value={totalInteractions.toLocaleString("id-ID")}
-              label={`Interaksi Tercatat (${days} Hari)`}
-              note="Klik, ketik, navigasi, & aksi"
+              value={totalInteractions.toLocaleString("en-US")}
+              label={`Interactions (${days}d)`}
+              note="Recorded events"
             />
             <Stat
               icon={Users}
               value={users.length}
-              label="Total Akun Terpantau"
-              note={`Zona waktu ${q.data.timezone}`}
+              label="Monitored Users"
+              note={`Timezone: ${q.data.timezone}`}
             />
           </div>
 
           <section className="table-panel" style={{ marginBottom: 24 }}>
             <div className="table-toolbar">
-              <div>
-                <strong>Ringkasan Durasi Aktif per User</strong>
-                <p className="muted small">
-                  Perbandingan waktu aktif hari ini, 7 hari terakhir, dan
-                  periode terpilih.
-                </p>
-              </div>
+              <strong>Active Duration by User</strong>
               <div className="table-tools">
                 <Select
-                  aria-label="Filter user durasi"
+                  aria-label="Filter user"
                   value={userFilter}
                   onChange={(e) => setUserFilter(e.target.value)}
                 >
-                  <option value="">Semua anggota tim</option>
+                  <option value="">All users</option>
                   {users.map((u) => (
                     <option key={u.id} value={u.id}>
                       {u.name} ({u.role})
@@ -266,15 +241,15 @@ export function UsagePage() {
                   ))}
                 </Select>
                 <Select
-                  aria-label="Periode hari"
+                  aria-label="Date range"
                   value={days}
                   onChange={(e) => setDays(e.target.value)}
                 >
-                  <option value="7">7 hari terakhir</option>
-                  <option value="14">14 hari terakhir</option>
-                  <option value="30">30 hari terakhir</option>
-                  <option value="60">60 hari terakhir</option>
-                  <option value="90">90 hari terakhir</option>
+                  <option value="7">Last 7 days</option>
+                  <option value="14">Last 14 days</option>
+                  <option value="30">Last 30 days</option>
+                  <option value="60">Last 60 days</option>
+                  <option value="90">Last 90 days</option>
                 </Select>
               </div>
             </div>
@@ -282,14 +257,14 @@ export function UsagePage() {
               <table className="data-table">
                 <thead>
                   <tr>
-                    <th>Anggota Tim</th>
+                    <th>User</th>
                     <th>Role</th>
-                    <th>Aktif Hari Ini</th>
-                    <th>Interaksi Hari Ini</th>
-                    <th>7 Hari Terakhir</th>
-                    <th>Total ({days} Hari)</th>
-                    <th>Rata-rata / Hari Aktif</th>
-                    <th>Pergerakan Terakhir</th>
+                    <th>Today</th>
+                    <th>Interactions Today</th>
+                    <th>Last 7d</th>
+                    <th>Total ({days}d)</th>
+                    <th>Daily Avg</th>
+                    <th>Last Active</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -315,17 +290,14 @@ export function UsagePage() {
                           <Badge>{u.role}</Badge>
                         </td>
                         <td>
-                          <Badge
-                            tone={u.today_seconds > 0 ? "success" : ""}
-                          >
+                          <Badge tone={u.today_seconds > 0 ? "success" : ""}>
                             {formatActiveDuration(u.today_seconds)}
                           </Badge>
                         </td>
                         <td>
                           {Number(u.today_interactions || 0).toLocaleString(
-                            "id-ID",
-                          )}{" "}
-                          aksi
+                            "en-US",
+                          )}
                         </td>
                         <td>{formatActiveDuration(u.week_seconds)}</td>
                         <td>
@@ -333,14 +305,14 @@ export function UsagePage() {
                             {formatActiveDuration(u.period_seconds)}
                           </strong>
                           <small className="cell-subtext">
-                            {u.active_days} hari aktif
+                            {u.active_days} active day(s)
                           </small>
                         </td>
-                        <td>{formatActiveDuration(avgSec)} / hari</td>
+                        <td>{formatActiveDuration(avgSec)}/d</td>
                         <td>
                           {u.last_active_at
                             ? date(u.last_active_at, true)
-                            : "Belum tercatat"}
+                            : "Never"}
                         </td>
                       </tr>
                     );
@@ -350,35 +322,26 @@ export function UsagePage() {
             </div>
           </section>
 
-          <section className="table-panel" style={{ marginBottom: 24 }}>
+          <section className="table-panel">
             <div className="table-toolbar">
-              <div>
-                <strong>Log Historikal Harian per User</strong>
-                <p className="muted small">
-                  Catatan harian tanggal demi tanggal beserta rincian waktu
-                  di setiap modul.
-                </p>
-              </div>
-              <Badge>{history.length} baris histori harian</Badge>
+              <strong>Daily Activity Log</strong>
+              <Badge>{history.length} entries</Badge>
             </div>
             {history.length === 0 ? (
-              <EmptyState
-                title="Belum ada histori pada filter ini"
-                description="Begitu user bergerak atau mengetik di CRM, durasi aktif hariannya langsung tercatat otomatis setiap 15 detik."
-              />
+              <EmptyState description="No usage records for this filter." />
             ) : (
               <div className="table-scroll">
                 <table className="data-table">
                   <thead>
                     <tr>
-                      <th>Tanggal</th>
+                      <th>Date</th>
                       <th>User</th>
                       <th>Role</th>
-                      <th>Durasi Aktif Aktual</th>
-                      <th>Jumlah Interaksi</th>
-                      <th>Mulai Aktif</th>
-                      <th>Terakhir Aktif</th>
-                      <th>Rincian Modul yang Dibuka</th>
+                      <th>Active Time</th>
+                      <th>Interactions</th>
+                      <th>First Seen</th>
+                      <th>Last Seen</th>
+                      <th>Modules</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -413,9 +376,8 @@ export function UsagePage() {
                           </td>
                           <td>
                             {Number(h.interaction_count || 0).toLocaleString(
-                              "id-ID",
-                            )}{" "}
-                            interaksi
+                              "en-US",
+                            )}
                           </td>
                           <td className="nowrap">
                             {date(h.first_active_at, true)}
@@ -436,104 +398,12 @@ export function UsagePage() {
               </div>
             )}
           </section>
-
-          <section className="panel qol-recommendations">
-            <div className="section-heading">
-              <div>
-                <span className="eyebrow">
-                  ANALISIS BUSINESS FLOW & REKOMENDASI OTOMATISASI
-                </span>
-                <h2>
-                  Blueprint QoL: Agar Tim Sales Hanya Sebentar Mengurus Data di
-                  CRM
-                </h2>
-                <p className="muted small">
-                  Dirancang khusus dari alur bisnis LindungiHutan (Outbound /
-                  All Leads → Potential → BANT & Meeting → Proposal/LoI →
-                  Handover CL → Sales Deal → Admin Dokumen → Piutang).
-                </p>
-              </div>
-              <Badge tone="success">Target: &lt; 15 menit/hari di CRM</Badge>
-            </div>
-            <div className="report-bento">
-              <article className="workspace-item">
-                <Badge tone="success">SUDAH AKTIF DI SISTEM INI</Badge>
-                <h4>1. Otomatisasi Set Up Meeting (Initial Meet & Nego Meet)</h4>
-                <p className="small muted">
-                  Saat sales klik <strong>+ Set Initial Meet</strong> atau{" "}
-                  <strong>+ Set Nego Meet</strong>, sistem langsung mengisi
-                  otomatis nama PIC klien, email, judul, dan preset waktu 1 klik
-                  (Hari ini / Besok). Begitu disimpan, jadwal & catatan langsung
-                  tertulis di ringkasan proyek, mengupdate{" "}
-                  <em>Langkah berikutnya</em>, tanggal tindak lanjut, serta
-                  mereset umur Rotten saat ditandai selesai.
-                </p>
-              </article>
-              <article className="workspace-item">
-                <Badge tone="success">SUDAH AKTIF DI SISTEM INI</Badge>
-                <h4>2. Zero-Typing Lead Matcher & Auto-Format WhatsApp +62</h4>
-                <p className="small muted">
-                  Pemilihan lead di Potential menampilkan kartu rekomendasi
-                  terdekat dalam 1 klik. Nomor WhatsApp sudah memiliki prefix{" "}
-                  <code>+62</code> permanen (cukup ketik angka) disertai tombol{" "}
-                  <strong>Chat WA ↗</strong> (deep-link <code>wa.me</code>) dan{" "}
-                  <strong>Kirim Email ↗</strong> langsung dari kartu pop-up.
-                </p>
-              </article>
-              <article className="workspace-item">
-                <Badge tone="success">SUDAH AKTIF DI SISTEM INI</Badge>
-                <h4>3. Center Pop-up Card + Inline BANT Quick-Edit</h4>
-                <p className="small muted">
-                  Seluruh detail Potential dibuka dalam Center Pop-up Card
-                  dengan latar belakang blur. Mengisi Budget, Authority, Needs,
-                  dan Timeline cukup klik langsung pada kartu BANT tanpa perlu
-                  membuka modal berlapis-lapis.
-                </p>
-              </article>
-              <article className="workspace-item">
-                <Badge tone="warning">REKOMENDASI TAHAP BERIKUTNYA</Badge>
-                <h4>4. Auto-Stage Progression dari Aksi Operasional</h4>
-                <p className="small muted">
-                  Saat <strong>Initial Meeting</strong> dibuat/selesai, stage
-                  otomatis naik dari <em>Pre-Meeting</em> ke{" "}
-                  <em>Initial Meeting</em>. Saat lampiran{" "}
-                  <strong>Proposal</strong> dikonfirmasi kirim, stage otomatis
-                  berpindah ke <em>Proposal Sent</em>. Saat{" "}
-                  <strong>Nego Meet</strong> dicatat, otomatis naik ke{" "}
-                  <em>Negotiation</em>. Sales tidak perlu lagi drag-and-drop
-                  kanban manual.
-                </p>
-              </article>
-              <article className="workspace-item">
-                <Badge tone="warning">REKOMENDASI TAHAP BERIKUTNYA</Badge>
-                <h4>5. WhatsApp Template & Follow-Up 1-Klik</h4>
-                <p className="small muted">
-                  Tombol <strong>Chat WA ↗</strong> dilengkapi pilihan template
-                  pesan otomatis berdasarkan stage (misal: template perkenalan
-                  Initial Meet, konfirmasi pengiriman Proposal CorporaTree, atau
-                  reminder MoU) yang otomatis menyisipkan nama PIC dan nama
-                  perusahaan, sekaligus mencatat aktivitas follow-up ke
-                  timeline.
-                </p>
-              </article>
-              <article className="workspace-item">
-                <Badge tone="warning">REKOMENDASI TAHAP BERIKUTNYA</Badge>
-                <h4>6. Morning Focus Mode & Auto-Reminder SLA / Rotten</h4>
-                <p className="small muted">
-                  Begitu sales login di pagi hari, tampil 3–5 kartu prioritas{" "}
-                  <em>"Harus Diselesaikan Hari Ini"</em> (peluang mendekati SLA,
-                  meeting hari ini, dan proposal yang belum di-follow up &gt; 3
-                  hari) dengan tombol aksi 1-klik langsung di Beranda tanpa
-                  perlu membuka tabel dan filter.
-                </p>
-              </article>
-            </div>
-          </section>
         </>
       )}
     </div>
   );
 }
+
 export function UsersPage() {
   const q = useQuery({
       queryKey: ["admin", "users"],
@@ -559,11 +429,11 @@ export function UsersPage() {
         (!roleFilter || u.role === roleFilter) &&
         (!typeFilter || u.account_type === typeFilter) &&
         `${u.name} ${u.username} ${u.email || ""} ${u.mentor_name || ""}`
-          .toLocaleLowerCase("id")
-          .includes(search.toLocaleLowerCase("id")),
+          .toLowerCase()
+          .includes(search.toLowerCase()),
     )
     .sort((a: any, b: any) =>
-      String(a[order] || "").localeCompare(String(b[order] || ""), "id"),
+      String(a[order] || "").localeCompare(String(b[order] || "")),
     );
   async function change(e: FormEvent) {
     e.preventDefault();
@@ -574,7 +444,7 @@ export function UsersPage() {
         selected.account_type === "intern" &&
         !Number.isFinite(new Date(selected.access_expires_at).getTime())
       )
-        throw new Error("Isi tanggal berakhir akses magang.");
+        throw new Error("Intern access expiration date is required.");
       await api(`/api/v1/admin/users/${selected.id}`, {
         method: "PATCH",
         body: JSON.stringify({
@@ -595,7 +465,7 @@ export function UsersPage() {
       });
       client.invalidateQueries({ queryKey: ["admin", "users"] });
       client.invalidateQueries({ queryKey: ["catalog"] });
-      toast("Hak akses diperbarui. Sesi user dicabut.");
+      toast("User access updated.");
       setSelected(null);
     } catch (e) {
       setError(e);
@@ -608,7 +478,7 @@ export function UsersPage() {
     try {
       const r = await post(`/api/v1/admin/users/${id}/reset`);
       setLink(r.activationUrl);
-      toast("Tautan reset dibuat. Bagikan melalui kanal terverifikasi.");
+      toast("Password reset link generated.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -621,28 +491,16 @@ export function UsersPage() {
         <div>
           <span className="eyebrow">ADMIN CONSOLE</span>
           <h1>Users & Teams</h1>
-          <p>Akun, peran, dan akses setiap anggota tim.</p>
         </div>
         <Button onClick={() => setCreate(true)}>
-          <Plus size={16} /> Undang user
+          <Plus size={16} /> Invite User
         </Button>
-      </div>
-      <div className="callout">
-        <ShieldCheck size={19} />
-        <div>
-          <strong>Akses mengikuti role di server.</strong>
-          <p>
-            Piutang & Admin Dokumen: Lead, Admin, Analyst, Manager, Viewer
-            (baca saja). Pengaturan & Console: Lead, Analyst, Manager. Role
-            Viewer hanya melihat data & download Excel tanpa izin input/edit/hapus.
-          </p>
-        </div>
       </div>
       <section className="table-panel">
         <div className="table-toolbar">
           <Input
-            aria-label="Cari anggota tim"
-            placeholder="Cari nama, username, pembimbing..."
+            aria-label="Search users"
+            placeholder="Search name, username, mentor..."
             value={search}
             onChange={(e) => {
               setSearch(e.target.value);
@@ -650,41 +508,41 @@ export function UsersPage() {
             }}
           />
           <Select
-            aria-label="Filter role anggota"
+            aria-label="Filter by role"
             value={roleFilter}
             onChange={(e) => {
               setRoleFilter(e.target.value);
               setUserPage(1);
             }}
           >
-            <option value="">Semua role</option>
+            <option value="">All roles</option>
             {ROLES.map((r) => (
               <option key={r}>{r}</option>
             ))}
           </Select>
           <Select
-            aria-label="Filter jenis akun"
+            aria-label="Filter by account type"
             value={typeFilter}
             onChange={(e) => {
               setTypeFilter(e.target.value);
               setUserPage(1);
             }}
           >
-            <option value="">Semua akun</option>
-            <option value="permanent">Permanen</option>
-            <option value="intern">Magang</option>
+            <option value="">All types</option>
+            <option value="permanent">Permanent</option>
+            <option value="intern">Intern</option>
           </Select>
           <Select
-            aria-label="Urutkan anggota"
+            aria-label="Sort users"
             value={order}
             onChange={(e) => {
               setOrder(e.target.value);
               setUserPage(1);
             }}
           >
-            <option value="name">Nama A-Z</option>
-            <option value="username">Username A-Z</option>
-            <option value="role">Role A-Z</option>
+            <option value="name">Name A–Z</option>
+            <option value="username">Username A–Z</option>
+            <option value="role">Role A–Z</option>
           </Select>
         </div>
         {q.isPending ? (
@@ -696,12 +554,12 @@ export function UsersPage() {
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Anggota tim</th>
+                  <th>User</th>
                   <th>Username</th>
                   <th>Role</th>
                   <th>Status</th>
                   <th>MFA</th>
-                  <th>Tindakan</th>
+                  <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -716,9 +574,8 @@ export function UsersPage() {
                         </span>
                         {u.account_type === "intern" && (
                           <small className="cell-subtext">
-                            Magang ·{" "}
-                            {u.mentor_name || "Pembimbing belum tersedia"} ·
-                            berakhir {date(u.access_expires_at, true)}
+                            Intern · {u.mentor_name || "No mentor"} · expires{" "}
+                            {date(u.access_expires_at, true)}
                           </small>
                         )}
                       </td>
@@ -730,17 +587,17 @@ export function UsersPage() {
                         <Badge tone={u.active ? "success" : ""}>
                           {u.access_expires_at &&
                           new Date(u.access_expires_at).getTime() <= Date.now()
-                            ? "Kedaluwarsa"
+                            ? "Expired"
                             : u.active
-                              ? "Aktif"
-                              : "Belum aktif / nonaktif"}
+                              ? "Active"
+                              : "Inactive"}
                         </Badge>
                       </td>
                       <td>
                         {u.mfa_enabled ? (
-                          <Badge tone="success">Aktif</Badge>
+                          <Badge tone="success">Enabled</Badge>
                         ) : (
-                          "Belum diaktifkan"
+                          "Disabled"
                         )}
                       </td>
                       <td>
@@ -754,7 +611,7 @@ export function UsersPage() {
                               setError(undefined);
                             }}
                           >
-                            Kelola akses
+                            Edit
                           </Button>
                           <Button
                             variant="ghost"
@@ -770,7 +627,7 @@ export function UsersPage() {
                 {!visibleUsers.length && (
                   <tr>
                     <td colSpan={6}>
-                      <EmptyState description="Tidak ada anggota yang cocok dengan filter." />
+                      <EmptyState description="No matching users." />
                     </td>
                   </tr>
                 )}
@@ -780,7 +637,7 @@ export function UsersPage() {
         )}
         <div className="table-footer">
           <span>
-            {visibleUsers.length} anggota / Halaman {userPage}
+            {visibleUsers.length} users · Page {userPage}
           </span>
           <div>
             <Button
@@ -788,14 +645,14 @@ export function UsersPage() {
               disabled={userPage === 1}
               onClick={() => setUserPage(userPage - 1)}
             >
-              Sebelum
+              Prev
             </Button>
             <Button
               variant="ghost"
               disabled={userPage * 20 >= visibleUsers.length}
               onClick={() => setUserPage(userPage + 1)}
             >
-              Berikut
+              Next
             </Button>
           </div>
         </div>
@@ -814,16 +671,15 @@ export function UsersPage() {
       )}
       {selected && (
         <Modal
-          title={`Akses ${selected.name}`}
-          description="Perubahan role/status mencabut seluruh sesi user ini."
+          title={`Edit ${selected.name}`}
           onClose={() => setSelected(null)}
         >
           <form noValidate onSubmit={change} className="action-form">
             <FormError error={error} />
             <label>
-              Nama lengkap
+              Full Name
               <Input
-                aria-label="Edit nama lengkap"
+                aria-label="Full name"
                 value={selected.name}
                 onChange={(e) =>
                   setSelected((v: any) => ({ ...v, name: e.target.value }))
@@ -833,7 +689,7 @@ export function UsersPage() {
             <label>
               Username
               <Input
-                aria-label="Edit username"
+                aria-label="Username"
                 value={selected.username}
                 onChange={(e) =>
                   setSelected((v: any) => ({ ...v, username: e.target.value }))
@@ -841,10 +697,10 @@ export function UsersPage() {
               />
             </label>
             <label>
-              Email (opsional)
+              Email (optional)
               <Input
                 type="email"
-                aria-label="Edit email"
+                aria-label="Email"
                 value={selected.email || ""}
                 onChange={(e) =>
                   setSelected((v: any) => ({ ...v, email: e.target.value }))
@@ -854,9 +710,9 @@ export function UsersPage() {
             {selected.account_type === "intern" && (
               <>
                 <label>
-                  Pembimbing
+                  Mentor
                   <Select
-                    aria-label="Edit pembimbing"
+                    aria-label="Mentor"
                     value={selected.mentor_id || ""}
                     onChange={(e) =>
                       setSelected((v: any) => ({
@@ -880,9 +736,9 @@ export function UsersPage() {
                   </Select>
                 </label>
                 <label>
-                  Akses berakhir
+                  Access Expires
                   <Input
-                    aria-label="Edit masa akses"
+                    aria-label="Access expiration"
                     type="datetime-local"
                     value={(() => {
                       const d = new Date(selected.access_expires_at);
@@ -920,7 +776,7 @@ export function UsersPage() {
                 checked={active}
                 onChange={(e) => setActive(e.target.checked)}
               />{" "}
-              Akun aktif
+              Active account
             </label>
             <div className="dialog-footer">
               <Button
@@ -928,36 +784,38 @@ export function UsersPage() {
                 variant="secondary"
                 onClick={() => setSelected(null)}
               >
-                Batal
+                Cancel
               </Button>
-              <Button busy={busy}>Simpan akses</Button>
+              <Button busy={busy}>Save</Button>
             </div>
           </form>
         </Modal>
       )}
       {link && (
         <Modal
-          title="Tautan aktivasi / reset"
-          description="Tautan sekali pakai. Bagikan hanya kepada pemilik akun melalui kanal terverifikasi."
+          title="Activation / Reset Link"
+          description="One-time link. Share securely with the account owner."
           onClose={() => setLink("")}
         >
           <div className="action-form">
-            <textarea readOnly rows={3} value={link} aria-label="Tautan akun" />
+            <textarea
+              readOnly
+              rows={3}
+              value={link}
+              aria-label="Activation link"
+            />
             <Button
               onClick={async () => {
                 try {
                   await navigator.clipboard.writeText(link);
-                  toast("Tautan disalin.");
+                  toast("Link copied.");
                 } catch {
-                  toast(
-                    "Tidak dapat menyalin. Pilih dan salin tautan secara manual.",
-                    true,
-                  );
+                  toast("Failed to copy link.", true);
                 }
               }}
             >
               <Copy size={16} />
-              Salin tautan
+              Copy Link
             </Button>
           </div>
         </Modal>
@@ -965,6 +823,7 @@ export function UsersPage() {
     </div>
   );
 }
+
 function InviteModal({
   close,
   done,
@@ -1012,17 +871,13 @@ function InviteModal({
     }
   }
   return (
-    <Modal
-      title="Undang anggota tim"
-      description="User memilih password sendiri. Akun belum aktif sampai tautan dipakai."
-      onClose={close}
-    >
+    <Modal title="Invite User" onClose={close}>
       <form noValidate onSubmit={submit} className="action-form">
         <FormError error={error} />
         <label>
-          Jenis akun
+          Account Type
           <Select
-            aria-label="Jenis akun"
+            aria-label="Account type"
             value={values.accountType}
             onChange={(e) =>
               setValues((v) => ({
@@ -1032,14 +887,14 @@ function InviteModal({
               }))
             }
           >
-            <option value="permanent">Anggota tetap</option>
-            <option value="intern">Magang · akses sementara</option>
+            <option value="permanent">Permanent</option>
+            <option value="intern">Intern (Temporary)</option>
           </Select>
         </label>
         {[
-          ["name", "Nama lengkap"],
+          ["name", "Full Name"],
           ["username", "Username"],
-          ["email", "Email (opsional)"],
+          ["email", "Email (optional)"],
         ].map(([k, l]) => (
           <label key={k}>
             {l}
@@ -1067,15 +922,15 @@ function InviteModal({
         {values.accountType === "intern" && (
           <>
             <label>
-              Pembimbing / mentor
+              Mentor
               <Select
-                aria-label="Pembimbing magang"
+                aria-label="Intern mentor"
                 value={values.mentorId}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, mentorId: e.target.value }))
                 }
               >
-                <option value="">Pilih pembimbing aktif</option>
+                <option value="">Select active mentor</option>
                 {(people.data?.items || [])
                   .filter(
                     (u: any) =>
@@ -1091,9 +946,9 @@ function InviteModal({
               </Select>
             </label>
             <label>
-              Akses berakhir
+              Access Expires
               <Input
-                aria-label="Akses magang berakhir"
+                aria-label="Intern access expiration"
                 type="datetime-local"
                 value={values.accessExpiresAt}
                 onChange={(e) =>
@@ -1101,41 +956,32 @@ function InviteModal({
                 }
               />
             </label>
-            <p className="muted small">
-              Magang hanya mengakses data operasional miliknya; tanpa keuangan,
-              console, impor massal, atau handover. Sesi otomatis berakhir saat
-              masa akses habis.
-            </p>
           </>
         )}
         <div className="dialog-footer">
           <Button variant="secondary" type="button" onClick={close}>
-            Batal
+            Cancel
           </Button>
-          <Button busy={busy}>Buat undangan</Button>
+          <Button busy={busy}>Create Invite</Button>
         </div>
       </form>
     </Modal>
   );
 }
+
 function RoleMatrix() {
   return (
     <section className="panel role-matrix">
-      <h2>Matriks akses</h2>
-      <p className="muted">
-        Batas modul mengikuti aturan workspace. Viewer hanya membaca seluruh
-        data & mengunduh Excel; Analyst membaca data operasional dan dapat
-        mengelola konfigurasi sesuai akses console.
-      </p>
+      <h2>Role Permissions</h2>
       <div className="table-scroll">
         <table className="data-table">
           <thead>
             <tr>
               <th>Role</th>
-              <th>Lihat Data & Download Excel</th>
-              <th>Input / Edit / Hapus</th>
-              <th>Piutang / Admin Dokumen</th>
-              <th>Pengaturan / Console</th>
+              <th>Read & Export</th>
+              <th>Create / Edit / Delete</th>
+              <th>Receivables & Docs</th>
+              <th>Admin Console</th>
             </tr>
           </thead>
           <tbody>
@@ -1151,7 +997,7 @@ function RoleMatrix() {
                   {canWriteModule(r, "leads") ? (
                     <Check size={17} />
                   ) : (
-                    <span className="muted">Baca saja</span>
+                    <span className="muted">Read-only</span>
                   )}
                 </td>
                 <td>
@@ -1176,6 +1022,7 @@ function RoleMatrix() {
     </section>
   );
 }
+
 export function ConfigurationPage() {
   const q = useQuery({
       queryKey: ["admin", "settings"],
@@ -1210,35 +1057,37 @@ export function ConfigurationPage() {
           .includes(search.toLowerCase())
       : d.group === group,
   );
+  const isIntegrations = group === "Integrasi" || group === "Integrations";
+  const isNotifications = group === "Notifikasi" || group === "Notifications";
+  const isOperations = group === "Operasional" || group === "Operations";
   return (
     <div className="page">
       <div className="page-heading">
         <div>
           <span className="eyebrow">ADMIN CONSOLE</span>
           <h1>Configuration</h1>
-          <p>Pengaturan yang konsisten untuk seluruh workspace.</p>
         </div>
         <div className="table-tools">
           <ImportButton module="configuration" />
           <Badge>
-            <History size={13} /> Perubahan memiliki versi & log
+            <History size={13} /> Versioned
           </Badge>
         </div>
       </div>
-      {group === "Integrasi" && (
+      {isIntegrations && (
         <>
           <CalendarIntegration />
           <FonnteIntegration />
         </>
       )}
-      {group === "Notifikasi" && <FonnteIntegration />}
+      {isNotifications && <FonnteIntegration />}
       <div className="settings-layout">
-        <nav className="settings-nav" aria-label="Kelompok pengaturan">
+        <nav className="settings-nav" aria-label="Setting groups">
           <div className="search-field">
             <Search size={16} />
             <Input
-              aria-label="Cari pengaturan"
-              placeholder="Cari pengaturan…"
+              aria-label="Search settings"
+              placeholder="Search settings..."
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1266,14 +1115,10 @@ export function ConfigurationPage() {
             <>
               <div className="settings-section-heading">
                 <span className="eyebrow">WORKSPACE SETTINGS</span>
-                <h2>{search ? "Hasil pencarian" : group}</h2>
-                <p className="muted">
-                  Tinjau dampak sebelum menyimpan. Konfigurasi lama tetap dapat
-                  ditelusuri.
-                </p>
+                <h2>{search ? "Search Results" : group}</h2>
               </div>
               {defs.length === 0 && (
-                <EmptyState description="Tidak ada pengaturan yang cocok dengan pencarian." />
+                <EmptyState description="No matching settings." />
               )}
               {defs.map((d: SettingDefinition) => {
                 const state = q.data.values[d.key];
@@ -1283,24 +1128,24 @@ export function ConfigurationPage() {
                       <h3>{d.label}</h3>
                       <p>{d.description}</p>
                       <small>
-                        {d.key} · versi {state.version}
+                        {d.key} · v{state.version}
                       </small>
                     </div>
                     <div className="setting-value">
                       <span>
                         {Array.isArray(state.value)
-                          ? `${state.value.length} pilihan`
+                          ? `${state.value.length} items`
                           : typeof state.value === "boolean"
                             ? state.value
-                              ? "Aktif"
-                              : "Nonaktif"
+                              ? "Enabled"
+                              : "Disabled"
                             : String(state.value)}
                       </span>
                       <div className="inline-actions">
                         <Button
                           variant="ghost"
                           onClick={() => setHistory(d.key)}
-                          aria-label={`Riwayat ${d.label}`}
+                          aria-label={`History for ${d.label}`}
                         >
                           <History size={15} />
                         </Button>
@@ -1311,40 +1156,34 @@ export function ConfigurationPage() {
                           }
                           disabled={d.key === "integrations.storage"}
                         >
-                          Ubah
+                          Edit
                         </Button>
                       </div>
                     </div>
                   </div>
                 );
               })}
-              {(group === "Operasional" ||
-                search.toLowerCase().includes("backup")) && <BackupsPanel />}
-              {(group === "Integrasi" ||
-                search.toLowerCase().includes("drive")) && (
+              {(isOperations || search.toLowerCase().includes("backup")) && (
+                <BackupsPanel />
+              )}
+              {(isIntegrations || search.toLowerCase().includes("drive")) && (
                 <div className="integration-card">
                   <div className="integration-brand">
                     <Cloud size={28} />
                     <div>
                       <h3>Google Drive</h3>
-                      <p>Dokumen, berkas, ekspor, dan arsip workspace.</p>
                     </div>
                     <Badge tone={drive.data?.connected ? "success" : "warning"}>
-                      {drive.data?.connected ? "Terhubung" : "Belum terhubung"}
+                      {drive.data?.connected ? "Connected" : "Disconnected"}
                     </Badge>
                   </div>
-                  <p className="muted">
-                    Aplikasi hanya mengelola folder CRM yang ditentukan. Folder
-                    tetap privat; user mengunduh melalui pemeriksaan akses CRM.
-                  </p>
                   {!drive.data?.configured && (
                     <div className="callout warning">
                       <div>
-                        <strong>OAuth aplikasi belum diisi</strong>
+                        <strong>OAuth not configured</strong>
                         <p>
-                          Isi GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, dan
-                          redirect URI pada environment server, lalu restart
-                          API. Secret tidak ditampilkan di console.
+                          Set GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET, and
+                          redirect URI in server environment.
                         </p>
                       </div>
                     </div>
@@ -1354,12 +1193,11 @@ export function ConfigurationPage() {
                     disabled={!drive.data?.configured}
                     onClick={connect}
                   >
-                    Hubungkan Google Drive <ExternalLink size={16} />
+                    Connect Google Drive <ExternalLink size={16} />
                   </Button>
                   {drive.data?.tlsDevelopmentOnly && (
                     <p className="small muted">
-                      Koneksi database tanpa TLS hanya diizinkan dalam
-                      development. Production memerlukan endpoint TLS.
+                      Non-TLS database connection (development only).
                     </p>
                   )}
                 </div>
@@ -1376,7 +1214,7 @@ export function ConfigurationPage() {
             setSelected(null);
             client.invalidateQueries({ queryKey: ["admin", "settings"] });
             client.invalidateQueries({ queryKey: ["catalog"] });
-            toast("Konfigurasi tersimpan sebagai versi baru.");
+            toast("Setting saved.");
           }}
         />
       )}
@@ -1396,6 +1234,7 @@ export function ConfigurationPage() {
     </div>
   );
 }
+
 function SettingEditor({
   setting,
   close,
@@ -1440,28 +1279,28 @@ function SettingEditor({
   return (
     <Modal
       title={d.label}
-      description={`${d.group} · versi saat ini ${setting.version}`}
+      description={`${d.group} · v${setting.version} → v${setting.version + 1}`}
       onClose={close}
     >
       <form noValidate onSubmit={save} className="action-form">
         <FormError error={error} />
-        <p className="muted">{d.description}</p>
+        {d.description && <p className="muted small">{d.description}</p>}
         <label>
-          Nilai baru
+          Value
           {d.kind === "list" ? (
             <textarea
               rows={7}
               value={value}
               onChange={(e) => setValue(e.target.value)}
-              placeholder="Satu pilihan per baris"
+              placeholder="One item per line"
             />
           ) : d.kind === "boolean" ? (
             <Select
               value={String(value)}
               onChange={(e) => setValue(e.target.value === "true")}
             >
-              <option value="true">Aktif</option>
-              <option value="false">Nonaktif</option>
+              <option value="true">Enabled</option>
+              <option value="false">Disabled</option>
             </Select>
           ) : d.kind === "select" ? (
             <Select value={value} onChange={(e) => setValue(e.target.value)}>
@@ -1478,17 +1317,8 @@ function SettingEditor({
             />
           )}
         </label>
-        <div className="config-diff">
-          <span>
-            Versi {setting.version} → {setting.version + 1}
-          </span>
-          <small>
-            Nilai ini akan berlaku untuk pengaturan workspace. Snapshot dokumen
-            dan transaksi historis tetap dipertahankan.
-          </small>
-        </div>
         <label>
-          Alasan perubahan
+          Change Reason
           <textarea
             required
             minLength={5}
@@ -1500,16 +1330,17 @@ function SettingEditor({
         </label>
         <div className="dialog-footer">
           <Button type="button" variant="secondary" onClick={close}>
-            Batal
+            Cancel
           </Button>
           <Button busy={busy}>
-            Publish versi baru <Check size={15} />
+            Save <Check size={15} />
           </Button>
         </div>
       </form>
     </Modal>
   );
 }
+
 function SettingHistory({
   settingKey,
   close,
@@ -1525,19 +1356,19 @@ function SettingHistory({
       api(`/api/v1/admin/settings/${encodeURIComponent(settingKey)}/history`),
   });
   return (
-    <Modal title="Riwayat konfigurasi" description={settingKey} onClose={close}>
+    <Modal title="Version History" description={settingKey} onClose={close}>
       {q.isPending ? (
         <Skeleton />
       ) : q.error ? (
         <ErrorPanel error={q.error} />
       ) : q.data.items.length === 0 ? (
-        <EmptyState description="Belum ada perubahan. Nilai default sedang digunakan." />
+        <EmptyState description="No history. Using default value." />
       ) : (
         <div className="history-list">
           {q.data.items.map((item: any) => (
             <div key={item.id}>
               <div>
-                <Badge>Versi {item.version}</Badge>
+                <Badge>v{item.version}</Badge>
                 <small>
                   {item.actor_name} · {date(item.created_at, true)}
                 </small>
@@ -1545,7 +1376,7 @@ function SettingHistory({
               <p>{item.reason}</p>
               <pre>{JSON.stringify(item.value, null, 2)}</pre>
               <Button variant="secondary" onClick={() => restore(item.value)}>
-                Gunakan nilai ini
+                Restore
               </Button>
             </div>
           ))}
@@ -1554,6 +1385,7 @@ function SettingHistory({
     </Modal>
   );
 }
+
 export function LogsPage() {
   const [module, setModule] = useState(""),
     [result, setResult] = useState(""),
@@ -1593,7 +1425,6 @@ export function LogsPage() {
         <div>
           <span className="eyebrow">ADMIN CONSOLE</span>
           <h1>Activity Logs</h1>
-          <p>Siapa melakukan apa, kapan, dan bagaimana hasilnya.</p>
         </div>
         <Badge>
           <ShieldCheck size={13} /> Append-only
@@ -1603,8 +1434,8 @@ export function LogsPage() {
         <div className="table-toolbar">
           <div className="inline-actions">
             <Input
-              aria-label="Cari log"
-              placeholder="Cari aksi, actor, request..."
+              aria-label="Search logs"
+              placeholder="Search action, actor, request..."
               value={search}
               onChange={(e) => {
                 setSearch(e.target.value);
@@ -1612,14 +1443,14 @@ export function LogsPage() {
               }}
             />
             <Select
-              aria-label="Filter actor log"
+              aria-label="Filter by actor"
               value={actor}
               onChange={(e) => {
                 setActor(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">Semua actor</option>
+              <option value="">All actors</option>
               {(users.data?.items || []).map((u: any) => (
                 <option key={u.id} value={u.id}>
                   {u.name}
@@ -1627,7 +1458,7 @@ export function LogsPage() {
               ))}
             </Select>
             <Input
-              aria-label="Log mulai"
+              aria-label="Start date"
               type="date"
               value={from}
               onChange={(e) => {
@@ -1636,7 +1467,7 @@ export function LogsPage() {
               }}
             />
             <Input
-              aria-label="Log sampai"
+              aria-label="End date"
               type="date"
               value={to}
               onChange={(e) => {
@@ -1645,25 +1476,25 @@ export function LogsPage() {
               }}
             />
             <Select
-              aria-label="Urutan log"
+              aria-label="Sort order"
               value={direction}
               onChange={(e) => {
                 setDirection(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="desc">Terbaru dahulu</option>
-              <option value="asc">Terlama dahulu</option>
+              <option value="desc">Newest first</option>
+              <option value="asc">Oldest first</option>
             </Select>
             <Select
-              aria-label="Filter modul log"
+              aria-label="Filter by module"
               value={module}
               onChange={(e) => {
                 setModule(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">Semua modul</option>
+              <option value="">All modules</option>
               {[
                 "auth",
                 "leads",
@@ -1686,37 +1517,37 @@ export function LogsPage() {
               ))}
             </Select>
             <Select
-              aria-label="Filter hasil log"
+              aria-label="Filter by result"
               value={result}
               onChange={(e) => {
                 setResult(e.target.value);
                 setPage(1);
               }}
             >
-              <option value="">Semua hasil</option>
+              <option value="">All results</option>
               {["success", "failed", "denied"].map((v) => (
                 <option key={v}>{v}</option>
               ))}
             </Select>
           </div>
-          <span className="muted small">{q.data?.total || 0} event</span>
+          <span className="muted small">{q.data?.total || 0} events</span>
         </div>
         {q.isPending ? (
           <Skeleton />
         ) : q.error ? (
           <ErrorPanel error={q.error} retry={() => q.refetch()} />
         ) : q.data.items.length === 0 ? (
-          <EmptyState description="Tidak ada log dengan filter ini." />
+          <EmptyState description="No logs found." />
         ) : (
           <div className="table-scroll">
             <table className="data-table">
               <thead>
                 <tr>
-                  <th>Waktu</th>
+                  <th>Time</th>
                   <th>Actor</th>
-                  <th>Aksi / modul</th>
-                  <th>Hasil</th>
-                  <th>Sumber</th>
+                  <th>Action / Module</th>
+                  <th>Result</th>
+                  <th>Source</th>
                   <th />
                 </tr>
               </thead>
@@ -1725,7 +1556,7 @@ export function LogsPage() {
                   <tr key={log.id} onClick={() => setSelected(log)}>
                     <td className="nowrap">{date(log.created_at, true)}</td>
                     <td>
-                      <strong>{log.actor_name || "Anonymous / Sistem"}</strong>
+                      <strong>{log.actor_name || "System"}</strong>
                       <small className="cell-subtext">
                         {log.actor_role || "—"}
                       </small>
@@ -1763,21 +1594,21 @@ export function LogsPage() {
           </div>
         )}
         <div className="table-footer">
-          <span>Halaman {page}</span>
+          <span>Page {page}</span>
           <div>
             <Button
               variant="ghost"
               disabled={page === 1}
               onClick={() => setPage(page - 1)}
             >
-              Sebelum
+              Prev
             </Button>
             <Button
               variant="ghost"
               disabled={page * 50 >= (q.data?.total || 0)}
               onClick={() => setPage(page + 1)}
             >
-              Berikut
+              Next
             </Button>
           </div>
         </div>
@@ -1791,12 +1622,12 @@ export function LogsPage() {
           <div className="action-form">
             <dl className="record-data">
               {[
-                ["Actor", selected.actor_name || "Anonymous / Sistem"],
+                ["Actor", selected.actor_name || "System"],
                 ["Role", selected.actor_role],
-                ["Hasil", selected.result],
+                ["Result", selected.result],
                 ["Target", selected.target_id],
                 ["Request ID", selected.request_id],
-                ["Sumber", selected.source],
+                ["Source", selected.source],
               ].map(([key, value]) => (
                 <div key={key}>
                   <dt>{key}</dt>
@@ -1804,14 +1635,10 @@ export function LogsPage() {
                 </div>
               ))}
             </dl>
-            <h3>Detail aman</h3>
+            <h3>Details</h3>
             <pre className="json-detail">
               {JSON.stringify(selected.detail, null, 2)}
             </pre>
-            <p className="muted small">
-              Password, secret, token, dan field sensitif tidak disimpan sebagai
-              plaintext.
-            </p>
           </div>
         </Modal>
       )}

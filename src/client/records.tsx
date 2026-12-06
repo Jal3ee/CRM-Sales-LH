@@ -50,7 +50,6 @@ import {
   Upload,
   File,
   ExternalLink,
-  CheckCircle2,
   Pencil,
   Users,
   Link2,
@@ -191,8 +190,8 @@ function RecordSelect({
       <div className="search-field">
         <Search size={14} />
         <Input
-          aria-label={`Cari ${field.label}`}
-          placeholder="Ketik nama perusahaan, kode, atau kota untuk mencari cepat…"
+          aria-label={`Search ${field.label}`}
+          placeholder="Search company, code, or city…"
           value={search}
           onChange={(e) => setSearch(e.target.value)}
         />
@@ -201,15 +200,15 @@ function RecordSelect({
         <div
           className="lead-match-preview"
           role="region"
-          aria-label="Preview lead yang paling cocok"
+          aria-label="Matching leads"
         >
           <div className="lead-match-header">
             <span>
               {queryNorm
-                ? `Hasil terdekat untuk "${search.trim()}"`
-                : "Rekomendasi lead terbaru (klik untuk memilih)"}
+                ? `Closest matches for "${search.trim()}"`
+                : "Recent leads"}
             </span>
-            <small>{records.data?.total || choices.length} tersedia</small>
+            <small>{records.data?.total || choices.length} available</small>
           </div>
           <div className="lead-match-grid">
             {scoredMatches.map((item, idx) => {
@@ -225,9 +224,9 @@ function RecordSelect({
                     <strong>{item.company}</strong>
                     <Badge tone={isSelected ? "success" : idx === 0 && queryNorm ? "warning" : ""}>
                       {isSelected
-                        ? "✓ Terpilih"
+                        ? "✓ Selected"
                         : idx === 0 && queryNorm
-                          ? "Paling cocok"
+                          ? "Best match"
                           : item.code}
                     </Badge>
                   </div>
@@ -252,7 +251,7 @@ function RecordSelect({
       {field.type === "lead" && activeRecord && (
         <div className="lead-selected-preview">
           <div>
-            <span className="eyebrow">LEAD TERPILIH</span>
+            <span className="eyebrow">SELECTED LEAD</span>
             <strong>
               {activeRecord.company} ({activeRecord.code})
             </strong>
@@ -266,7 +265,7 @@ function RecordSelect({
                   : null,
               ]
                 .filter(Boolean)
-                .join(" · ") || "Data perusahaan siap dihubungkan ke Potential"}
+                .join(" · ") || "Company linked"}
             </small>
           </div>
           <Badge tone="success">{activeRecord.status}</Badge>
@@ -285,8 +284,8 @@ function RecordSelect({
       >
         <option value="">
           {records.isPending
-            ? "Memuat pilihan…"
-            : "Pilih dari daftar lengkap " +
+            ? "Loading…"
+            : "Select " +
               (field.type === "lead"
                 ? "lead"
                 : field.type === "potential"
@@ -301,19 +300,19 @@ function RecordSelect({
       </Select>
       {records.error && (
         <span className="field-error" role="alert">
-          Pilihan belum dapat dimuat.{" "}
+          Failed to load options.{" "}
           <button
             className="text-button"
             type="button"
             onClick={() => records.refetch()}
           >
-            Coba lagi
+            Retry
           </button>
         </span>
       )}
       {records.data?.total > 100 && (
         <small className="muted">
-          100 hasil teratas. Cari nama atau kode untuk data lainnya.
+          Top 100 shown. Search by name or code for more.
         </small>
       )}
     </div>
@@ -346,20 +345,20 @@ function QuickLead({
   }
   return (
     <div className="inline-create">
-      <h4>Lead baru</h4>
+      <h4>New Lead</h4>
       <FormError error={error} />
       <label>
-        Perusahaan
+        Company
         <Input value={company} onChange={(e) => setCompany(e.target.value)} />
       </label>
       <label>
-        Source awal
+        Lead Source
         <Select
-          aria-label="Source awal lead baru"
+          aria-label="New lead source"
           value={source}
           onChange={(e) => setSource(e.target.value)}
         >
-          <option value="">Pilih source awal</option>
+          <option value="">Select source</option>
           {(catalog.data?.sources || []).map((s: string) => (
             <option key={s}>{s}</option>
           ))}
@@ -372,10 +371,10 @@ function QuickLead({
           disabled={!company.trim() || !source.trim()}
           onClick={create}
         >
-          Buat & gunakan lead
+          Create & Select
         </Button>
         <Button type="button" variant="ghost" onClick={cancel}>
-          Batal
+          Cancel
         </Button>
       </div>
     </div>
@@ -384,7 +383,7 @@ function QuickLead({
 const POTENTIAL_FORM_TABS = [
   {
     key: "identity",
-    label: "1. Identitas & kontak",
+    label: "1. Identity & Contact",
     fields: [
       "leadId",
       "title",
@@ -397,12 +396,12 @@ const POTENTIAL_FORM_TABS = [
   },
   {
     key: "bant",
-    label: "2. Kualifikasi BANT",
+    label: "2. BANT",
     fields: ["amount", "authority", "needs", "timeline"],
   },
   {
     key: "pipeline",
-    label: "3. Pipeline & catatan",
+    label: "3. Pipeline & Notes",
     fields: ["temperature", "nextAction", "dueOn", "notes"],
   },
 ];
@@ -496,9 +495,9 @@ export function RecordForm({
     if (
       !dirty ||
       (await confirm({
-        title: "Buang perubahan?",
-        message: "Perubahan formulir belum disimpan.",
-        confirmLabel: "Buang perubahan",
+        title: "Discard changes?",
+        message: "You have unsaved changes.",
+        confirmLabel: "Discard",
         danger: true,
       }))
     ) {
@@ -561,8 +560,8 @@ export function RecordForm({
       await refresh();
       toast(
         record
-          ? "Perubahan tersimpan."
-          : `${module.singular[0].toUpperCase() + module.singular.slice(1)} berhasil dibuat.`,
+          ? "Changes saved."
+          : `${module.singular[0].toUpperCase() + module.singular.slice(1)} created.`,
       );
       onClose();
       return result;
@@ -579,11 +578,7 @@ export function RecordForm({
   return (
     <Modal
       title={record ? `Edit ${module.singular}` : module.primary}
-      description={
-        record
-          ? `${record.code} · Perubahan akan tercatat di riwayat.`
-          : "Lengkapi informasi utama. Detail lainnya bisa ditambahkan nanti."
-      }
+      description={record ? record.code : undefined}
       onClose={close}
       wide
     >
@@ -621,13 +616,13 @@ export function RecordForm({
                   }}
                 >
                   <strong style={{ fontSize: 12 }}>
-                    Kelengkapan Wajib CRM (A–N, V, Z): {checklist.completed}/
+                    Required Fields (A–N, V, Z): {checklist.completed}/
                     {checklist.total} ({checklist.pct}%)
                   </strong>
                   <Badge tone={missing.length === 0 ? "success" : "warning"}>
                     {missing.length === 0
-                      ? "✓ Siap Pipeline Hygiene 100%"
-                      : `Kurang ${missing.length} kolom wajib`}
+                      ? "✓ Complete"
+                      : `${missing.length} required left`}
                   </Badge>
                 </div>
                 <div
@@ -655,7 +650,7 @@ export function RecordForm({
                     className="inline-actions"
                     style={{ flexWrap: "wrap", gap: 6 }}
                   >
-                    <small className="muted">Klik untuk melengkapi:</small>
+                    <small className="muted">Jump to:</small>
                     {missing.map((m) => (
                       <button
                         key={m.key}
@@ -676,7 +671,7 @@ export function RecordForm({
             <div
               className="form-step-tabs"
               role="tablist"
-              aria-label="Bagian formulir Potential"
+              aria-label="Potential form sections"
             >
               {POTENTIAL_FORM_TABS.map((t) => (
                 <button
@@ -704,11 +699,11 @@ export function RecordForm({
             selectedLead.data?.record && (
               <div className="automatic-strip">
                 <span>
-                  Nama perusahaan{" "}
+                  Company{" "}
                   <strong>
                     {selectedLead.data?.record.company ||
                       record?.company ||
-                      "Pilih dari All Leads"}
+                      "Select from All Leads"}
                   </strong>
                 </span>
                 <span>
@@ -720,11 +715,8 @@ export function RecordForm({
 
           {module.key === "potential" && formTab === "bant" && (
             <div className="bant-panel">
-              <strong>Kualifikasi BANT</strong>
-              <p>
-                Warm/Hot memerlukan Budget, Authority, Needs, dan Timeline
-                lengkap.
-              </p>
+              <strong>BANT</strong>
+              <p>Required for Warm and Hot stages.</p>
               <div className="bant-checks">
                 {["Budget", "Authority", "Needs", "Timeline"].map((label) => (
                   <Badge
@@ -767,17 +759,17 @@ export function RecordForm({
               }}
             >
               <div>
-                <small className="muted">Nama dokumen otomatis</small>
+                <small className="muted">Document Title</small>
                 <div style={{ fontWeight: 600 }}>
                   {values.company
                     ? `${String(values.company).trim()} ${String(values.documentType || "Invoice").toUpperCase()}`
-                    : `Pilih Lead/Perusahaan · ${String(values.documentType || "Invoice").toUpperCase()}`}
+                    : `Select Lead / Company · ${String(values.documentType || "Invoice").toUpperCase()}`}
                 </div>
               </div>
               <Badge tone="info">
-                Target SLA:{" "}
-                {getDocumentSlaDays(values.documentType, values.requestType)} hari
-                kerja
+                SLA:{" "}
+                {getDocumentSlaDays(values.documentType, values.requestType)}{" "}
+                business days
               </Badge>
             </div>
           )}
@@ -804,15 +796,15 @@ export function RecordForm({
                 >
                   <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
                     <div>
-                      <small className="muted">Nilai Project</small>
+                      <small className="muted">Project Value</small>
                       <div style={{ fontWeight: 600 }}>{money(amt)}</div>
                     </div>
                     <div>
-                      <small className="muted">Pajak (PPh 23)</small>
+                      <small className="muted">Tax (PPh 23)</small>
                       <div style={{ fontWeight: 600 }}>{money(tax)}</div>
                     </div>
                     <div>
-                      <small className="muted">Nett Kurang Bayar</small>
+                      <small className="muted">Net Payable</small>
                       <div style={{ fontWeight: 700 }}>{money(net)}</div>
                     </div>
                   </div>
@@ -825,7 +817,7 @@ export function RecordForm({
                         set("taxAmount", String(Math.round(amt * 0.02)))
                       }
                     >
-                      Set PPh 2%
+                      Set 2% PPh
                     </Button>
                     <Button
                       type="button"
@@ -890,7 +882,7 @@ export function RecordForm({
                         className="text-button"
                         onClick={() => setQuick(!quick)}
                       >
-                        <Plus size={13} /> Lead belum ada? Tambah langsung
+                        <Plus size={13} /> Create new lead
                       </button>
                     )}
                     {f.type === "lead" && quick && (
@@ -941,10 +933,10 @@ export function RecordForm({
                     value={values[f.key] || ""}
                     onChange={(e) => set(f.key, e.target.value)}
                   >
-                    <option value="">Pilih jenis request…</option>
+                    <option value="">Select request type…</option>
                     {getDocumentRequestOptions(values.documentType).map((o) => (
                       <option key={o.label} value={o.label}>
-                        {o.label} (SLA {o.slaDays} hr kerja)
+                        {o.label} ({o.slaDays}d SLA)
                       </option>
                     ))}
                   </Select>
@@ -956,7 +948,7 @@ export function RecordForm({
                     value={values[f.key] || ""}
                     onChange={(e) => set(f.key, e.target.value)}
                   >
-                    <option value="">Pilih…</option>
+                    <option value="">Select…</option>
                     {(f.key === "stageUpdate"
                       ? catalog.data?.stages
                       : f.key === "source"
@@ -1016,10 +1008,7 @@ export function RecordForm({
                     }
                     inputMode={f.type === "number" ? "decimal" : undefined}
                     value={values[f.key] || ""}
-                    placeholder={
-                      f.placeholder ||
-                      (f.type === "number" ? "Contoh: 75000000.00" : undefined)
-                    }
+                    placeholder={f.placeholder}
                     onChange={(e) => set(f.key, e.target.value)}
                   />
                 )}{" "}
@@ -1044,7 +1033,7 @@ export function RecordForm({
             );
             const ownerField = (
               <div className="field" data-field="owner">
-                <label htmlFor="owner">PIC internal</label>
+                <label htmlFor="owner">Owner</label>
                 <Select
                   id="owner"
                   value={values.ownerId || user?.id || ""}
@@ -1061,7 +1050,7 @@ export function RecordForm({
             const statusField = (
               <div className="field" data-field="status">
                 <label htmlFor="status">
-                  {module.key === "potential" ? "Stage" : "Stage / status"}
+                  {module.key === "potential" ? "Stage" : "Stage / Status"}
                   {module.key === "potential" && (
                     <span className="required"> *</span>
                   )}
@@ -1166,13 +1155,13 @@ export function RecordForm({
           })()}
         </div>
         <div className="dialog-footer">
-          <span className="muted small">* Wajib diisi</span>
+          <span className="muted small">* Required</span>
           <Button type="button" variant="secondary" onClick={close}>
-            Batal
+            Cancel
           </Button>
           <Button busy={busy} type="submit">
             <Check size={16} />{" "}
-            {record ? "Simpan perubahan" : "Simpan " + module.singular}
+            {record ? "Save changes" : `Save ${module.singular}`}
           </Button>
         </div>
       </form>
@@ -1249,7 +1238,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           error={
             new ApiError(
               "FORBIDDEN",
-              "Role kamu tidak memiliki akses ke halaman ini.",
+              "You do not have permission to view this page.",
               403,
             )
           }
@@ -1280,7 +1269,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         ),
         `${module.key}-${today()}.xlsx`,
       );
-      toast("Berkas Excel (.xlsx) berhasil diunduh.");
+      toast("Excel (.xlsx) downloaded.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -1306,7 +1295,6 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           <h1>
             {module.label} <span className="count-pill">{total}</span>
           </h1>
-          <p>{module.description}</p>
         </div>
         {writable && (
           <Button onClick={primary}>
@@ -1320,20 +1308,18 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           className={!mine ? "active" : ""}
           onClick={() => filter("mine", "")}
         >
-          Semua data
+          All records
         </button>
         <button
           className={mine ? "active" : ""}
           onClick={() => filter("mine", "true")}
         >
-          Milik saya
+          Assigned to me
         </button>
         <div className="tabs-spacer" />
         <span className="muted small">
           <span className="live-dot" />{" "}
-          {query.isFetching && !query.isPending
-            ? "Memperbarui…"
-            : "Terhubung ke workspace"}
+          {query.isFetching && !query.isPending ? "Refreshing…" : "Live"}
         </span>
       </div>
       <AdvancedFilters
@@ -1353,8 +1339,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           <div className="search-field">
             <Search size={17} />
             <Input
-              aria-label={`Cari ${module.label}`}
-              placeholder="Cari perusahaan, proyek, atau kode…"
+              aria-label={`Search ${module.label}`}
+              placeholder="Search company, project, or code…"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
             />
@@ -1362,11 +1348,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           </div>
           <div className="table-tools">
             <Select
-              aria-label="Filter status"
+              aria-label="Filter by status"
               value={status}
               onChange={(e) => filter("status", e.target.value)}
             >
-              <option value="">Semua status</option>
+              <option value="">All statuses</option>
               {[
                 ...(module.key === "potential"
                   ? catalog.data?.stages || module.statuses
@@ -1383,11 +1369,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
             {module.key === "documents" && (
               <>
                 <Select
-                  aria-label="Filter jenis dokumen"
+                  aria-label="Filter by document type"
                   value={params.get("documentType") || ""}
                   onChange={(e) => filter("documentType", e.target.value)}
                 >
-                  <option value="">Semua jenis dokumen</option>
+                  <option value="">All document types</option>
                   {DOCUMENT_TYPES.map((dt) => (
                     <option key={dt} value={dt}>
                       {dt}
@@ -1395,37 +1381,37 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                   ))}
                 </Select>
                 <Select
-                  aria-label="Filter status SLA"
+                  aria-label="Filter by SLA status"
                   value={params.get("docSla") || ""}
                   onChange={(e) => filter("docSla", e.target.value)}
                 >
-                  <option value="">Semua Status SLA</option>
-                  <option value="Hijau">Hijau (Selesai)</option>
-                  <option value="Normal">Normal (Dalam SLA)</option>
-                  <option value="Merah">Merah (Melebihi SLA)</option>
+                  <option value="">All SLA statuses</option>
+                  <option value="Hijau">Green (Completed)</option>
+                  <option value="Normal">Normal (Within SLA)</option>
+                  <option value="Merah">Red (Overdue SLA)</option>
                 </Select>
               </>
             )}
             {module.key === "receivables" && (
               <>
                 <Select
-                  aria-label="Filter Status KPI Lag"
+                  aria-label="Filter by payment lag"
                   value={params.get("lagStatus") || ""}
                   onChange={(e) => filter("lagStatus", e.target.value)}
                 >
-                  <option value="">Semua KPI Lag</option>
+                  <option value="">All lag statuses</option>
                   {RECEIVABLE_LAG_STATUSES.map((ls) => (
                     <option key={ls} value={ls}>
-                      {ls}
+                      {ls === "Telat" ? "Late (Telat)" : ls}
                     </option>
                   ))}
                 </Select>
                 <Select
-                  aria-label="Filter Bulan Payment"
+                  aria-label="Filter by payment month"
                   value={params.get("paymentMonth") || ""}
                   onChange={(e) => filter("paymentMonth", e.target.value)}
                 >
-                  <option value="">Semua Bulan</option>
+                  <option value="">All months</option>
                   {RECEIVABLE_MONTHS.map((m) => (
                     <option key={m} value={m}>
                       {m}
@@ -1438,14 +1424,14 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
               <div className="view-toggle">
                 <button
                   className={!board ? "active" : ""}
-                  aria-label="Tampilan tabel"
+                  aria-label="Table view"
                   onClick={() => setBoard(false)}
                 >
                   <LayoutList size={17} />
                 </button>
                 <button
                   className={board ? "active" : ""}
-                  aria-label="Tampilan board"
+                  aria-label="Board view"
                   onClick={() => setBoard(true)}
                 >
                   <Kanban size={17} />
@@ -1459,7 +1445,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
               onClick={exportRecords}
             >
               <Download size={15} />
-              <span className="desktop-label">Download Excel</span>
+              <span className="desktop-label">Export Excel</span>
             </Button>
           </div>
         </div>
@@ -1469,15 +1455,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           <ErrorPanel error={query.error} retry={() => query.refetch()} />
         ) : items.length === 0 ? (
           <EmptyState
-            title={
-              search || status
-                ? "Tidak ada hasil yang cocok"
-                : `Belum ada ${module.singular}`
-            }
+            title={search || status ? "No matching records" : "No records yet"}
             description={
               search || status
-                ? "Coba kata kunci lain atau reset filter."
-                : `Mulai dengan ${module.primary.toLowerCase()}. Data akan terhubung ke seluruh alur kerja.`
+                ? "Try a different keyword or clear filters."
+                : undefined
             }
             action={
               search || status ? (
@@ -1488,7 +1470,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     filter("status", "");
                   }}
                 >
-                  Reset filter
+                  Reset filters
                 </Button>
               ) : writable ? (
                 <Button onClick={primary}>
@@ -1539,19 +1521,19 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                   >
                     <div style={{ display: "flex", flexWrap: "wrap", gap: 20 }}>
                       <div>
-                        <small className="muted">Total Nilai Project</small>
+                        <small className="muted">Total Project Value</small>
                         <div style={{ fontWeight: 600 }}>
                           {money(summary.totalProject)}
                         </div>
                       </div>
                       <div>
-                        <small className="muted">Total Pajak (PPh)</small>
+                        <small className="muted">Total Tax (PPh)</small>
                         <div style={{ fontWeight: 600 }}>
                           {money(summary.totalTax)}
                         </div>
                       </div>
                       <div>
-                        <small className="muted">Sisa Kurang Bayar</small>
+                        <small className="muted">Total Balance Due</small>
                         <div style={{ fontWeight: 700 }}>
                           {money(summary.totalKurangBayar)}
                         </div>
@@ -1570,7 +1552,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       <Badge
                         tone={summary.telatCount > 0 ? "danger" : "success"}
                       >
-                        Telat: {summary.telatCount}
+                        Late: {summary.telatCount}
                       </Badge>
                     </button>
                   </div>
@@ -1593,13 +1575,13 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     border: "1px solid var(--border)",
                   }}
                 >
-                  <Badge tone="info">{selectedIds.length} dipilih</Badge>
+                  <Badge tone="info">{selectedIds.length} selected</Badge>
                   <Select
-                    aria-label="Ubah Stage / Status massal"
+                    aria-label="Bulk update stage"
                     value={bulkStage}
                     onChange={(e) => setBulkStage(e.target.value)}
                   >
-                    <option value="">Ubah Stage / Status…</option>
+                    <option value="">Set stage…</option>
                     {OUTBOUND_STAGES.map((st) => (
                       <option key={st} value={st}>
                         {st}
@@ -1607,11 +1589,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     ))}
                   </Select>
                   <Select
-                    aria-label="Ubah Status Kontak massal"
+                    aria-label="Bulk update contact status"
                     value={bulkContactStatus}
                     onChange={(e) => setBulkContactStatus(e.target.value)}
                   >
-                    <option value="">Ubah Status Kontak…</option>
+                    <option value="">Set contact status…</option>
                     {CONTACT_STATUSES.map((cs) => (
                       <option key={cs} value={cs}>
                         {cs}
@@ -1633,7 +1615,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             ? { contactStatus: bulkContactStatus }
                             : {}),
                         });
-                        toast(`${res.processed} prospek outbound diperbarui.`);
+                        toast(`${res.processed} prospects updated.`);
                         setSelectedIds([]);
                         setBulkStage("");
                         setBulkContactStatus("");
@@ -1645,7 +1627,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       }
                     }}
                   >
-                    Terapkan Status / Stage
+                    Apply
                   </Button>
                   {canWriteModule(user.role, "leads") && (
                     <Button
@@ -1658,7 +1640,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             action: "promote",
                           });
                           toast(
-                            `${res.processed} prospek dipindahkan ke All Leads${res.skipped ? ` (${res.skipped} sudah terhubung/dilewati)` : ""}.`,
+                            `${res.processed} moved to All Leads${res.skipped ? ` (${res.skipped} already linked)` : ""}.`,
                           );
                           setSelectedIds([]);
                           await qc.invalidateQueries();
@@ -1669,7 +1651,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         }
                       }}
                     >
-                      Pindah ke All Leads
+                      Move to All Leads
                     </Button>
                   )}
                   <Button
@@ -1677,7 +1659,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     disabled={bulkBusy}
                     onClick={() => setSelectedIds([])}
                   >
-                    Batal pilih
+                    Clear selection
                   </Button>
                 </div>
               )}
@@ -1689,7 +1671,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       <th style={{ width: 36 }}>
                         <input
                           type="checkbox"
-                          aria-label="Pilih semua prospek di halaman ini"
+                          aria-label="Select all on this page"
                           checked={
                             items.length > 0 &&
                             items.every((item) => selectedIds.includes(item.id))
@@ -1713,8 +1695,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       {["documents", "tracking", "receivables"].includes(
                         module.key,
                       )
-                        ? "Subjek / perusahaan"
-                        : "Perusahaan / proyek"}
+                        ? "Subject / Company"
+                        : "Company / Project"}
                     </th>
                     <th>
                       <button
@@ -1763,35 +1745,33 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     ) && (
                       <th className="numeric">
                         {module.key === "receivables"
-                          ? "Sisa tagihan"
-                          : "Nilai / budget"}
+                          ? "Balance Due"
+                          : "Value / Budget"}
                       </th>
                     )}
                     {module.key === "leads" && (
                       <>
-                        <th>Industri / skala</th>
-                        <th>Kota</th>
-                        <th>Source / In-Out</th>
+                        <th>Industry / Scale</th>
+                        <th>City</th>
+                        <th>Source / Direction</th>
                       </>
                     )}
-                    {module.key === "outbound" && <th>Status kontak</th>}
+                    {module.key === "outbound" && <th>Contact Status</th>}
                     {module.key === "documents" && (
                       <>
-                        <th>Jenis Dokumen / Request</th>
-                        <th>Tgl Req / Dikirim Admin</th>
+                        <th>Document / Request Type</th>
+                        <th>Requested / Sent</th>
                       </>
                     )}
-                    <th className="responsive-secondary">PIC internal</th>
-                    <th className="responsive-secondary">Data masuk / Week</th>
+                    <th className="responsive-secondary">Owner</th>
+                    <th className="responsive-secondary">Entered / Week</th>
                     {module.key !== "leads" && (
                       <th className="responsive-secondary">
-                        {module.key === "deals"
-                          ? "Tanggal deal"
-                          : "Tindak lanjut"}
+                        {module.key === "deals" ? "Deal Date" : "Follow-up"}
                       </th>
                     )}
                     <th>
-                      <span className="sr-only">Buka</span>
+                      <span className="sr-only">Open</span>
                     </th>
                   </tr>
                 </thead>
@@ -1805,7 +1785,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         >
                           <input
                             type="checkbox"
-                            aria-label={`Pilih ${r.company}`}
+                            aria-label={`Select ${r.company}`}
                             checked={selectedIds.includes(r.id)}
                             onChange={(e) => {
                               setSelectedIds((prev) =>
@@ -1838,7 +1818,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               {r.code}
                               {r.title !== r.company ? " · " + r.company : ""}
                               {r.type === "outbound" && r.lead_id
-                                ? " · Sudah di All Leads"
+                                ? " · In All Leads"
                                 : ""}
                               {r.type === "receivables" && r.data.plantingId
                                 ? ` · ID: ${String(r.data.plantingId)}`
@@ -1874,9 +1854,13 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                         : "info"
                                   }
                                 >
-                                  {sla.slaStatus}
+                                  {sla.slaStatus === "Hijau"
+                                    ? "Completed"
+                                    : sla.slaStatus === "Merah"
+                                      ? "Overdue"
+                                      : "On SLA"}
                                 </Badge>{" "}
-                                · {sla.workingDays}/{sla.slaDays} hr kerja
+                                · {sla.workingDays}/{sla.slaDays}d
                               </small>
                             );
                           })()}
@@ -1894,10 +1878,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                         : "info"
                                   }
                                 >
-                                  {m.lagStatus}
+                                  {m.lagStatus === "Telat"
+                                    ? "Late"
+                                    : m.lagStatus}
                                 </Badge>
                                 {m.agingDays > 0
-                                  ? ` · Aging ${m.agingDays} hr`
+                                  ? ` · ${m.agingDays}d aging`
                                   : ""}
                               </small>
                             );
@@ -1914,9 +1900,9 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 <>
                                   <strong>{money(m.kurangBayar)}</strong>
                                   <small className="cell-subtext">
-                                    Nilai {money(m.amount)}
+                                    Total {money(m.amount)}
                                     {m.taxAmount > 0
-                                      ? ` · PPh ${money(m.taxAmount)}`
+                                      ? ` · Tax ${money(m.taxAmount)}`
                                       : ""}
                                   </small>
                                 </>
@@ -1930,12 +1916,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       {r.type === "leads" && (
                         <>
                           <td>
-                            {String(r.data.industry || "Belum diisi")}
+                            {String(r.data.industry || "—")}
                             <small className="cell-subtext">
                               {String(r.data.scale || "")}
                             </small>
                           </td>
-                          <td>{String(r.data.city || "Belum diisi")}</td>
+                          <td>{String(r.data.city || "—")}</td>
                           <td>
                             {String(r.data.source || "")}
                             <small className="cell-subtext">
@@ -1970,8 +1956,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             </span>
                             <small className="cell-subtext">
                               {r.data.sentOn
-                                ? `Dikirim: ${date(String(r.data.sentOn))}`
-                                : "Belum dikirim admin"}
+                                ? `Sent: ${date(String(r.data.sentOn))}`
+                                : "Pending"}
                             </small>
                           </td>
                         </>
@@ -1986,7 +1972,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         {date(r.entered_at)}
                         <small className="cell-subtext">
                           {r.type === "receivables" && r.data.paymentMonth
-                            ? `Bulan: ${String(r.data.paymentMonth)}`
+                            ? `Month: ${String(r.data.paymentMonth)}`
                             : `${r.entered_week_year}-${r.entered_week}`}
                         </small>
                       </td>
@@ -2002,10 +1988,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                           <small className="cell-subtext clamp">
                             {r.type === "receivables"
                               ? `${evaluateReceivableMetrics(r).agingActionQuality}${r.data.nextAction ? ` · ${String(r.data.nextAction)}` : ""}`
-                              : String(
-                                  r.data.nextAction ||
-                                    "Belum ada tindak lanjut",
-                                )}
+                              : String(r.data.nextAction || "No follow-up set")}
                           </small>
                         </td>
                       )}
@@ -2037,22 +2020,22 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         <div className="table-footer">
           <span>
             {total
-              ? `${(page - 1) * (query.data?.limit || 50) + 1}–${Math.min(page * (query.data?.limit || 50), total)} dari ${total} data`
-              : "0 data"}
+              ? `${(page - 1) * (query.data?.limit || 50) + 1}–${Math.min(page * (query.data?.limit || 50), total)} of ${total}`
+              : "0 records"}
           </span>
           <div>
             <button
               className="icon-button"
-              aria-label="Halaman sebelumnya"
+              aria-label="Previous page"
               disabled={page <= 1}
               onClick={() => filter("page", String(page - 1))}
             >
               <ChevronLeft size={17} />
             </button>
-            <span>Halaman {page}</span>
+            <span>Page {page}</span>
             <button
               className="icon-button"
-              aria-label="Halaman berikutnya"
+              aria-label="Next page"
               disabled={page * (query.data?.limit || 50) >= total}
               onClick={() =>
                 setParams((p) => {
@@ -2118,7 +2101,7 @@ function BantQuickPanel({
         }),
       });
       await refresh();
-      toast("Kualifikasi BANT tersimpan.");
+      toast("BANT saved.");
       setEditingInline(false);
     } catch (e) {
       setError(e);
@@ -2131,11 +2114,11 @@ function BantQuickPanel({
     <section className="workspace-section">
       <div className="section-heading">
         <div>
-          <h3>Kualifikasi BANT</h3>
+          <h3>BANT</h3>
           <p className="muted small">
             {missing.length === 0
-              ? "Seluruh komponen BANT sudah lengkap. Siap untuk Warm / Hot / Deal."
-              : `Belum lengkap: ${missing.join(", ")}. Klik kartu atau Isi / Edit BANT untuk melengkapi langsung.`}
+              ? "Complete — ready for Warm / Hot / Deal."
+              : `Missing: ${missing.join(", ")}`}
           </p>
         </div>
         {writable && (
@@ -2145,7 +2128,7 @@ function BantQuickPanel({
                 variant="secondary"
                 onClick={() => setEditingInline(true)}
               >
-                <Pencil size={14} /> Isi di sini
+                <Pencil size={14} /> Edit inline
               </Button>
             )}
             <Button onClick={onOpenFullEdit}>Edit BANT</Button>
@@ -2171,11 +2154,10 @@ function BantQuickPanel({
           <FormError error={error} />
           <div className="form-grid">
             <label>
-              Budget prakiraan (Rp)
+              Estimated Budget (Rp)
               <Input
-                aria-label="Budget prakiraan (Rp)"
+                aria-label="Estimated Budget (Rp)"
                 inputMode="decimal"
-                placeholder="Contoh: 75.000.000"
                 value={values.amount}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, amount: e.target.value }))
@@ -2183,10 +2165,10 @@ function BantQuickPanel({
               />
             </label>
             <label>
-              Authority / pengambil keputusan
+              Authority (Decision Maker)
               <Input
-                aria-label="Authority / pengambil keputusan"
-                placeholder="Nama & jabatan pengambil keputusan"
+                aria-label="Authority (Decision Maker)"
+                placeholder="Name and role"
                 value={values.authority}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, authority: e.target.value }))
@@ -2194,11 +2176,11 @@ function BantQuickPanel({
               />
             </label>
             <label className="field full">
-              Needs / kebutuhan klien
+              Client Needs
               <textarea
-                aria-label="Needs / kebutuhan klien"
+                aria-label="Client Needs"
                 rows={3}
-                placeholder="Kebutuhan program, lokasi, atau target CSR klien…"
+                placeholder="Program scope, target location, or CSR goals…"
                 value={values.needs}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, needs: e.target.value }))
@@ -2206,10 +2188,10 @@ function BantQuickPanel({
               />
             </label>
             <label className="field full">
-              Timeline proyek
+              Project Timeline
               <Input
-                aria-label="Timeline proyek"
-                placeholder="Contoh: Q4 2026 / Desember 2026"
+                aria-label="Project Timeline"
+                placeholder="e.g. Q4 2026 / December 2026"
                 value={values.timeline}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, timeline: e.target.value }))
@@ -2219,7 +2201,7 @@ function BantQuickPanel({
           </div>
           <div className="inline-actions" style={{ marginTop: 14 }}>
             <Button busy={busy} type="submit">
-              <Check size={15} /> Simpan BANT
+              <Check size={15} /> Save BANT
             </Button>
             <Button
               type="button"
@@ -2227,21 +2209,21 @@ function BantQuickPanel({
               disabled={busy}
               onClick={() => setEditingInline(false)}
             >
-              Batal
+              Cancel
             </Button>
           </div>
         </form>
       ) : (
         <dl className="record-data bant-cards">
           {[
-            ["Budget", r.amount ? money(r.amount) : "", "Nilai anggaran klien"],
+            ["Budget", r.amount ? money(r.amount) : "", "Estimated budget"],
             [
               "Authority",
               r.data.authority,
-              "Pengambil keputusan / penandatangan",
+              "Decision maker / signatory",
             ],
-            ["Needs", r.data.needs, "Ruang lingkup & kebutuhan program"],
-            ["Timeline", r.data.timeline, "Target waktu pelaksanaan"],
+            ["Needs", r.data.needs, "Program scope & requirements"],
+            ["Timeline", r.data.timeline, "Target implementation date"],
           ].map(([label, value, hint]) => {
             const filled = Boolean(value && String(value).trim() !== "" && value !== "—");
             return (
@@ -2255,7 +2237,7 @@ function BantQuickPanel({
                 <dt>
                   <span>{String(label)}</span>
                   <Badge tone={filled ? "success" : "warning"}>
-                    {filled ? "Terisi" : "Belum diisi"}
+                    {filled ? "Filled" : "Missing"}
                   </Badge>
                 </dt>
                 <dd>{filled ? String(value) : String(hint)}</dd>
@@ -2321,7 +2303,7 @@ export function RecordDrawer({
     try {
       await command(`/api/v1/record/${r.id}/issue`);
       refresh();
-      toast("Tagihan diterbitkan.");
+      toast("Invoice issued.");
     } catch (e) {
       toast((e as Error).message, true);
     } finally {
@@ -2332,7 +2314,7 @@ export function RecordDrawer({
     if (!r || !r.data.phone) return;
     const digits = String(r.data.phone).replace(/\D/g, "");
     const pic = String(r.data.contact || "").trim();
-    const greeting = `Halo${pic ? ` Bapak/Ibu ${pic}` : ""}, saya ${user?.name || "Tim LindungiHutan"} dari LindungiHutan ingin menindaklanjuti kolaborasi ${r.title || r.company}.`;
+    const greeting = `Hello${pic ? ` ${pic}` : ""}, this is ${user?.name || "the LindungiHutan team"} from LindungiHutan following up on ${r.title || r.company}.`;
     window.open(
       `https://wa.me/${digits}?text=${encodeURIComponent(greeting)}`,
       "_blank",
@@ -2342,7 +2324,7 @@ export function RecordDrawer({
       try {
         await post(`/api/v1/record/${r.id}/quick-whatsapp`, {});
         await refresh();
-        toast("WhatsApp dibuka & aktivitas follow-up otomatis tercatat (Rotten Days di-reset).");
+        toast("WhatsApp opened & follow-up logged.");
       } catch (e) {
         toast((e as Error).message, true);
       }
@@ -2368,10 +2350,10 @@ export function RecordDrawer({
     <>
       <Modal
         drawer
-        title={r ? r.code : "Memuat detail…"}
+        title={r ? r.code : "Loading…"}
         description={
           r
-            ? `${module?.label} · Diperbarui ${date(r.updated_at, true)}`
+            ? `${module?.label} · Updated ${date(r.updated_at, true)}`
             : undefined
         }
         onClose={onClose}
@@ -2415,7 +2397,7 @@ export function RecordDrawer({
                                     : ""
                               }
                             >
-                              Rotten {r.health.rotten_days} hr
+                              Rotten {r.health.rotten_days}d
                             </Badge>
                           )}
                         </>
@@ -2442,7 +2424,7 @@ export function RecordDrawer({
                         onClick={() => setOperation("edit")}
                       >
                         <Pencil size={14} />
-                        Edit detail
+                        Edit details
                       </Button>
                     )}
                   {writable &&
@@ -2462,7 +2444,7 @@ export function RecordDrawer({
                         setAction({ type: "promote", target: "leads" })
                       }
                     >
-                      Masukkan ke All Leads <ArrowRight size={14} />
+                      Move to All Leads <ArrowRight size={14} />
                     </Button>
                   )}
                   {writable && r.type === "leads" && (
@@ -2472,7 +2454,7 @@ export function RecordDrawer({
                           setAction({ type: "promote", target: "potential" })
                         }
                       >
-                        Buat Potential <ArrowRight size={14} />
+                        Create Potential <ArrowRight size={14} />
                       </Button>
                       <Button
                         variant="secondary"
@@ -2498,7 +2480,7 @@ export function RecordDrawer({
                         setAction({ type: "promote", target: "potential" })
                       }
                     >
-                      Jadikan Potential <ArrowRight size={14} />
+                      Convert to Potential <ArrowRight size={14} />
                     </Button>
                   )}
                   {writable &&
@@ -2509,7 +2491,7 @@ export function RecordDrawer({
                         onClick={openWhatsappAndLog}
                       >
                         <MessageCircle size={14} />
-                        Chat WA + Auto-Log
+                        WhatsApp + Log
                       </Button>
                     )}
                   {writable &&
@@ -2520,19 +2502,19 @@ export function RecordDrawer({
                           variant="secondary"
                           onClick={() => setQuickStage(true)}
                         >
-                          Ubah tahap
+                          Change stage
                         </Button>
                         <Button
                           variant="secondary"
                           onClick={() => setCreating("tracking")}
                         >
-                          <Plus size={14} /> Aktivitas
+                          <Plus size={14} /> Activity
                         </Button>
                         <Button
                           variant="secondary"
                           onClick={() => setCreating("documents")}
                         >
-                          Request dokumen
+                          Request document
                         </Button>
                         {user?.accountType !== "intern" && (
                           <Button
@@ -2544,7 +2526,7 @@ export function RecordDrawer({
                         )}
                         {["Lead", "Manager"].includes(user!.role) && (
                           <Button onClick={() => setAction({ type: "won" })}>
-                            Setujui deal <Check size={14} />
+                            Approve deal <Check size={14} />
                           </Button>
                         )}
                       </>
@@ -2557,14 +2539,14 @@ export function RecordDrawer({
                         variant="secondary"
                         onClick={() => setAction({ type: "reopen" })}
                       >
-                        Buka kembali
+                        Reopen
                       </Button>
                     )}
                   {writable &&
                     r.type === "deals" &&
                     canAccessModule(user!.role, "receivables") && (
                       <Button onClick={() => setCreating("receivables")}>
-                        <Plus size={14} /> Buat tagihan
+                        <Plus size={14} /> New invoice
                       </Button>
                     )}
                   {writable &&
@@ -2583,7 +2565,7 @@ export function RecordDrawer({
                                 status: "Completed",
                               }),
                             });
-                            toast("Dokumen ditandai sudah dikirim admin.");
+                            toast("Marked as sent by admin.");
                             refresh();
                           } catch (e) {
                             toast((e as Error).message, true);
@@ -2592,7 +2574,7 @@ export function RecordDrawer({
                           }
                         }}
                       >
-                        <Check size={14} /> Tandai Dikirim Admin
+                        <Check size={14} /> Mark Sent
                       </Button>
                     )}
                   {writable &&
@@ -2602,14 +2584,14 @@ export function RecordDrawer({
                         busy={busy}
                         onClick={() => setAction({ type: "issue" })}
                       >
-                        Terbitkan tagihan
+                        Issue invoice
                       </Button>
                     )}
                   {writable &&
                     r.type === "receivables" &&
                     ["Issued", "Partially Paid"].includes(r.status) && (
                       <Button onClick={() => setAction({ type: "payment" })}>
-                        Verifikasi pembayaran
+                        Verify payment
                       </Button>
                     )}
                   {r.type === "receivables" &&
@@ -2618,16 +2600,16 @@ export function RecordDrawer({
                         variant="secondary"
                         onClick={async () => {
                           const m = evaluateReceivableMetrics(r);
-                          const msg = `Halo Bapak/Ibu tim ${r.company}, izin mengingatkan terkait tagihan ${r.title} (${String(r.data.invoiceNumber || r.code)}) dengan sisa kurang bayar ${money(m.kurangBayar)} (estimasi pembayaran ${date(r.due_on)}). Mohon konfirmasi status pembayarannya. Terima kasih!`;
+                          const msg = `Hello ${r.company} team, following up on invoice ${String(r.data.invoiceNumber || r.code)} for ${r.title} with an outstanding balance of ${money(m.kurangBayar)} (due ${date(r.due_on)}). Please let us know the payment status. Thank you.`;
                           try {
                             await navigator.clipboard.writeText(msg);
-                            toast("Template reminder penagihan disalin.");
+                            toast("Payment reminder copied.");
                           } catch {
-                            toast("Gagal menyalin ke clipboard.", true);
+                            toast("Failed to copy to clipboard.", true);
                           }
                         }}
                       >
-                        Salin Reminder WA
+                        Copy WA Reminder
                       </Button>
                     )}
                   {writable &&
@@ -2648,7 +2630,7 @@ export function RecordDrawer({
                               }),
                             });
                             toast(
-                              "Kualitas Next Action Aging ditandai Done, solved.",
+                              "Aging action marked as Done, solved.",
                             );
                             refresh();
                           } catch (e) {
@@ -2658,7 +2640,7 @@ export function RecordDrawer({
                           }
                         }}
                       >
-                        <Check size={14} /> Tandai Done, solved
+                        <Check size={14} /> Mark Solved
                       </Button>
                     )}
                   <span className="detail-actions-spacer" />
@@ -2669,7 +2651,7 @@ export function RecordDrawer({
                         variant="ghost"
                         onClick={() => setAction({ type: "outcome" })}
                       >
-                        Tutup peluang
+                        Close opportunity
                       </Button>
                     )}
                   {writable &&
@@ -2687,34 +2669,34 @@ export function RecordDrawer({
                       variant="ghost"
                       onClick={() => setOperation("archive")}
                     >
-                      Arsipkan
+                      Archive
                     </Button>
                   )}
                   {r.archived_at &&
                     user &&
                     ["Lead", "Manager"].includes(user.role) && (
                       <Button onClick={() => setOperation("restore")}>
-                        Pulihkan arsip
+                        Restore
                       </Button>
                     )}
                 </fieldset>
                 <div className="detail-tabs">
                   {[
-                    ["overview", "Ringkasan"],
+                    ["overview", "Overview"],
                     ...(r.type === "potential"
                       ? [
-                          ["bant", "Kualifikasi BANT"],
-                          ["meetings", "Meeting"],
-                          ["proposals", "Proposal / LoI"],
-                          ["handover", "Handover & closing"],
-                          ["stages", "Riwayat tahap"],
+                          ["bant", "BANT"],
+                          ["meetings", "Meetings"],
+                          ["proposals", "Proposals / LoI"],
+                          ["handover", "Handover & Closing"],
+                          ["stages", "Stage History"],
                         ]
                       : []),
-                    ["timeline", "Aktivitas"],
-                    ["files", `Berkas (${detail.data.files.length})`],
-                    ["linked", "Terhubung"],
+                    ["timeline", "Activity"],
+                    ["files", `Files (${detail.data.files.length})`],
+                    ["linked", "Linked"],
                     ...(r.type === "receivables"
-                      ? [["payments", "Pembayaran"]]
+                      ? [["payments", "Payments"]]
                       : []),
                   ].map(([k, label]) => (
                     <button
@@ -2758,17 +2740,19 @@ export function RecordDrawer({
                     <div className="workspace-item">
                       <h3>Closing</h3>
                       <p>
-                        Stage terakhir: {r.status} /{" "}
-                        {String(r.data.temperature)}. Kategori:{" "}
-                        {String(r.data.closureCategory || "Belum ada")}
+                        Last stage: {r.status} /{" "}
+                        {String(r.data.temperature)} · Category:{" "}
+                        {String(r.data.closureCategory || "None")}
                       </p>
-                      <p>{String(r.data.closureReason || "")}</p>
+                      {Boolean(r.data.closureReason) && (
+                        <p>{String(r.data.closureReason)}</p>
+                      )}
                       {writable && r.outcome === "open" && (
                         <Button
                           variant="secondary"
                           onClick={() => setAction({ type: "outcome" })}
                         >
-                          Lost Deal / Rejected
+                          Mark Lost / Rejected
                         </Button>
                       )}
                     </div>
@@ -2813,7 +2797,7 @@ export function RecordDrawer({
                               }}
                             >
                               <strong style={{ fontSize: 12 }}>
-                                Kelengkapan Wajib CRM (A–N, V, Z):{" "}
+                                Required Fields (A–N, V, Z):{" "}
                                 {checklist.completed}/{checklist.total} (
                                 {checklist.pct}%)
                               </strong>
@@ -2821,8 +2805,8 @@ export function RecordDrawer({
                                 tone={missing.length === 0 ? "success" : "warning"}
                               >
                                 {missing.length === 0
-                                  ? "✓ Hygiene Compliant"
-                                  : `Kurang ${missing.length} kolom`}
+                                  ? "✓ Complete"
+                                  : `${missing.length} missing`}
                               </Badge>
                             </div>
                             <div
@@ -2849,7 +2833,7 @@ export function RecordDrawer({
                                 className="inline-actions"
                                 style={{ flexWrap: "wrap", gap: 6 }}
                               >
-                                <small className="muted">Lengkapi cepat:</small>
+                                <small className="muted">Complete:</small>
                                 {missing.map((m) => (
                                   <button
                                     key={m.key}
@@ -2889,7 +2873,7 @@ export function RecordDrawer({
                           >
                             <div>
                               <small className="muted">
-                                KPI Lag Payment & Aging
+                                Payment Lag & Aging
                               </small>
                               <div
                                 style={{
@@ -2909,7 +2893,9 @@ export function RecordDrawer({
                                         : "info"
                                   }
                                 >
-                                  {m.lagStatus}
+                                  {m.lagStatus === "Telat"
+                                    ? "Late"
+                                    : m.lagStatus}
                                 </Badge>
                                 <Badge
                                   tone={
@@ -2924,7 +2910,7 @@ export function RecordDrawer({
                                 </Badge>
                                 {m.agingDays > 0 && (
                                   <span className="small">
-                                    Aging: {m.agingDays} hari
+                                    Aging: {m.agingDays}d
                                   </span>
                                 )}
                               </div>
@@ -2937,32 +2923,32 @@ export function RecordDrawer({
                               }}
                             >
                               <div>
-                                <small className="muted">Nilai Project</small>
+                                <small className="muted">Project Value</small>
                                 <div>
                                   <strong>{money(m.amount)}</strong>
                                 </div>
                               </div>
                               <div>
-                                <small className="muted">Sudah Bayar</small>
+                                <small className="muted">Paid</small>
                                 <div>
                                   <strong>{money(m.paidAmount)}</strong>
                                 </div>
                               </div>
                               <div>
-                                <small className="muted">Pajak (PPh 23)</small>
+                                <small className="muted">Tax (PPh 23)</small>
                                 <div>
                                   <strong>{money(m.taxAmount)}</strong>
                                 </div>
                               </div>
                               <div>
-                                <small className="muted">Kurang Bayar</small>
+                                <small className="muted">Balance Due</small>
                                 <div>
                                   <strong>{money(m.kurangBayar)}</strong>
                                 </div>
                               </div>
                               {m.paymentMonth && (
                                 <div>
-                                  <small className="muted">Bulan Payment</small>
+                                  <small className="muted">Payment Month</small>
                                   <div>
                                     <strong>{m.paymentMonth}</strong>
                                   </div>
@@ -2991,7 +2977,7 @@ export function RecordDrawer({
                             }}
                           >
                             <div>
-                              <small className="muted">Status SLA Admin</small>
+                              <small className="muted">Admin SLA</small>
                               <div
                                 style={{
                                   display: "flex",
@@ -3009,14 +2995,18 @@ export function RecordDrawer({
                                         : "info"
                                   }
                                 >
-                                  {sla.slaStatus}
+                                  {sla.slaStatus === "Hijau"
+                                    ? "Completed"
+                                    : sla.slaStatus === "Merah"
+                                      ? "Overdue"
+                                      : "On SLA"}
                                 </Badge>
                                 <span className="small">{sla.label}</span>
                               </div>
                             </div>
                             <div style={{ display: "flex", gap: 16 }}>
                               <div>
-                                <small className="muted">Tgl Request</small>
+                                <small className="muted">Requested</small>
                                 <div>
                                   <strong>
                                     {date(
@@ -3026,20 +3016,20 @@ export function RecordDrawer({
                                 </div>
                               </div>
                               <div>
-                                <small className="muted">Tgl Dikirim Admin</small>
+                                <small className="muted">Sent by Admin</small>
                                 <div>
                                   <strong>
                                     {r.data.sentOn
                                       ? date(String(r.data.sentOn))
-                                      : "Belum dikirim"}
+                                      : "Pending"}
                                   </strong>
                                 </div>
                               </div>
                               <div>
-                                <small className="muted">Durasi / Target</small>
+                                <small className="muted">Elapsed / SLA</small>
                                 <div>
                                   <strong>
-                                    {sla.workingDays} / {sla.slaDays} hr kerja
+                                    {sla.workingDays} / {sla.slaDays} business days
                                   </strong>
                                 </div>
                               </div>
@@ -3049,13 +3039,13 @@ export function RecordDrawer({
                       })()}
                     <div className="record-milestones">
                       {[
-                        ["entered_at", "Masuk sistem"],
-                        ["stage_entered_at", "Masuk tahap"],
-                        ["handover_at", "Handover terakhir"],
+                        ["entered_at", "Created"],
+                        ["stage_entered_at", "Stage entered"],
+                        ["handover_at", "Last handover"],
                         ["closed_at", "Closed"],
-                        ["lost_at", "Lost Deal"],
+                        ["lost_at", "Lost"],
                         ["rejected_at", "Rejected"],
-                        ["sla_due_at", "Batas SLA"],
+                        ["sla_due_at", "SLA due"],
                       ]
                         .filter(([key]) => r[key as keyof RecordItem])
                         .map(([key, label]) => (
@@ -3064,7 +3054,7 @@ export function RecordDrawer({
                             <strong>
                               {new Date(
                                 String(r[key as keyof RecordItem]),
-                              ).toLocaleString("id-ID", {
+                              ).toLocaleString("en-GB", {
                                 dateStyle: "medium",
                                 timeStyle: "short",
                               })}
@@ -3078,16 +3068,16 @@ export function RecordDrawer({
                         <div>
                           <strong>
                             {r.type === "receivables"
-                              ? "Saldo awal historis"
-                              : "Data dari impor Excel"}
+                              ? "Legacy opening balance"
+                              : "Imported legacy record"}
                           </strong>
                           <p>
                             {r.type === "receivables"
-                              ? "Nilai ini adalah kurang bayar dari spreadsheet, termasuk data yang sudah lunas. Tidak ada invoice atau pembayaran yang dibuat otomatis. Rekonsiliasi diperlukan sebelum penagihan baru."
-                              : "Review status, pemilik, dan isi data legacy sebelum melanjutkan proses operasional."}
+                              ? "Imported from spreadsheet. Reconcile before issuing new invoices."
+                              : "Verify status, owner, and fields before proceeding."}
                           </p>
                           <details>
-                            <summary>Data sumber lengkap</summary>
+                            <summary>Raw import data</summary>
                             <dl className="import-raw">
                               {Object.entries(
                                 (r.data.legacy as any).raw || {},
@@ -3098,7 +3088,7 @@ export function RecordDrawer({
                                   </dt>
                                   <dd>
                                     {v.formulaCacheMissing
-                                      ? "Cache formula tidak tersedia"
+                                      ? "Formula cache unavailable"
                                       : String(v.value ?? "")}
                                   </dd>
                                 </div>
@@ -3118,24 +3108,24 @@ export function RecordDrawer({
                               <span>
                                 {r.type === "receivables"
                                   ? r.status === "Legacy Opening"
-                                    ? "Saldo awal piutang"
-                                    : "Nilai tagihan"
+                                    ? "Opening balance"
+                                    : "Invoice amount"
                                   : r.type === "deals"
-                                    ? "Nilai kesepakatan"
-                                    : "Budget prakiraan"}
+                                    ? "Deal value"
+                                    : "Estimated budget"}
                               </span>
                               <strong>{money(r.amount)}</strong>
                             </div>
                           )}
                           {r.type === "receivables" && (
                             <div>
-                              <span>Sisa tagihan</span>
+                              <span>Balance due</span>
                               <strong>{money(r.balance)}</strong>
                             </div>
                           )}
                           {r.type !== "leads" && (
                             <div>
-                              <span>Target / tindak lanjut</span>
+                              <span>Follow-up / Due date</span>
                               <strong>{date(r.due_on)}</strong>
                             </div>
                           )}
@@ -3145,11 +3135,10 @@ export function RecordDrawer({
                             <div className="next-action">
                               <Clock size={19} />
                               <div>
-                                <strong>Langkah berikutnya</strong>
+                                <strong>Next Action</strong>
                                 <p>
                                   {String(
-                                    r.data.nextAction ||
-                                      "Belum ada tindak lanjut. Catat aktivitas atau jadwalkan meeting untuk menentukan langkah berikutnya.",
+                                    r.data.nextAction || "No next action set.",
                                   )}
                                 </p>
                               </div>
@@ -3169,18 +3158,18 @@ export function RecordDrawer({
                                       {String(r.data.initialMeetStatus)}
                                     </Badge>
                                   ) : (
-                                    <Badge>Belum dijadwalkan</Badge>
+                                    <Badge>Not scheduled</Badge>
                                   )}
                                 </div>
                                 <p className="small">
                                   {String(
                                     r.data.initialMeetSummary ||
-                                      "Belum ada Initial Meet tercatat.",
+                                      "No initial meeting logged.",
                                   )}
                                 </p>
                                 {Boolean(r.data.initialMeetNotes) && (
                                   <small className="muted">
-                                    Catatan: {String(r.data.initialMeetNotes)}
+                                    Notes: {String(r.data.initialMeetNotes)}
                                   </small>
                                 )}
                                 {writable && r.outcome === "open" && (
@@ -3190,8 +3179,8 @@ export function RecordDrawer({
                                     onClick={() => setTab("meetings")}
                                   >
                                     {r.data.initialMeetSummary
-                                      ? "Kelola Initial Meet →"
-                                      : "+ Set Initial Meet →"}
+                                      ? "Manage Initial Meeting →"
+                                      : "+ Log Initial Meeting →"}
                                   </button>
                                 )}
                               </div>
@@ -3209,18 +3198,18 @@ export function RecordDrawer({
                                       {String(r.data.negoMeetStatus)}
                                     </Badge>
                                   ) : (
-                                    <Badge>Belum dijadwalkan</Badge>
+                                    <Badge>Not scheduled</Badge>
                                   )}
                                 </div>
                                 <p className="small">
                                   {String(
                                     r.data.negoMeetSummary ||
-                                      "Belum ada Nego Meet tercatat.",
+                                      "No negotiation meeting logged.",
                                   )}
                                 </p>
                                 {Boolean(r.data.negoMeetNotes) && (
                                   <small className="muted">
-                                    Catatan: {String(r.data.negoMeetNotes)}
+                                    Notes: {String(r.data.negoMeetNotes)}
                                   </small>
                                 )}
                                 {writable && r.outcome === "open" && (
@@ -3230,8 +3219,8 @@ export function RecordDrawer({
                                     onClick={() => setTab("meetings")}
                                   >
                                     {r.data.negoMeetSummary
-                                      ? "Kelola Nego Meet →"
-                                      : "+ Set Nego Meet →"}
+                                      ? "Manage Negotiation Meeting →"
+                                      : "+ Log Negotiation Meeting →"}
                                   </button>
                                 )}
                               </div>
@@ -3291,16 +3280,16 @@ export function RecordDrawer({
                                     ?.label ||
                                     (
                                       {
-                                        dealOn: "Tanggal deal",
-                                        scope: "Scope kesepakatan",
-                                        proof: "Bukti persetujuan",
-                                        plantingOn: "Tanggal penanaman",
+                                        dealOn: "Deal Date",
+                                        scope: "Scope",
+                                        proof: "Approval Proof",
+                                        plantingOn: "Planting Date",
                                         lastMeaningfulActivityAt:
-                                          "Aktivitas bermakna terakhir",
+                                          "Last Activity",
                                         initialMeetSummary: "Initial Meeting",
                                         negoMeetSummary: "Negotiation Meeting",
                                         lastMeetingNotes:
-                                          "Catatan meeting terakhir",
+                                          "Last Meeting Notes",
                                       } as Record<string, string>
                                     )[key] ||
                                     key}
@@ -3318,7 +3307,7 @@ export function RecordDrawer({
                                         }}
                                       >
                                         <MessageCircle size={13} />
-                                        Chat WA + Auto-Log ↗
+                                        WhatsApp + Log ↗
                                       </button>
                                     </span>
                                   ) : key === "email" && value ? (
@@ -3329,7 +3318,7 @@ export function RecordDrawer({
                                         className="text-button"
                                         onClick={(e) => e.stopPropagation()}
                                       >
-                                        Kirim Email ↗
+                                        Send Email ↗
                                       </a>
                                     </span>
                                   ) : Array.isArray(value) ? (
@@ -3341,19 +3330,6 @@ export function RecordDrawer({
                               </div>
                             ))}
                         </dl>
-                        {r.type === "deals" && !r.data.legacy && (
-                          <div className="callout">
-                            <CheckCircle2 size={19} />
-                            <div>
-                              <strong>Deal terhubung</strong>
-                              <p>
-                                Kasus Admin Dokumen dan rencana penagihan draft
-                                dibuat bersama deal ini. Tagihan baru menjadi
-                                piutang setelah diterbitkan.
-                              </p>
-                            </div>
-                          </div>
-                        )}
                       </>
                     )}
                   </>
@@ -3368,7 +3344,7 @@ export function RecordDrawer({
                         <div>
                           <strong>{event.summary}</strong>
                           <p>
-                            {event.actor_name || "Sistem"} ·{" "}
+                            {event.actor_name || "System"} ·{" "}
                             {date(event.created_at, true)}
                           </p>
                         </div>
@@ -3389,7 +3365,7 @@ export function RecordDrawer({
                 {tab === "linked" && (
                   <div className="linked-list">
                     {detail.data.linked.length === 0 ? (
-                      <EmptyState description="Belum ada data terkait. Data akan muncul saat proses berlanjut." />
+                      <EmptyState description="No linked records." />
                     ) : (
                       detail.data.linked.map((item: RecordItem) => (
                         <button
@@ -3528,7 +3504,7 @@ function DrawerStageModal({
         reason,
         bant: values,
       });
-      toast(`Status diperbarui ke ${stage} (${temperature}).`);
+      toast(`Stage updated to ${stage} (${temperature}).`);
       onDone();
     } catch (e) {
       setError(e);
@@ -3540,17 +3516,17 @@ function DrawerStageModal({
   return (
     <Modal
       wide
-      title="Ubah tahap & intensity Potential"
-      description={`${r.code} · ${r.company} — Perubahan akan tercatat otomatis di log Riwayat tahap.`}
+      title="Change Stage & Intensity"
+      description={`${r.code} · ${r.company}`}
       onClose={onClose}
     >
       <form noValidate className="action-form" onSubmit={save}>
         <FormError error={error} />
         <div className="stage-intensity-grid">
           <label>
-            Tahap / Status *
+            Stage *
             <Select
-              aria-label="Tahap tujuan"
+              aria-label="Target stage"
               required
               value={stage}
               onChange={(e) => setStage(e.target.value)}
@@ -3563,7 +3539,7 @@ function DrawerStageModal({
           <label>
             Intensity *
             <Select
-              aria-label="Intensity tujuan"
+              aria-label="Target intensity"
               required
               value={temperature}
               onChange={(e) => setTemperature(e.target.value)}
@@ -3574,15 +3550,7 @@ function DrawerStageModal({
             </Select>
           </label>
         </div>
-        <div className="callout">
-          <AlertTriangle size={17} />
-          <div>
-            <strong>Kualifikasi BANT (wajib untuk Warm / Hot)</strong>
-            <p>
-              Anda dapat melengkapi atau memperbarui BANT langsung di bawah ini.
-            </p>
-          </div>
-        </div>
+        <small className="muted">BANT (required for Warm and Hot)</small>
         <div className="form-grid">
           {[
             ["amount", "Budget (Rp)"],
@@ -3604,20 +3572,20 @@ function DrawerStageModal({
           ))}
         </div>
         <label>
-          Catatan / alasan perubahan status
+          Reason / Notes
           <textarea
-            aria-label="Alasan perpindahan"
+            aria-label="Reason for stage change"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Catat konteks perubahan tahap (wajib minimal 5 karakter bila mundur ke tahap sebelumnya)…"
+            placeholder="Required when moving backward (min. 5 characters)…"
           />
         </label>
         <div className="dialog-footer">
           <Button type="button" variant="secondary" onClick={onClose}>
-            Batal
+            Cancel
           </Button>
           <Button busy={busy} type="submit">
-            <Check size={15} /> Simpan perubahan tahap
+            <Check size={15} /> Save Stage
           </Button>
         </div>
       </form>
@@ -3649,16 +3617,16 @@ export function ActionModal({
   const toast = useToast();
   const label =
     action.type === "promote"
-      ? `Teruskan ke ${getModule(action.target!)?.label}`
+      ? `Move to ${getModule(action.target!)?.label}`
       : action.type === "won"
-        ? "Setujui & buat Sales Deal"
+        ? "Approve & Create Deal"
         : action.type === "payment"
-          ? "Verifikasi pembayaran"
+          ? "Verify Payment"
           : action.type === "issue"
-            ? "Terbitkan tagihan"
+            ? "Issue Invoice"
             : action.type === "reopen"
-              ? "Buka kembali peluang"
-              : "Tutup peluang";
+              ? "Reopen Opportunity"
+              : "Close Opportunity";
   function input(key: string, label: string, type = "text", required = true) {
     return (
       <div className="field">
@@ -3722,7 +3690,7 @@ export function ActionModal({
           reason: values.reason,
           ...(values.category ? { category: values.category } : {}),
         });
-      toast("Perubahan berhasil disimpan.");
+      toast("Changes saved.");
       complete(result);
     } catch (e) {
       setError(e);
@@ -3738,28 +3706,22 @@ export function ActionModal({
     >
       <form noValidate onSubmit={submit} className="action-form">
         <FormError error={error} />
-        {action.type === "promote" && (
-          <>
-            <div className="callout">
-              Data asal tetap tersimpan. Identitas lead dan riwayat tetap
-              terhubung.
-            </div>
-            {action.target !== "leads" &&
-              input("title", "Nama proyek / subjek")}
-          </>
-        )}
+        {action.type === "promote" &&
+          (action.target === "leads" ? (
+            <p className="muted">
+              Create a linked lead record for <strong>{r.company}</strong>?
+            </p>
+          ) : (
+            input("title", "Project / Subject")
+          ))}
         {action.type === "won" && (
           <>
-            <div className="callout">
-              Satu transaksi membuat Sales Deal, Admin Dokumen, dan billing
-              draft. Data perusahaan dan produk menjadi snapshot kesepakatan.
-            </div>
-            {input("amount", "Nilai kesepakatan (Rp)")}
-            {input("dealOn", "Tanggal deal", "date")}
-            {input("scope", "Scope / skema kesepakatan", "textarea")}
+            {input("amount", "Deal Value (Rp)")}
+            {input("dealOn", "Deal Date", "date")}
+            {input("scope", "Scope", "textarea")}
             {input(
               "plantingOn",
-              "Tanggal penanaman (bisa menyusul)",
+              "Planting Date (optional)",
               "date",
               false,
             )}
@@ -3768,25 +3730,23 @@ export function ActionModal({
         {action.type === "payment" && (
           <>
             <div className="callout">
-              Sisa tagihan: <strong>{money(r.balance)}</strong>. Dengan
-              memverifikasi, kamu mengonfirmasi pembayaran ini telah diperiksa.
+              Outstanding balance: <strong>{money(r.balance)}</strong>
             </div>
-            {input("amount", "Nominal pembayaran (Rp)")}
-            {input("reference", "Referensi transaksi bank / pembayaran")}
-            {input("receivedOn", "Tanggal diterima", "date")}
+            {input("amount", "Payment Amount (Rp)")}
+            {input("reference", "Bank / Payment Reference")}
+            {input("receivedOn", "Received Date", "date")}
           </>
         )}
         {action.type === "issue" && (
           <div className="callout">
-            Tagihan <strong>{money(r.amount)}</strong> akan diterbitkan dengan
-            jatuh tempo <strong>{date(r.due_on)}</strong>, dan mulai masuk saldo
-            piutang.
+            Amount: <strong>{money(r.amount)}</strong> · Due:{" "}
+            <strong>{date(r.due_on)}</strong>
           </div>
         )}
         {action.type === "outcome" && (
           <>
             <div className="field">
-              <label>Hasil peluang</label>
+              <label>Outcome</label>
               <Select
                 value={values.outcome}
                 onChange={(e) =>
@@ -3799,15 +3759,15 @@ export function ActionModal({
               </Select>
             </div>
             <label>
-              Kategori alasan
+              Reason Category
               <Select
-                aria-label="Kategori alasan"
+                aria-label="Reason Category"
                 value={values.category || ""}
                 onChange={(e) =>
                   setValues((v) => ({ ...v, category: e.target.value }))
                 }
               >
-                <option value="">Pilih kategori</option>
+                <option value="">Select category</option>
                 {(catalog.data?.lossReasons || []).map((s: string) => (
                   <option key={s}>{s}</option>
                 ))}
@@ -3816,10 +3776,10 @@ export function ActionModal({
           </>
         )}
         {["outcome", "reopen"].includes(action.type) &&
-          input("reason", "Alasan", "textarea")}
+          input("reason", "Reason", "textarea")}
         <div className="dialog-footer">
           <Button type="button" variant="secondary" onClick={close}>
-            Batal
+            Cancel
           </Button>
           <Button busy={busy}>
             {label} <ArrowRight size={15} />
@@ -3848,7 +3808,7 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
         checklist: items,
       });
       refresh();
-      toast("Checklist tersimpan.");
+      toast("Checklist saved.");
     } catch (e) {
       setError(e);
     } finally {
@@ -3857,11 +3817,11 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
   }
   return (
     <div>
-      <h3>Kelengkapan dokumen</h3>
+      <h3>Document Checklist</h3>
       <p className="muted">
         {required.length
-          ? `${done} dari ${required.length} dokumen wajib selesai`
-          : "Tidak ada dokumen wajib yang berlaku"}
+          ? `${done} of ${required.length} required documents completed`
+          : "No required documents"}
       </p>
       <div className="progress-track">
         <span
@@ -3878,12 +3838,12 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
           <div key={i}>
             <div>
               <strong>{item.label}</strong>
-              <Badge>{item.required ? "Wajib" : "Opsional"}</Badge>
+              <Badge>{item.required ? "Required" : "Optional"}</Badge>
               {writable && (
                 <label className="check-label">
                   <Input
                     type="checkbox"
-                    aria-label={`Wajib ${item.label}`}
+                    aria-label={`Required ${item.label}`}
                     checked={item.required}
                     onChange={(e) =>
                       setItems((prev) =>
@@ -3893,7 +3853,7 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
                       )
                     }
                   />
-                  Wajib
+                  Required
                 </label>
               )}
             </div>
@@ -3909,15 +3869,15 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
                 )
               }
             >
-              <option value="pending">Belum selesai</option>
-              <option value="completed">Selesai</option>
-              <option value="not_applicable">Tidak berlaku</option>
+              <option value="pending">Pending</option>
+              <option value="completed">Completed</option>
+              <option value="not_applicable">Not applicable</option>
             </Select>
             {item.status === "not_applicable" && (
               <Input
-                aria-label={`Alasan ${item.label}`}
+                aria-label={`Reason ${item.label}`}
                 disabled={!writable}
-                placeholder="Alasan tidak berlaku"
+                placeholder="Reason not applicable"
                 value={item.reason}
                 onChange={(e) =>
                   setItems((prev) =>
@@ -3934,7 +3894,7 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
       {writable && (
         <Button busy={busy} onClick={save}>
           <Check size={16} />
-          Simpan checklist
+          Save checklist
         </Button>
       )}
     </div>
@@ -3966,7 +3926,7 @@ function FilesTab({
     setError(undefined);
     try {
       await upload(file, record.id, setProgress);
-      toast("Berkas tersimpan di Google Drive.");
+      toast("File saved to Google Drive.");
       setFile(null);
       refresh();
     } catch (e) {
@@ -3977,22 +3937,18 @@ function FilesTab({
   }
   return (
     <>
-      <h3>Berkas & versi dokumen</h3>
-      <p className="muted">
-        Seluruh format berkas disimpan di Google Drive. Akses unduhan mengikuti
-        role CRM.
-      </p>
+      <h3>Files</h3>
       {drive.data && !drive.data.connected && (
         <div className="callout warning">
           <div>
-            <strong>Google Drive belum dihubungkan</strong>
+            <strong>Google Drive not connected</strong>
             <p>
               {canAdmin(user!.role) ? (
                 <Link to="/admin/configuration">
-                  Buka Integrasi untuk menghubungkan akun.
+                  Connect Google Drive in Configuration.
                 </Link>
               ) : (
-                "Minta Lead, Analyst, atau Manager menghubungkan Google Drive."
+                "Ask a Lead, Analyst, or Manager to connect Google Drive."
               )}
             </p>
           </div>
@@ -4003,14 +3959,14 @@ function FilesTab({
         <div className="upload-box">
           <Upload size={22} />
           <label className="upload-label">
-            Pilih file
+            Choose file
             <Input
               type="file"
               disabled={busy || !drive.data?.connected}
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
           </label>
-          <small>Semua format · batas ukuran sesuai Configuration</small>
+          <small>Stored in Google Drive</small>
           {file && (
             <>
               <span>
@@ -4023,19 +3979,16 @@ function FilesTab({
               >
                 {busy
                   ? progress === 100
-                    ? "Menyimpan ke Google Drive…"
-                    : `Mengunggah ${progress}%`
-                  : "Unggah ke Google Drive"}
+                    ? "Saving to Google Drive…"
+                    : `Uploading ${progress}%`
+                  : "Upload to Google Drive"}
               </Button>
             </>
           )}
         </div>
       )}
       {files.length === 0 ? (
-        <EmptyState
-          title="Belum ada berkas"
-          description="Lampirkan dokumen, deck, atau bukti pendukung agar konteks tetap lengkap."
-        />
+        <EmptyState title="No files attached" />
       ) : (
         <div className="file-list">
           {files.map((f) => (
@@ -4076,7 +4029,7 @@ function PaymentHistory({
     setBusy(true);
     try {
       await command(`/api/v1/allocations/${selected.id}/reverse`, { reason });
-      toast("Reversal tercatat. Saldo telah diperbarui.");
+      toast("Reversal recorded.");
       refresh();
       setSelected(null);
     } catch (e) {
@@ -4087,9 +4040,9 @@ function PaymentHistory({
   }
   return (
     <>
-      <h3>Ledger pembayaran</h3>
+      <h3>Payment Ledger</h3>
       {!items.length ? (
-        <EmptyState description="Belum ada pembayaran yang diverifikasi untuk tagihan ini." />
+        <EmptyState description="No verified payments yet." />
       ) : (
         items.map((p) => (
           <div className="payment-item" key={p.id}>
@@ -4102,10 +4055,10 @@ function PaymentHistory({
             {p.reversal_of ? (
               <Badge tone="danger">Reversal</Badge>
             ) : p.reversed_by ? (
-              <Badge>Sudah dibalik</Badge>
+              <Badge>Reversed</Badge>
             ) : writable ? (
               <Button variant="ghost" onClick={() => setSelected(p)}>
-                Reversal
+                Reverse
               </Button>
             ) : (
               <Badge tone="success">Verified</Badge>
@@ -4115,14 +4068,14 @@ function PaymentHistory({
       )}
       {selected && (
         <Modal
-          title="Reversal pembayaran"
-          description="Koreksi menambah catatan baru; transaksi asli tetap tersimpan."
+          title="Reverse Payment"
+          description={selected.reference}
           onClose={() => setSelected(null)}
         >
           <form noValidate onSubmit={reverse} className="action-form">
             <FormError error={error} />
             <label>
-              Alasan koreksi
+              Reason
               <textarea
                 required
                 minLength={5}
@@ -4136,9 +4089,9 @@ function PaymentHistory({
                 type="button"
                 onClick={() => setSelected(null)}
               >
-                Batal
+                Cancel
               </Button>
-              <Button busy={busy}>Catat reversal</Button>
+              <Button busy={busy}>Record reversal</Button>
             </div>
           </form>
         </Modal>
