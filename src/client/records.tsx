@@ -1224,6 +1224,25 @@ export function RecordForm({
                       "address",
                       "notes",
                     ]
+                  : module.key === "outbound"
+                    ? [
+                        "company",
+                        "owner",
+                        "industry",
+                        "scale",
+                        "city",
+                        "contact",
+                        "jobTitle",
+                        "phone",
+                        "email",
+                        "linkedin",
+                        "campaign",
+                        "contactStatus",
+                        "status",
+                        "nextAction",
+                        "dueOn",
+                        "notes",
+                      ]
                   : [
                       "company",
                       "owner",
@@ -1318,13 +1337,46 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
     [bulkBusy, setBulkBusy] = useState(false),
     [quickPotentialLead, setQuickPotentialLead] = useState<RecordItem | null>(
       null,
-    );
+    ),
+    [saveViewOpen, setSaveViewOpen] = useState(false),
+    [viewName, setViewName] = useState(""),
+    [viewDefault, setViewDefault] = useState(false),
+    [viewBusy, setViewBusy] = useState(false);
   const qc = useQueryClient();
+  const savedViews = useQuery({
+    queryKey: ["saved-views", module.key],
+    queryFn: () => api(`/api/v1/saved-views?module=${module.key}`),
+  });
+  const defaultAppliedRef = useState<Record<string, boolean>>({})[0];
   useEffect(() => {
     setSelectedIds([]);
     setBulkStage("");
     setBulkContactStatus("");
+    setSaveViewOpen(false);
+    setViewName("");
+    setViewDefault(false);
   }, [module.key]);
+  useEffect(() => {
+    const list: any[] = savedViews.data?.items || [];
+    const def = list.find((v) => v.is_default);
+    if (!def || defaultAppliedRef[module.key]) return;
+    const activeKeys = [...params.keys()].filter(
+      (k) => !["record", "page"].includes(k),
+    );
+    defaultAppliedRef[module.key] = true;
+    if (activeKeys.length === 0 && def.filters) {
+      setParams(
+        (p) => {
+          for (const [k, val] of Object.entries(
+            def.filters as Record<string, string>,
+          ))
+            if (val) p.set(k, val);
+          return p;
+        },
+        { replace: true },
+      );
+    }
+  }, [module.key, savedViews.data]);
   const page = Number(params.get("page") || 1),
     status = params.get("status") || "",
     mine = params.get("mine") || "";
@@ -1463,6 +1515,14 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
               { label: "Approach", patch: { status: "Approach" } },
               { label: "Discussion", patch: { status: "Diskusi" } },
             ],
+            outbound: [
+              {
+                label: "Not Contacted",
+                patch: { contactStatus: "Not contacted yet" },
+              },
+              { label: "Responded", patch: { contactStatus: "Response" } },
+              { label: "Interest", patch: { status: "Interest" } },
+            ],
             potential: [
               {
                 label: "My Hot",
@@ -1510,20 +1570,95 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
               return p;
             });
           };
-          return list.map((v) => {
-            const active = Object.entries(v.patch).every(
-              ([k, val]) => params.get(k) === val,
-            );
-            return (
+          return (
+            <>
+              {list.map((v) => {
+                const active = Object.entries(v.patch).every(
+                  ([k, val]) => params.get(k) === val,
+                );
+                return (
+                  <button
+                    key={v.label}
+                    className={active ? "active" : ""}
+                    onClick={() => applyPreset(active ? {} : v.patch)}
+                  >
+                    {v.label}
+                  </button>
+                );
+              })}
+              {(savedViews.data?.items || []).map((sv: any) => {
+                const fObj = (sv.filters || {}) as Record<string, string>;
+                const entries = Object.entries(fObj).filter(([, val]) => !!val);
+                const active =
+                  entries.length > 0 &&
+                  entries.every(([k, val]) => params.get(k) === val);
+                return (
+                  <span
+                    key={sv.id}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 2,
+                    }}
+                  >
+                    <button
+                      className={active ? "active" : ""}
+                      title={
+                        sv.is_default ? "Default saved view" : "Saved view"
+                      }
+                      onClick={() => {
+                        setParams((p) => {
+                          const keepRecord = p.get("record");
+                          const next = new URLSearchParams();
+                          if (keepRecord) next.set("record", keepRecord);
+                          if (!active) {
+                            for (const [k, val] of entries) next.set(k, val);
+                          }
+                          return next;
+                        });
+                      }}
+                    >
+                      {sv.is_default ? "★ " : ""}
+                      {sv.name}
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Delete view ${sv.name}`}
+                      title="Delete saved view"
+                      style={{
+                        padding: "4px 6px",
+                        fontSize: 12,
+                        opacity: 0.7,
+                      }}
+                      onClick={async (e) => {
+                        e.stopPropagation();
+                        try {
+                          await api(`/api/v1/saved-views/${sv.id}`, {
+                            method: "DELETE",
+                          });
+                          await qc.invalidateQueries({
+                            queryKey: ["saved-views", module.key],
+                          });
+                          toast(`Saved view "${sv.name}" deleted.`);
+                        } catch (err) {
+                          toast((err as Error).message, true);
+                        }
+                      }}
+                    >
+                      ×
+                    </button>
+                  </span>
+                );
+              })}
               <button
-                key={v.label}
-                className={active ? "active" : ""}
-                onClick={() => applyPreset(active ? {} : v.patch)}
+                type="button"
+                className={saveViewOpen ? "active" : ""}
+                onClick={() => setSaveViewOpen((v) => !v)}
               >
-                {v.label}
+                + Save view
               </button>
-            );
-          });
+            </>
+          );
         })()}
         <div className="tabs-spacer" />
         <span className="muted small">
@@ -1531,6 +1666,83 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           {query.isFetching && !query.isPending ? "Refreshing…" : "Live"}
         </span>
       </div>
+      {saveViewOpen && (
+        <form
+          className="inline-actions"
+          style={{
+            padding: "10px 14px",
+            marginBottom: 10,
+            borderRadius: 10,
+            background: "var(--surface-2, rgba(255,255,255,0.03))",
+            border: "1px solid var(--border)",
+            gap: 10,
+            flexWrap: "wrap",
+          }}
+          onSubmit={async (e) => {
+            e.preventDefault();
+            if (!viewName.trim()) return;
+            const currentFilters = Object.fromEntries(
+              [...params.entries()].filter(
+                ([k, v]) => !["record", "page"].includes(k) && !!v,
+              ),
+            );
+            setViewBusy(true);
+            try {
+              await post("/api/v1/saved-views", {
+                module: module.key,
+                name: viewName.trim(),
+                filters: currentFilters,
+                isDefault: viewDefault,
+              });
+              toast(`View "${viewName.trim()}" saved.`);
+              setViewName("");
+              setViewDefault(false);
+              setSaveViewOpen(false);
+              await qc.invalidateQueries({
+                queryKey: ["saved-views", module.key],
+              });
+            } catch (err) {
+              toast((err as Error).message, true);
+            } finally {
+              setViewBusy(false);
+            }
+          }}
+        >
+          <Input
+            aria-label="Saved view name"
+            placeholder="View name (e.g. My Jakarta Prospects)"
+            value={viewName}
+            style={{ minWidth: 220, flex: 1 }}
+            onChange={(e) => setViewName(e.target.value)}
+          />
+          <label
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: 6,
+              fontSize: 13,
+              cursor: "pointer",
+            }}
+          >
+            <input
+              type="checkbox"
+              checked={viewDefault}
+              onChange={(e) => setViewDefault(e.target.checked)}
+            />
+            Default on open
+          </label>
+          <Button type="submit" busy={viewBusy} disabled={!viewName.trim()}>
+            Save
+          </Button>
+          <Button
+            type="button"
+            variant="ghost"
+            onClick={() => setSaveViewOpen(false)}
+          >
+            Cancel
+          </Button>
+        </form>
+      )}
       <AdvancedFilters
         values={params}
         module={module.key}
@@ -1585,6 +1797,20 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                 {(catalog.data?.sources || []).map((src: string) => (
                   <option key={src} value={src}>
                     {src}
+                  </option>
+                ))}
+              </Select>
+            )}
+            {module.key === "outbound" && (
+              <Select
+                aria-label="Filter by contact status"
+                value={params.get("contactStatus") || ""}
+                onChange={(e) => filter("contactStatus", e.target.value)}
+              >
+                <option value="">All contact statuses</option>
+                {CONTACT_STATUSES.map((cs) => (
+                  <option key={cs} value={cs}>
+                    {cs}
                   </option>
                 ))}
               </Select>
@@ -1979,7 +2205,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         <th>Source</th>
                       </>
                     )}
-                    {module.key === "outbound" && <th>Contact Status</th>}
+                    {module.key === "outbound" && (
+                      <>
+                        <th>Primary Contact</th>
+                        <th>Contact Status</th>
+                      </>
+                    )}
                     {module.key === "documents" && (
                       <>
                         <th>Document / Request Type</th>
@@ -2042,6 +2273,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               {r.title !== r.company ? " · " + r.company : ""}
                               {r.type === "leads" && r.data.city
                                 ? ` · ${String(r.data.city)}`
+                                : ""}
+                              {r.type === "outbound" && r.data.city
+                                ? ` · ${String(r.data.city)}`
+                                : ""}
+                              {r.type === "outbound" && r.data.campaign
+                                ? ` · ${String(r.data.campaign)}`
                                 : ""}
                               {r.type === "outbound" && r.lead_id
                                 ? " · In All Leads"
@@ -2169,13 +2406,28 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         </>
                       )}
                       {r.type === "outbound" && (
-                        <td>
-                          <Badge>
-                            {String(
-                              r.data.contactStatus || "Not contacted yet",
-                            )}
-                          </Badge>
-                        </td>
+                        <>
+                          <td>
+                            <strong>
+                              {String(r.data.contact || "No PIC")}
+                            </strong>
+                            <small className="cell-subtext">
+                              {[
+                                r.data.jobTitle,
+                                r.data.phone || r.data.email,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "—"}
+                            </small>
+                          </td>
+                          <td>
+                            <Badge>
+                              {String(
+                                r.data.contactStatus || "Not contacted yet",
+                              )}
+                            </Badge>
+                          </td>
+                        </>
                       )}
                       {r.type === "documents" && (
                         <>
@@ -2232,7 +2484,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       )}
                       <td
                         onClick={
-                          r.type === "leads"
+                          ["leads", "outbound"].includes(r.type)
                             ? (e) => e.stopPropagation()
                             : undefined
                         }
@@ -2277,6 +2529,93 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 + Potential
                               </button>
                             )}
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Open details"
+                              onClick={() => open(r)}
+                            >
+                              <ArrowUpRight size={15} className="muted" />
+                            </button>
+                          </div>
+                        ) : r.type === "outbound" ? (
+                          <div
+                            className="inline-actions"
+                            style={{
+                              justifyContent: "flex-end",
+                              gap: 6,
+                              flexWrap: "nowrap",
+                            }}
+                          >
+                            {Boolean(r.data.phone) && (
+                              <button
+                                type="button"
+                                className="button secondary small"
+                                style={{ padding: "4px 8px", fontSize: 11 }}
+                                title="Chat on WhatsApp"
+                                onClick={() => {
+                                  const digits = String(r.data.phone).replace(
+                                    /\D/g,
+                                    "",
+                                  );
+                                  window.open(
+                                    `https://wa.me/${digits}`,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }}
+                              >
+                                WA
+                              </button>
+                            )}
+                            {Boolean(r.data.linkedin) && (
+                              <button
+                                type="button"
+                                className="button secondary small"
+                                style={{ padding: "4px 8px", fontSize: 11 }}
+                                title="Open LinkedIn"
+                                onClick={() => {
+                                  const raw = String(r.data.linkedin).trim();
+                                  const url = /^https?:\/\//i.test(raw)
+                                    ? raw
+                                    : `https://${raw}`;
+                                  window.open(
+                                    url,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }}
+                              >
+                                LI
+                              </button>
+                            )}
+                            {writable &&
+                              !r.lead_id &&
+                              canWriteModule(user.role, "leads") && (
+                                <button
+                                  type="button"
+                                  className="button secondary small"
+                                  style={{ padding: "4px 8px", fontSize: 11 }}
+                                  onClick={async () => {
+                                    try {
+                                      const res = await post(
+                                        "/api/v1/outbound/bulk",
+                                        { ids: [r.id], action: "promote" },
+                                      );
+                                      toast(
+                                        res.processed > 0
+                                          ? `${r.company} moved to All Leads.`
+                                          : "Prospect already linked or archived.",
+                                      );
+                                      await qc.invalidateQueries();
+                                    } catch (err) {
+                                      toast((err as Error).message, true);
+                                    }
+                                  }}
+                                >
+                                  → Leads
+                                </button>
+                              )}
                             <button
                               type="button"
                               className="icon-button"

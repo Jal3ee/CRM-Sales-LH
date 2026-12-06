@@ -73,6 +73,24 @@
 .record-input-grid--leads > [data-field="notes"] {
   grid-column: 1 / -1;
 }
+.record-input-grid--outbound > [data-field="industry"],
+.record-input-grid--outbound > [data-field="scale"],
+.record-input-grid--outbound > [data-field="city"],
+.record-input-grid--outbound > [data-field="contact"],
+.record-input-grid--outbound > [data-field="jobTitle"],
+.record-input-grid--outbound > [data-field="phone"],
+.record-input-grid--outbound > [data-field="campaign"],
+.record-input-grid--outbound > [data-field="contactStatus"],
+.record-input-grid--outbound > [data-field="status"] {
+  grid-column: span 4;
+}
+.record-input-grid--outbound > [data-field="email"],
+.record-input-grid--outbound > [data-field="linkedin"] {
+  grid-column: span 6;
+}
+.record-input-grid--outbound > [data-field="notes"] {
+  grid-column: 1 / -1;
+}
 .record-input-grid--potential[data-form-tab="identity"] > [data-field="title"] {
   grid-column: 1 / -1;
 }

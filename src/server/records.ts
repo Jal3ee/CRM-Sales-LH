@@ -866,7 +866,22 @@ export async function promoteRecord(
             : title || `${r.company} / ${getModule(target)!.label}`,
         status: stages[0],
         leadId,
-        data: { ...r.data, originRecordId: r.id },
+        data: {
+          ...r.data,
+          ...(r.type === "outbound" && target === "leads"
+            ? {
+                source: String(r.data.source || "Outbound"),
+                direction: "Outbound",
+                channel: String(
+                  r.data.channel || (r.data.linkedin ? "LinkedIn" : "Outbound"),
+                ),
+                ...(r.data.linkedin && !r.data.website
+                  ? { website: r.data.linkedin }
+                  : {}),
+              }
+            : {}),
+          originRecordId: r.id,
+        },
         ownerId: r.owner_id,
       });
       if (r.type === "outbound")
@@ -943,7 +958,18 @@ export async function bulkOutbound(raw: unknown, actor: Actor) {
           company: r.company,
           title: r.company,
           status: leadStage,
-          data: { ...r.data, originRecordId: r.id },
+          data: {
+            ...r.data,
+            source: String(r.data.source || "Outbound"),
+            direction: "Outbound",
+            channel: String(
+              r.data.channel || (r.data.linkedin ? "LinkedIn" : "Outbound"),
+            ),
+            ...(r.data.linkedin && !r.data.website
+              ? { website: r.data.linkedin }
+              : {}),
+            originRecordId: r.id,
+          },
           ownerId: r.owner_id,
         });
         await db.query(

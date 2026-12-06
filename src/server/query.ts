@@ -28,6 +28,7 @@ export const filterSchema = z
     sla: blank(z.enum(["overdue", "ontrack", "none"])),
     documentType: blank(z.string().max(120)),
     docSla: blank(z.enum(["Hijau", "Merah", "Normal"])),
+    contactStatus: blank(z.string().max(120)),
     lagStatus: blank(z.enum(["On-going", "On-Time", "Telat"])),
     paymentMonth: blank(z.string().max(30)),
     health: blank(z.enum(["stagnant", "rotten", "either", "healthy"])),
@@ -76,6 +77,7 @@ export async function recordFilter(
     sla?: string;
     documentType?: string;
     docSla?: string;
+    contactStatus?: string;
     lagStatus?: string;
     paymentMonth?: string;
     health?: string;
@@ -180,6 +182,8 @@ export async function recordFilter(
   if (f.sla === "none") clauses.push("r.sla_due_at IS NULL");
   if (f.documentType)
     add(f.documentType, (n) => `r.data->>'documentType'=$${n}`);
+  if (f.contactStatus)
+    add(f.contactStatus, (n) => `r.data->>'contactStatus'=$${n}`);
   if (f.docSla === "Hijau")
     clauses.push(
       "(r.status='Completed' OR coalesce(r.data->>'sentOn','')<>'')",

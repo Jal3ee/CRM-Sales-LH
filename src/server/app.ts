@@ -789,6 +789,51 @@ app.post("/api/v1/notifications/read-all", async (c) => {
   );
   return c.json({ ok: true });
 });
+app.get("/api/v1/saved-views", async (c) => {
+  const module = z.string().trim().min(1).max(30).parse(c.req.query("module"));
+  const rows = await pool.query(
+    "SELECT id,module,name,filters,is_default,created_at FROM crm_lh.saved_views WHERE user_id=$1 AND module=$2 ORDER BY is_default DESC, created_at ASC",
+    [c.get("user").id, module],
+  );
+  return c.json({ items: rows.rows });
+});
+app.post("/api/v1/saved-views", async (c) => {
+  const b = z
+    .object({
+      module: z.string().trim().min(1).max(30),
+      name: z.string().trim().min(1).max(60),
+      filters: z.record(z.string(), z.string().max(200)),
+      isDefault: z.boolean().default(false),
+    })
+    .parse(await c.req.json());
+  if (!getModule(b.module))
+    throw new AppError(404, "MODULE_NOT_FOUND", "Module not found.");
+  const count = await pool.query(
+    "SELECT count(*)::int AS n FROM crm_lh.saved_views WHERE user_id=$1 AND module=$2",
+    [c.get("user").id, b.module],
+  );
+  if (count.rows[0].n >= 20)
+    throw new AppError(422, "VIEW_LIMIT", "Maximum 20 saved views per module.");
+  if (b.isDefault) {
+    await pool.query(
+      "UPDATE crm_lh.saved_views SET is_default=false WHERE user_id=$1 AND module=$2",
+      [c.get("user").id, b.module],
+    );
+  }
+  const id = randomUUID();
+  const row = await pool.query(
+    "INSERT INTO crm_lh.saved_views(id,user_id,module,name,filters,is_default) VALUES($1,$2,$3,$4,$5,$6) RETURNING id,module,name,filters,is_default,created_at",
+    [id, c.get("user").id, b.module, b.name, JSON.stringify(b.filters), b.isDefault],
+  );
+  return c.json(row.rows[0], 201);
+});
+app.delete("/api/v1/saved-views/:id", async (c) => {
+  await pool.query(
+    "DELETE FROM crm_lh.saved_views WHERE id=$1 AND user_id=$2",
+    [z.uuid().parse(c.req.param("id")), c.get("user").id],
+  );
+  return c.json({ ok: true });
+});
 app.post("/api/v1/usage/heartbeat", async (c) => {
   const b = z
     .object({
