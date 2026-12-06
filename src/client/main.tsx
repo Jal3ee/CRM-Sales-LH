@@ -327,27 +327,39 @@ function Shell() {
       )}
       <aside
         id="workspace-sidebar"
-        inert={compact ? !menu : collapsed}
+        inert={compact && !menu}
         className={`sidebar ${menu ? "open" : ""}`}
       >
         <div className="sidebar-brand">
           <button
-            id="hide-sidebar"
-            className="icon-button sidebar-hide"
-            aria-label="Hide sidebar"
+            id={collapsed ? "show-sidebar" : "hide-sidebar"}
+            className="sidebar-toggle"
+            aria-label={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+            data-tooltip={collapsed ? "Expand sidebar" : "Minimize sidebar"}
+            data-tooltip-pos="right"
             aria-controls="workspace-sidebar"
-            aria-expanded
-            onClick={() => toggleSidebar(true)}
+            aria-expanded={!collapsed}
+            onClick={() => toggleSidebar(!collapsed)}
           >
-            <Icons.ChevronLeft size={18} />
+            {collapsed ? (
+              <Icons.ChevronRight size={15} />
+            ) : (
+              <Icons.ChevronLeft size={15} />
+            )}
           </button>
-          <Brand />
+          <Brand compact={collapsed} />
           <span className="workspace-label">
             SALES WORKSPACE <span>2026</span>
           </span>
         </div>
         <nav aria-label="Primary navigation">
-          <NavLink end to="/" className="nav-link">
+          <NavLink
+            end
+            to="/"
+            className="nav-link"
+            data-tooltip={collapsed ? "Dashboard" : undefined}
+            data-tooltip-pos="right"
+          >
             <Icons.LayoutDashboard size={18} />
             <span>Dashboard</span>
           </NavLink>
@@ -366,7 +378,13 @@ function Shell() {
                 ).map((m) => {
                   const Icon = MODULE_ICONS[m.icon] || Icons.Folder;
                   return (
-                    <NavLink key={m.key} to={`/${m.key}`} className="nav-link">
+                    <NavLink
+                      key={m.key}
+                      to={`/${m.key}`}
+                      className="nav-link"
+                      data-tooltip={collapsed ? m.label : undefined}
+                      data-tooltip-pos="right"
+                    >
                       <Icon size={18} strokeWidth={1.6} />
                       <span>{m.label}</span>
                     </NavLink>
@@ -377,7 +395,12 @@ function Shell() {
           )}
           <div className="nav-group">
             <span className="nav-group-label">INSIGHTS</span>
-            <NavLink to="/reports" className="nav-link">
+            <NavLink
+              to="/reports"
+              className="nav-link"
+              data-tooltip={collapsed ? "Reports" : undefined}
+              data-tooltip-pos="right"
+            >
               <Icons.ChartNoAxesCombined size={18} />
               <span>Reports</span>
             </NavLink>
@@ -385,23 +408,48 @@ function Shell() {
           {canAdmin(user!.role) && (
             <div className="nav-group">
               <span className="nav-group-label">ADMINISTRATION</span>
-              <NavLink to="/admin/overview" className="nav-link">
+              <NavLink
+                to="/admin/overview"
+                className="nav-link"
+                data-tooltip={collapsed ? "Admin Console" : undefined}
+                data-tooltip-pos="right"
+              >
                 <Icons.ShieldCheck size={18} />
                 <span>Admin Console</span>
               </NavLink>
-              <NavLink to="/admin/configuration" className="nav-link">
+              <NavLink
+                to="/admin/configuration"
+                className="nav-link"
+                data-tooltip={collapsed ? "Settings" : undefined}
+                data-tooltip-pos="right"
+              >
                 <Icons.Settings2 size={18} />
                 <span>Settings</span>
               </NavLink>
-              <NavLink to="/admin/users" className="nav-link">
+              <NavLink
+                to="/admin/users"
+                className="nav-link"
+                data-tooltip={collapsed ? "Users & Teams" : undefined}
+                data-tooltip-pos="right"
+              >
                 <Icons.Users size={18} />
                 <span>Users & Teams</span>
               </NavLink>
-              <NavLink to="/admin/logs" className="nav-link">
+              <NavLink
+                to="/admin/logs"
+                className="nav-link"
+                data-tooltip={collapsed ? "Activity Logs" : undefined}
+                data-tooltip-pos="right"
+              >
                 <Icons.History size={18} />
                 <span>Activity Logs</span>
               </NavLink>
-              <NavLink to="/admin/usage" className="nav-link">
+              <NavLink
+                to="/admin/usage"
+                className="nav-link"
+                data-tooltip={collapsed ? "Usage" : undefined}
+                data-tooltip-pos="right"
+              >
                 <Icons.Clock size={18} />
                 <span>Usage</span>
               </NavLink>
@@ -431,18 +479,6 @@ function Shell() {
       <div className="main-layout">
         <header className="topbar">
           <div className="breadcrumbs">
-            {collapsed && (
-              <button
-                id="show-sidebar"
-                className="icon-button sidebar-show"
-                aria-label="Show sidebar"
-                aria-controls="workspace-sidebar"
-                aria-expanded={false}
-                onClick={() => toggleSidebar(false)}
-              >
-                <Icons.ChevronRight size={20} />
-              </button>
-            )}
             <button
               className="icon-button mobile-menu"
               aria-label="Open navigation"

@@ -362,39 +362,87 @@
 .sidebar-brand {
   position: relative;
 }
-.sidebar-hide {
+.sidebar-toggle {
   position: absolute;
-  right: 10px;
-  top: 15px;
-  width: 28px;
-  height: 28px;
+  right: -13px;
+  top: 28px;
+  width: 26px;
+  height: 26px;
+  border-radius: 999px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.16);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--muted);
+  z-index: 35;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.14s ease;
 }
-.sidebar-show {
-  display: none;
+.sidebar-toggle:hover {
+  background: var(--inset);
+  color: var(--text);
+  transform: scale(1.06);
 }
 @media (min-width: 1024px) {
-  .sidebar-collapsed .sidebar {
-    transform: translateX(-100%);
-  }
-  .sidebar-collapsed .main-layout {
-    margin-left: 0;
-    width: 100%;
-  }
-  .sidebar-show {
-    display: inline-flex;
+  .sidebar {
+    transition: width 0.2s ease;
   }
   .main-layout {
     transition:
       margin-left 0.2s ease,
       width 0.2s ease;
   }
-  .sidebar {
-    transition: transform 0.2s ease;
+  .sidebar-collapsed .sidebar {
+    width: 68px;
+    overflow: visible;
+  }
+  .sidebar-collapsed .main-layout {
+    margin-left: 68px;
+    width: calc(100% - 68px);
+  }
+  .sidebar-collapsed .sidebar-brand {
+    padding: 24px 0 14px;
+    display: flex;
+    justify-content: center;
+    align-items: center;
+  }
+  .sidebar-collapsed .workspace-label,
+  .sidebar-collapsed .nav-link > span,
+  .sidebar-collapsed .drive-sidebar,
+  .sidebar-collapsed .sidebar-user > span:nth-child(2),
+  .sidebar-collapsed .sidebar-user > button {
+    display: none;
+  }
+  .sidebar-collapsed .nav-group {
+    margin-top: 10px;
+    padding-top: 10px;
+    border-top: 1px solid var(--line);
+  }
+  .sidebar-collapsed .nav-group-label {
+    display: none;
+  }
+  .sidebar-collapsed .sidebar nav {
+    padding: 6px 10px 16px;
+    overflow: visible auto;
+  }
+  .sidebar-collapsed .nav-link {
+    justify-content: center;
+    padding: 8px;
+  }
+  .sidebar-collapsed .sidebar-bottom {
+    padding: 12px 10px;
+    display: flex;
+    justify-content: center;
+  }
+  .sidebar-collapsed .sidebar-user {
+    border-top: 0;
+    padding: 0;
+    justify-content: center;
   }
 }
 @media (max-width: 1023px) {
-  .sidebar-hide,
-  .sidebar-show {
+  .sidebar-toggle {
     display: none;
   }
   .report-metrics {
