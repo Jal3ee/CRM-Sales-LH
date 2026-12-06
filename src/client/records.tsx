@@ -54,6 +54,7 @@ import {
   Users,
   Link2,
   MessageCircle,
+  Mail,
 } from "lucide-react";
 import {
   MODULES,
@@ -93,6 +94,8 @@ import {
   useToast,
   useDebounce,
   useConfirm,
+  WhatsAppIcon,
+  LinkedInIcon,
 } from "./ui";
 export function useCatalog() {
   return useQuery({
@@ -1603,7 +1606,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                   >
                     <button
                       className={active ? "active" : ""}
-                      title={
+                      data-tooltip={
                         sv.is_default ? "Default saved view" : "Saved view"
                       }
                       onClick={() => {
@@ -1624,7 +1627,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     <button
                       type="button"
                       aria-label={`Delete view ${sv.name}`}
-                      title="Delete saved view"
+                      data-tooltip="Delete saved view"
                       style={{
                         padding: "4px 6px",
                         fontSize: 12,
@@ -2501,9 +2504,10 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             {Boolean(r.data.phone) && (
                               <button
                                 type="button"
-                                className="button secondary small"
-                                style={{ padding: "4px 8px", fontSize: 11 }}
-                                title="Chat on WhatsApp"
+                                className="shortcut-icon"
+                                aria-label="Chat on WhatsApp"
+                                data-tooltip="Chat on WhatsApp"
+                                data-tooltip-align="right"
                                 onClick={() => {
                                   const digits = String(r.data.phone).replace(
                                     /\D/g,
@@ -2516,7 +2520,21 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                   );
                                 }}
                               >
-                                WA
+                                <WhatsAppIcon size={16} />
+                              </button>
+                            )}
+                            {Boolean(r.data.email) && (
+                              <button
+                                type="button"
+                                className="shortcut-icon"
+                                aria-label="Send Email"
+                                data-tooltip={`Email: ${String(r.data.email)}`}
+                                data-tooltip-align="right"
+                                onClick={() => {
+                                  window.location.href = `mailto:${String(r.data.email).trim()}`;
+                                }}
+                              >
+                                <Mail size={15} />
                               </button>
                             )}
                             {canWriteModule(user.role, "potential") && (
@@ -2524,6 +2542,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 type="button"
                                 className="button secondary small"
                                 style={{ padding: "4px 8px", fontSize: 11 }}
+                                data-tooltip="Create Potential"
+                                data-tooltip-align="right"
                                 onClick={() => setQuickPotentialLead(r)}
                               >
                                 + Potential
@@ -2533,6 +2553,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               type="button"
                               className="icon-button"
                               aria-label="Open details"
+                              data-tooltip="Open details"
+                              data-tooltip-align="right"
                               onClick={() => open(r)}
                             >
                               <ArrowUpRight size={15} className="muted" />
@@ -2550,9 +2572,10 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             {Boolean(r.data.phone) && (
                               <button
                                 type="button"
-                                className="button secondary small"
-                                style={{ padding: "4px 8px", fontSize: 11 }}
-                                title="Chat on WhatsApp"
+                                className="shortcut-icon"
+                                aria-label="Chat on WhatsApp"
+                                data-tooltip="Chat on WhatsApp"
+                                data-tooltip-align="right"
                                 onClick={() => {
                                   const digits = String(r.data.phone).replace(
                                     /\D/g,
@@ -2565,15 +2588,30 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                   );
                                 }}
                               >
-                                WA
+                                <WhatsAppIcon size={16} />
+                              </button>
+                            )}
+                            {Boolean(r.data.email) && (
+                              <button
+                                type="button"
+                                className="shortcut-icon"
+                                aria-label="Send Email"
+                                data-tooltip={`Email: ${String(r.data.email)}`}
+                                data-tooltip-align="right"
+                                onClick={() => {
+                                  window.location.href = `mailto:${String(r.data.email).trim()}`;
+                                }}
+                              >
+                                <Mail size={15} />
                               </button>
                             )}
                             {Boolean(r.data.linkedin) && (
                               <button
                                 type="button"
-                                className="button secondary small"
-                                style={{ padding: "4px 8px", fontSize: 11 }}
-                                title="Open LinkedIn"
+                                className="shortcut-icon"
+                                aria-label="Open LinkedIn"
+                                data-tooltip="Open LinkedIn"
+                                data-tooltip-align="right"
                                 onClick={() => {
                                   const raw = String(r.data.linkedin).trim();
                                   const url = /^https?:\/\//i.test(raw)
@@ -2586,7 +2624,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                   );
                                 }}
                               >
-                                LI
+                                <LinkedInIcon size={16} />
                               </button>
                             )}
                             {writable &&
@@ -2596,6 +2634,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                   type="button"
                                   className="button secondary small"
                                   style={{ padding: "4px 8px", fontSize: 11 }}
+                                  data-tooltip="Move to All Leads"
+                                  data-tooltip-align="right"
                                   onClick={async () => {
                                     try {
                                       const res = await post(
@@ -2620,6 +2660,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                               type="button"
                               className="icon-button"
                               aria-label="Open details"
+                              data-tooltip="Open details"
+                              data-tooltip-align="right"
                               onClick={() => open(r)}
                             >
                               <ArrowUpRight size={15} className="muted" />

@@ -14,7 +14,8 @@ export function OpportunityHealth({
   if (compact) {
     return (
       <span
-        title={tooltip}
+        data-tooltip={tooltip}
+        data-tooltip-wrap="true"
         style={{
           color: h.rotten
             ? "var(--danger, #ff6b6b)"
@@ -30,7 +31,12 @@ export function OpportunityHealth({
     );
   }
   return (
-    <span className="pipeline-tags" aria-label="Opportunity health" title={tooltip}>
+    <span
+      className="pipeline-tags"
+      aria-label="Opportunity health"
+      data-tooltip={tooltip}
+      data-tooltip-wrap="true"
+    >
       <Badge tone={h.rotten ? "danger" : h.stagnant ? "warning" : ""}>
         {(h.rotten || h.stagnant) && (
           <AlertTriangle size={12} aria-label="Health alert" />

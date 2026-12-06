@@ -66,6 +66,89 @@
   width: min(460px, calc(100vw - 32px));
 }
 
+[data-tooltip] {
+  position: relative;
+}
+
+[data-tooltip]::after {
+  content: attr(data-tooltip);
+  position: absolute;
+  bottom: calc(100% + 7px);
+  left: 50%;
+  transform: translateX(-50%) translateY(3px);
+  background: var(--elevated);
+  color: var(--text);
+  border: 1px solid var(--border);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.28);
+  padding: 5px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 500;
+  line-height: 1.35;
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.14s ease, transform 0.14s ease, visibility 0.14s ease;
+  z-index: 450;
+}
+
+[data-tooltip][data-tooltip-wrap="true"]::after {
+  white-space: normal;
+  width: max-content;
+  max-width: 280px;
+}
+
+[data-tooltip][data-tooltip-align="right"]::after {
+  left: auto;
+  right: 0;
+  transform: translateY(3px);
+}
+
+.data-table tbody tr:first-child [data-tooltip]::after,
+[data-tooltip][data-tooltip-pos="bottom"]::after {
+  bottom: auto;
+  top: calc(100% + 7px);
+  transform: translateX(-50%) translateY(-3px);
+}
+
+.data-table tbody tr:first-child [data-tooltip][data-tooltip-align="right"]::after,
+[data-tooltip][data-tooltip-pos="bottom"][data-tooltip-align="right"]::after {
+  transform: translateY(-3px);
+}
+
+[data-tooltip]:hover::after,
+[data-tooltip]:focus-visible::after {
+  opacity: 1;
+  visibility: visible;
+  transform: translateX(-50%) translateY(0);
+}
+
+[data-tooltip][data-tooltip-align="right"]:hover::after,
+[data-tooltip][data-tooltip-align="right"]:focus-visible::after,
+.data-table tbody tr:first-child [data-tooltip][data-tooltip-align="right"]:hover::after,
+[data-tooltip][data-tooltip-pos="bottom"][data-tooltip-align="right"]:hover::after {
+  transform: translateY(0);
+}
+
+.shortcut-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.12s ease;
+}
+
+.shortcut-icon:hover {
+  background: var(--inset);
+  border-color: var(--border);
+  transform: translateY(-1px);
+}
+
 .app-modal.drawer {
   left: 50%;
   right: auto;

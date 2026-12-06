@@ -464,7 +464,8 @@ function Shell() {
             <button
               className="icon-button"
               aria-label="Toggle theme"
-              title="Toggle theme"
+              data-tooltip="Toggle theme"
+              data-tooltip-pos="bottom"
               onClick={() =>
                 changeTheme(
                   theme === "light"

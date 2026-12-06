@@ -73,7 +73,8 @@ export function EntryStamp({
       </span>
       {r.type === "potential" && h && (
         <span
-          title={`Days without client activity (threshold: ${h.rotten_threshold}d). Last activity: ${date(h.last_activity_at, true)}.`}
+          data-tooltip={`Days without client activity (threshold: ${h.rotten_threshold}d). Last activity: ${date(h.last_activity_at, true)}.`}
+          data-tooltip-wrap="true"
         >
           Rotten Days
           <strong
