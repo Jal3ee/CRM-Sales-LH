@@ -21,6 +21,9 @@ import {
   HardDrive,
   Clock,
   Sparkles,
+  Trash2,
+  ArrowUp,
+  ArrowDown,
 } from "lucide-react";
 import { api, post, date, ApiError } from "./api";
 import {
@@ -1141,6 +1144,12 @@ export function ConfigurationPage() {
                               : "Disabled"
                             : String(state.value)}
                       </span>
+                      {Array.isArray(state.value) && state.value.length > 0 && (
+                        <small className="muted" style={{ maxWidth: 260, textAlign: "right" }}>
+                          {state.value.slice(0, 3).join(", ")}
+                          {state.value.length > 3 ? "…" : ""}
+                        </small>
+                      )}
                       <div className="inline-actions">
                         <Button
                           variant="ghost"
@@ -1245,29 +1254,95 @@ function SettingEditor({
   done: () => void;
 }) {
   const d = setting.definition as SettingDefinition;
+  const isSourceMap = d.key === "master.sourceDirections";
   const [value, setValue] = useState<any>(
-      d.kind === "list" ? setting.value.join("\n") : setting.value,
+      d.kind === "list"
+        ? (setting.value as string[])
+        : setting.value,
     ),
-    [reason, setReason] = useState(""),
+    [bulkMode, setBulkMode] = useState(false),
+    [bulkText, setBulkText] = useState(
+      d.kind === "list" ? (setting.value as string[]).join("\n") : "",
+    ),
+    [newItem, setNewItem] = useState(""),
+    [newDir, setNewDir] = useState<"Inbound" | "Outbound" | "Retensi">(
+      "Inbound",
+    ),
+    [listSearch, setListSearch] = useState(""),
+    [reason, setReason] = useState("Updated via Settings"),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
+
+  const listItems: string[] =
+    d.kind === "list"
+      ? bulkMode
+        ? bulkText
+            .split("\n")
+            .map((v) => v.trim())
+            .filter(Boolean)
+        : (value as string[])
+      : [];
+
   const parsed =
     d.kind === "list"
-      ? String(value)
-          .split("\n")
-          .map((v) => v.trim())
-          .filter(Boolean)
+      ? listItems
       : d.kind === "number"
         ? Number(value)
         : value;
+
+  function addListItem() {
+    const trimmed = newItem.trim();
+    if (!trimmed) return;
+    const entry = isSourceMap ? `${trimmed}|${newDir}` : trimmed;
+    const current = [...listItems];
+    if (isSourceMap) {
+      const existingIdx = current.findIndex(
+        (x) =>
+          x.slice(0, x.lastIndexOf("|")).trim().toLowerCase() ===
+          trimmed.toLowerCase(),
+      );
+      if (existingIdx >= 0) current[existingIdx] = entry;
+      else current.unshift(entry);
+    } else if (!current.includes(entry)) {
+      current.unshift(entry);
+    }
+    setValue(current);
+    setBulkText(current.join("\n"));
+    setNewItem("");
+  }
+
+  function updateListItem(idx: number, nextVal: string) {
+    const current = [...listItems];
+    current[idx] = nextVal;
+    setValue(current);
+    setBulkText(current.join("\n"));
+  }
+
+  function removeListItem(idx: number) {
+    const current = listItems.filter((_, i) => i !== idx);
+    setValue(current);
+    setBulkText(current.join("\n"));
+  }
+
+  function moveListItem(idx: number, delta: -1 | 1) {
+    const target = idx + delta;
+    if (target < 0 || target >= listItems.length) return;
+    const current = [...listItems];
+    const [item] = current.splice(idx, 1);
+    current.splice(target, 0, item);
+    setValue(current);
+    setBulkText(current.join("\n"));
+  }
+
   async function save(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
+    setError(undefined);
     try {
       await post(`/api/v1/admin/settings/${encodeURIComponent(d.key)}`, {
         value: parsed,
         version: setting.version,
-        reason,
+        reason: reason.trim() || "Updated via Settings",
       });
       done();
     } catch (e) {
@@ -1276,54 +1351,285 @@ function SettingEditor({
       setBusy(false);
     }
   }
+
   return (
     <Modal
+      wide={d.kind === "list"}
       title={d.label}
       description={`${d.group} · v${setting.version} → v${setting.version + 1}`}
       onClose={close}
     >
-      <form noValidate onSubmit={save} className="action-form">
+      <form
+        noValidate
+        onSubmit={save}
+        className="action-form"
+        style={{ display: "flex", flexDirection: "column", gap: 14 }}
+      >
         <FormError error={error} />
-        {d.description && <p className="muted small">{d.description}</p>}
-        <label>
-          Value
-          {d.kind === "list" ? (
-            <textarea
-              rows={7}
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-              placeholder="One item per line"
-            />
-          ) : d.kind === "boolean" ? (
-            <Select
-              value={String(value)}
-              onChange={(e) => setValue(e.target.value === "true")}
+        {d.description && (
+          <p className="muted small" style={{ margin: 0 }}>
+            {d.description}
+          </p>
+        )}
+
+        {d.kind === "list" ? (
+          <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            <div
+              style={{
+                display: "flex",
+                justifyContent: "space-between",
+                alignItems: "center",
+                gap: 8,
+              }}
             >
-              <option value="true">Enabled</option>
-              <option value="false">Disabled</option>
-            </Select>
-          ) : d.kind === "select" ? (
-            <Select value={value} onChange={(e) => setValue(e.target.value)}>
-              {d.options?.map((v) => (
-                <option key={v}>{v}</option>
-              ))}
-            </Select>
-          ) : (
-            <Input
-              type={d.kind === "number" ? "number" : "text"}
-              required
-              value={value}
-              onChange={(e) => setValue(e.target.value)}
-            />
-          )}
-        </label>
-        <label>
+              <strong style={{ fontSize: 13 }}>
+                Options ({listItems.length})
+              </strong>
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => {
+                  if (!bulkMode) setBulkText(listItems.join("\n"));
+                  else setValue(listItems);
+                  setBulkMode((v) => !v);
+                }}
+              >
+                {bulkMode ? "Switch to Visual Editor" : "Bulk Edit (Text)"}
+              </button>
+            </div>
+
+            {bulkMode ? (
+              <textarea
+                rows={10}
+                value={bulkText}
+                onChange={(e) => setBulkText(e.target.value)}
+                placeholder="One item per line"
+              />
+            ) : (
+              <>
+                <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+                  <Input
+                    aria-label="Add new option"
+                    placeholder={
+                      isSourceMap
+                        ? "Source name (e.g. TikTok Ads)"
+                        : "Add new option…"
+                    }
+                    style={{ flex: 1 }}
+                    value={newItem}
+                    onChange={(e) => setNewItem(e.target.value)}
+                    onKeyDown={(e) => {
+                      if (e.key === "Enter") {
+                        e.preventDefault();
+                        addListItem();
+                      }
+                    }}
+                  />
+                  {isSourceMap && (
+                    <Select
+                      aria-label="Direction"
+                      value={newDir}
+                      onChange={(e) => setNewDir(e.target.value as any)}
+                    >
+                      <option value="Inbound">Inbound</option>
+                      <option value="Outbound">Outbound</option>
+                      <option value="Retensi">Retensi</option>
+                    </Select>
+                  )}
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    style={{ flexShrink: 0 }}
+                    disabled={!newItem.trim()}
+                    onClick={addListItem}
+                  >
+                    <Plus size={14} /> Add
+                  </Button>
+                </div>
+
+                {listItems.length > 8 && (
+                  <Input
+                    aria-label="Filter options"
+                    placeholder="Filter options…"
+                    value={listSearch}
+                    onChange={(e) => setListSearch(e.target.value)}
+                  />
+                )}
+
+                <div
+                  style={{
+                    maxHeight: 300,
+                    overflowY: "auto",
+                    border: "1px solid var(--line)",
+                    borderRadius: 10,
+                    padding: 8,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 6,
+                  }}
+                >
+                  {listItems.length === 0 ? (
+                    <p className="muted small" style={{ margin: 8 }}>
+                      No items yet. Add one above.
+                    </p>
+                  ) : (
+                    listItems.map((item, idx) => {
+                      if (
+                        listSearch.trim() &&
+                        !item
+                          .toLowerCase()
+                          .includes(listSearch.trim().toLowerCase())
+                      )
+                        return null;
+                      if (isSourceMap) {
+                        const sep = item.lastIndexOf("|");
+                        const srcName = sep >= 0 ? item.slice(0, sep) : item;
+                        const dirVal =
+                          sep >= 0 ? item.slice(sep + 1) : "Inbound";
+                        return (
+                          <div
+                            key={`${idx}-${srcName}`}
+                            style={{
+                              display: "flex",
+                              gap: 6,
+                              alignItems: "center",
+                            }}
+                          >
+                            <Input
+                              aria-label={`Source ${idx + 1}`}
+                              style={{ flex: 1 }}
+                              value={srcName}
+                              onChange={(e) =>
+                                updateListItem(
+                                  idx,
+                                  `${e.target.value}|${dirVal}`,
+                                )
+                              }
+                            />
+                            <Select
+                              aria-label={`Direction ${idx + 1}`}
+                              value={dirVal}
+                              onChange={(e) =>
+                                updateListItem(
+                                  idx,
+                                  `${srcName}|${e.target.value}`,
+                                )
+                              }
+                            >
+                              <option value="Inbound">Inbound</option>
+                              <option value="Outbound">Outbound</option>
+                              <option value="Retensi">Retensi</option>
+                            </Select>
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Remove item"
+                              onClick={() => removeListItem(idx)}
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
+                        );
+                      }
+                      return (
+                        <div
+                          key={idx}
+                          style={{
+                            display: "flex",
+                            gap: 6,
+                            alignItems: "center",
+                          }}
+                        >
+                          <Input
+                            aria-label={`Option ${idx + 1}`}
+                            style={{ flex: 1 }}
+                            value={item}
+                            onChange={(e) =>
+                              updateListItem(idx, e.target.value)
+                            }
+                          />
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Move up"
+                            disabled={idx === 0}
+                            onClick={() => moveListItem(idx, -1)}
+                          >
+                            <ArrowUp size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Move down"
+                            disabled={idx === listItems.length - 1}
+                            onClick={() => moveListItem(idx, 1)}
+                          >
+                            <ArrowDown size={14} />
+                          </button>
+                          <button
+                            type="button"
+                            className="icon-button"
+                            aria-label="Remove item"
+                            onClick={() => removeListItem(idx)}
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      );
+                    })
+                  )}
+                </div>
+              </>
+            )}
+          </div>
+        ) : (
+          <label
+            style={{
+              display: "flex",
+              flexDirection: "column",
+              gap: 6,
+              margin: 0,
+            }}
+          >
+            Value
+            {d.kind === "boolean" ? (
+              <Select
+                value={String(value)}
+                onChange={(e) => setValue(e.target.value === "true")}
+              >
+                <option value="true">Enabled</option>
+                <option value="false">Disabled</option>
+              </Select>
+            ) : d.kind === "select" ? (
+              <Select value={value} onChange={(e) => setValue(e.target.value)}>
+                {d.options?.map((v) => (
+                  <option key={v}>{v}</option>
+                ))}
+              </Select>
+            ) : (
+              <Input
+                type={d.kind === "number" ? "number" : "text"}
+                required
+                value={value}
+                onChange={(e) => setValue(e.target.value)}
+              />
+            )}
+          </label>
+        )}
+
+        <label
+          style={{
+            display: "flex",
+            flexDirection: "column",
+            gap: 6,
+            margin: 0,
+          }}
+        >
           Change Reason
-          <textarea
+          <Input
             required
             minLength={5}
             maxLength={500}
-            rows={2}
             value={reason}
             onChange={(e) => setReason(e.target.value)}
           />
