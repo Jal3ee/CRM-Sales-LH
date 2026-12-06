@@ -313,6 +313,20 @@ function Shell() {
     }
   }
   const count = inbox.data?.items?.filter((n: any) => !n.read_at).length || 0;
+  const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
+  function handleNavPointer(e: React.SyntheticEvent<HTMLElement>) {
+    if (!collapsed) return;
+    const target = (e.target as HTMLElement | null)?.closest?.("[data-nav-label]") as HTMLElement | null;
+    if (!target) {
+      setNavTooltip(null);
+      return;
+    }
+    const rect = target.getBoundingClientRect();
+    setNavTooltip({
+      label: target.dataset.navLabel || "",
+      top: rect.top + rect.height / 2,
+    });
+  }
   return (
     <div className={`app-layout ${collapsed ? "sidebar-collapsed" : ""}`}>
       <a className="skip-link" href="#main-content">
@@ -352,13 +366,19 @@ function Shell() {
             SALES WORKSPACE <span>2026</span>
           </span>
         </div>
-        <nav aria-label="Primary navigation">
+        <nav
+          aria-label="Primary navigation"
+          onMouseOver={handleNavPointer}
+          onMouseLeave={() => setNavTooltip(null)}
+          onFocus={handleNavPointer}
+          onBlur={() => setNavTooltip(null)}
+          onScroll={() => setNavTooltip(null)}
+        >
           <NavLink
             end
             to="/"
             className="nav-link"
-            data-tooltip={collapsed ? "Dashboard" : undefined}
-            data-tooltip-pos="right"
+            data-nav-label="Dashboard"
           >
             <Icons.LayoutDashboard size={18} />
             <span>Dashboard</span>
@@ -382,8 +402,7 @@ function Shell() {
                       key={m.key}
                       to={`/${m.key}`}
                       className="nav-link"
-                      data-tooltip={collapsed ? m.label : undefined}
-                      data-tooltip-pos="right"
+                      data-nav-label={m.label}
                     >
                       <Icon size={18} strokeWidth={1.6} />
                       <span>{m.label}</span>
@@ -398,8 +417,7 @@ function Shell() {
             <NavLink
               to="/reports"
               className="nav-link"
-              data-tooltip={collapsed ? "Reports" : undefined}
-              data-tooltip-pos="right"
+              data-nav-label="Reports"
             >
               <Icons.ChartNoAxesCombined size={18} />
               <span>Reports</span>
@@ -411,8 +429,7 @@ function Shell() {
               <NavLink
                 to="/admin/overview"
                 className="nav-link"
-                data-tooltip={collapsed ? "Admin Console" : undefined}
-                data-tooltip-pos="right"
+                data-nav-label="Admin Console"
               >
                 <Icons.ShieldCheck size={18} />
                 <span>Admin Console</span>
@@ -420,8 +437,7 @@ function Shell() {
               <NavLink
                 to="/admin/configuration"
                 className="nav-link"
-                data-tooltip={collapsed ? "Settings" : undefined}
-                data-tooltip-pos="right"
+                data-nav-label="Settings"
               >
                 <Icons.Settings2 size={18} />
                 <span>Settings</span>
@@ -429,8 +445,7 @@ function Shell() {
               <NavLink
                 to="/admin/users"
                 className="nav-link"
-                data-tooltip={collapsed ? "Users & Teams" : undefined}
-                data-tooltip-pos="right"
+                data-nav-label="Users & Teams"
               >
                 <Icons.Users size={18} />
                 <span>Users & Teams</span>
@@ -438,8 +453,7 @@ function Shell() {
               <NavLink
                 to="/admin/logs"
                 className="nav-link"
-                data-tooltip={collapsed ? "Activity Logs" : undefined}
-                data-tooltip-pos="right"
+                data-nav-label="Activity Logs"
               >
                 <Icons.History size={18} />
                 <span>Activity Logs</span>
@@ -447,8 +461,7 @@ function Shell() {
               <NavLink
                 to="/admin/usage"
                 className="nav-link"
-                data-tooltip={collapsed ? "Usage" : undefined}
-                data-tooltip-pos="right"
+                data-nav-label="Usage"
               >
                 <Icons.Clock size={18} />
                 <span>Usage</span>
@@ -476,6 +489,15 @@ function Shell() {
           </div>
         </div>
       </aside>
+      {collapsed && navTooltip && (
+        <div
+          className="sidebar-tooltip"
+          role="tooltip"
+          style={{ top: navTooltip.top }}
+        >
+          {navTooltip.label}
+        </div>
+      )}
       <div className="main-layout">
         <header className="topbar">
           <div className="breadcrumbs">

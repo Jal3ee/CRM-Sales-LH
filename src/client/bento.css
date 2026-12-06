@@ -424,7 +424,8 @@
   }
   .sidebar-collapsed .sidebar nav {
     padding: 6px 10px 16px;
-    overflow: visible auto;
+    overflow-y: auto;
+    overflow-x: hidden;
   }
   .sidebar-collapsed .nav-link {
     justify-content: center;
