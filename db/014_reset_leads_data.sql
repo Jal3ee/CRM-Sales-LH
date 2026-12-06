@@ -49,6 +49,7 @@ BEGIN
     ALTER TABLE crm_lh.deal_amendments DISABLE TRIGGER deal_amendments_append_only;
     ALTER TABLE crm_lh.handover_history DISABLE TRIGGER handover_append_only;
 
+    UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(target_ids);
     DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(target_ids);
     DELETE FROM crm_lh.invoices WHERE record_id = ANY(target_ids);
     DELETE FROM crm_lh.deal_amendments WHERE deal_id = ANY(target_ids);
@@ -57,7 +58,7 @@ BEGIN
     DELETE FROM crm_lh.handover_history WHERE record_id = ANY(target_ids);
     DELETE FROM crm_lh.stage_history WHERE record_id = ANY(target_ids);
     DELETE FROM crm_lh.record_events WHERE record_id = ANY(target_ids);
-    DELETE FROM crm_lh.import_batch_records WHERE record_id = ANY(target_ids);
+    DELETE FROM crm_lh.import_keys WHERE record_id = ANY(target_ids);
 
     UPDATE crm_lh.files SET record_id = NULL WHERE record_id = ANY(target_ids);
     UPDATE crm_lh.notifications SET record_id = NULL WHERE record_id = ANY(target_ids);
