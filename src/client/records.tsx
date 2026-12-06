@@ -327,6 +327,8 @@ function QuickLead({
 }) {
   const [company, setCompany] = useState(""),
     [source, setSource] = useState(""),
+    [contact, setContact] = useState(""),
+    [phone, setPhone] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const refresh = useRefresh();
@@ -334,7 +336,12 @@ function QuickLead({
   async function create() {
     setBusy(true);
     try {
-      const r = await post("/api/v1/records/leads", { company, source });
+      const r = await post("/api/v1/records/leads", {
+        company,
+        source,
+        ...(contact.trim() ? { contact: contact.trim() } : {}),
+        ...(phone.trim() ? { phone: normalizePhone(phone.trim()) } : {}),
+      });
       refresh();
       done(r.id);
     } catch (e) {
@@ -347,23 +354,41 @@ function QuickLead({
     <div className="inline-create">
       <h4>New Lead</h4>
       <FormError error={error} />
-      <label>
-        Company
-        <Input value={company} onChange={(e) => setCompany(e.target.value)} />
-      </label>
-      <label>
-        Lead Source
-        <Select
-          aria-label="New lead source"
-          value={source}
-          onChange={(e) => setSource(e.target.value)}
-        >
-          <option value="">Select source</option>
-          {(catalog.data?.sources || []).map((s: string) => (
-            <option key={s}>{s}</option>
-          ))}
-        </Select>
-      </label>
+      <div className="form-grid" style={{ gap: 10 }}>
+        <label>
+          Company *
+          <Input value={company} onChange={(e) => setCompany(e.target.value)} />
+        </label>
+        <label>
+          Lead Source *
+          <Select
+            aria-label="New lead source"
+            value={source}
+            onChange={(e) => setSource(e.target.value)}
+          >
+            <option value="">Select source</option>
+            {(catalog.data?.sources || []).map((s: string) => (
+              <option key={s}>{s}</option>
+            ))}
+          </Select>
+        </label>
+        <label>
+          Client PIC
+          <Input
+            value={contact}
+            placeholder="e.g. Budi Santoso"
+            onChange={(e) => setContact(e.target.value)}
+          />
+        </label>
+        <label>
+          WhatsApp
+          <Input
+            value={phone}
+            placeholder="+62812..."
+            onChange={(e) => setPhone(e.target.value)}
+          />
+        </label>
+      </div>
       <div className="inline-actions">
         <Button
           type="button"
@@ -383,16 +408,8 @@ function QuickLead({
 const POTENTIAL_FORM_TABS = [
   {
     key: "identity",
-    label: "1. Identity & Contact",
-    fields: [
-      "leadId",
-      "title",
-      "funnel",
-      "products",
-      "contact",
-      "phone",
-      "email",
-    ],
+    label: "1. Identity",
+    fields: ["leadId", "title", "funnel", "products"],
   },
   {
     key: "bant",
@@ -567,7 +584,7 @@ export function RecordForm({
         ...(module.key === "documents" && values.opportunityId
           ? ["opportunityId"]
           : []),
-        ...(record || ["potential", "outbound"].includes(module.key)
+        ...(record || ["potential", "outbound", "leads"].includes(module.key)
           ? ["status"]
           : []),
       ];
@@ -618,7 +635,7 @@ export function RecordForm({
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
               dueOn: values.dueOn,
-              data: values,
+              data: { ...selectedLead.data?.record?.data, ...values },
             });
             const missing = checklist.items.filter((i) => !i.ok);
             return (
@@ -722,22 +739,57 @@ export function RecordForm({
           )}
           {module.key === "potential" &&
             formTab === "identity" &&
-            selectedLead.data?.record && (
-              <div className="automatic-strip">
-                <span>
-                  Company{" "}
-                  <strong>
-                    {selectedLead.data?.record.company ||
-                      record?.company ||
-                      "Select from All Leads"}
-                  </strong>
-                </span>
-                <span>
-                  Company ID{" "}
-                  <strong>{selectedLead.data?.record.code || "\u2014"}</strong>
-                </span>
-              </div>
-            )}
+            selectedLead.data?.record &&
+            (() => {
+              const ld = selectedLead.data.record;
+              const pic = ld.data?.contact || "";
+              const role = ld.data?.jobTitle || "";
+              const wa = ld.data?.phone || "";
+              const em = ld.data?.email || "";
+              return (
+                <div
+                  className="automatic-strip"
+                  style={{
+                    display: "flex",
+                    flexWrap: "wrap",
+                    justifyContent: "space-between",
+                    alignItems: "center",
+                    gap: 12,
+                  }}
+                >
+                  <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+                    <span>
+                      Company{" "}
+                      <strong>
+                        {ld.company} ({ld.code})
+                      </strong>
+                    </span>
+                    <span>
+                      PIC{" "}
+                      <strong>
+                        {pic
+                          ? `${pic}${role ? ` · ${role}` : ""}`
+                          : "Not set in All Leads"}
+                      </strong>
+                    </span>
+                    <span>
+                      Contact{" "}
+                      <strong>
+                        {[wa, em].filter(Boolean).join(" · ") ||
+                          "No WA / Email"}
+                      </strong>
+                    </span>
+                  </div>
+                  <Link
+                    className="text-button"
+                    to={`/leads?record=${ld.id}`}
+                    onClick={onClose}
+                  >
+                    Edit Lead Contact
+                  </Link>
+                </div>
+              );
+            })()}
 
           {module.key === "potential" && formTab === "bant" && (
             <div className="bant-panel">
@@ -1150,43 +1202,52 @@ export function RecordForm({
             const order =
               module.key === "potential"
                 ? formTab === "identity"
-                  ? [
-                      "leadId",
-                      "title",
-                      "owner",
-                      "funnel",
-                      "contact",
-                      "phone",
-                      "email",
-                      "products",
-                    ]
+                  ? ["leadId", "title", "owner", "funnel", "products"]
                   : formTab === "bant"
                     ? ["amount", "authority", "needs", "timeline"]
                     : ["pipeline", "nextAction", "dueOn", "notes"]
-                : [
-                    "company",
-                    "owner",
-                    "title",
-                    "leadId",
-                    "opportunityId",
-                    "dealId",
-                    "industry",
-                    "scale",
-                    "address",
-                    "city",
-                    "source",
-                    "channel",
-                    "discovery",
-                    "contact",
-                    "linkedin",
-                    "phone",
-                    "email",
-                    "contactStatus",
-                    "status",
-                    "nextAction",
-                    "dueOn",
-                    "notes",
-                  ];
+                : module.key === "leads"
+                  ? [
+                      "company",
+                      "owner",
+                      "industry",
+                      "scale",
+                      "city",
+                      "contact",
+                      "jobTitle",
+                      "phone",
+                      "email",
+                      "website",
+                      "source",
+                      "channel",
+                      "status",
+                      "address",
+                      "notes",
+                    ]
+                  : [
+                      "company",
+                      "owner",
+                      "title",
+                      "leadId",
+                      "opportunityId",
+                      "dealId",
+                      "industry",
+                      "scale",
+                      "address",
+                      "city",
+                      "source",
+                      "channel",
+                      "discovery",
+                      "contact",
+                      "linkedin",
+                      "phone",
+                      "email",
+                      "contactStatus",
+                      "status",
+                      "nextAction",
+                      "dueOn",
+                      "notes",
+                    ];
             const extra = visible.filter(
               (f) =>
                 !order.includes(f.key) &&
@@ -1205,7 +1266,8 @@ export function RecordForm({
                       </div>
                     );
                   if (key === "status")
-                    return record || module.key === "outbound" ? (
+                    return record ||
+                      ["outbound", "leads"].includes(module.key) ? (
                       <div className="field-slot" data-field="status" key={key}>
                         {statusField}
                       </div>
@@ -1253,7 +1315,10 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
     [selectedIds, setSelectedIds] = useState<string[]>([]),
     [bulkStage, setBulkStage] = useState(""),
     [bulkContactStatus, setBulkContactStatus] = useState(""),
-    [bulkBusy, setBulkBusy] = useState(false);
+    [bulkBusy, setBulkBusy] = useState(false),
+    [quickPotentialLead, setQuickPotentialLead] = useState<RecordItem | null>(
+      null,
+    );
   const qc = useQueryClient();
   useEffect(() => {
     setSelectedIds([]);
@@ -1393,6 +1458,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
             string,
             Array<{ label: string; patch: Record<string, string> }>
           > = {
+            leads: [
+              { label: "New (Baru)", patch: { status: "Baru" } },
+              { label: "Approach", patch: { status: "Approach" } },
+              { label: "Discussion", patch: { status: "Diskusi" } },
+            ],
             potential: [
               {
                 label: "My Hot",
@@ -1505,6 +1575,20 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                 <option key={s}>{s}</option>
               ))}
             </Select>
+            {module.key === "leads" && (
+              <Select
+                aria-label="Filter by lead source"
+                value={params.get("source") || ""}
+                onChange={(e) => filter("source", e.target.value)}
+              >
+                <option value="">All sources</option>
+                {(catalog.data?.sources || []).map((src: string) => (
+                  <option key={src} value={src}>
+                    {src}
+                  </option>
+                ))}
+              </Select>
+            )}
             {module.key === "documents" && (
               <>
                 <Select
@@ -1890,9 +1974,9 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     )}
                     {module.key === "leads" && (
                       <>
+                        <th>Primary Contact</th>
                         <th>Industry / Scale</th>
-                        <th>City</th>
-                        <th>Source / Direction</th>
+                        <th>Source</th>
                       </>
                     )}
                     {module.key === "outbound" && <th>Contact Status</th>}
@@ -1956,6 +2040,9 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             <small>
                               {r.code}
                               {r.title !== r.company ? " · " + r.company : ""}
+                              {r.type === "leads" && r.data.city
+                                ? ` · ${String(r.data.city)}`
+                                : ""}
                               {r.type === "outbound" && r.lead_id
                                 ? " · In All Leads"
                                 : ""}
@@ -2055,14 +2142,26 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       {r.type === "leads" && (
                         <>
                           <td>
+                            <strong>
+                              {String(r.data.contact || "No PIC")}
+                            </strong>
+                            <small className="cell-subtext">
+                              {[
+                                r.data.jobTitle,
+                                r.data.phone || r.data.email,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ") || "—"}
+                            </small>
+                          </td>
+                          <td>
                             {String(r.data.industry || "—")}
                             <small className="cell-subtext">
                               {String(r.data.scale || "")}
                             </small>
                           </td>
-                          <td>{String(r.data.city || "—")}</td>
                           <td>
-                            {String(r.data.source || "")}
+                            {String(r.data.source || "—")}
                             <small className="cell-subtext">
                               {String(r.data.direction || "")}
                             </small>
@@ -2131,8 +2230,65 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                           </small>
                         </td>
                       )}
-                      <td>
-                        <ArrowUpRight size={16} className="muted" />
+                      <td
+                        onClick={
+                          r.type === "leads"
+                            ? (e) => e.stopPropagation()
+                            : undefined
+                        }
+                      >
+                        {r.type === "leads" ? (
+                          <div
+                            className="inline-actions"
+                            style={{
+                              justifyContent: "flex-end",
+                              gap: 6,
+                              flexWrap: "nowrap",
+                            }}
+                          >
+                            {Boolean(r.data.phone) && (
+                              <button
+                                type="button"
+                                className="button secondary small"
+                                style={{ padding: "4px 8px", fontSize: 11 }}
+                                title="Chat on WhatsApp"
+                                onClick={() => {
+                                  const digits = String(r.data.phone).replace(
+                                    /\D/g,
+                                    "",
+                                  );
+                                  window.open(
+                                    `https://wa.me/${digits}`,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }}
+                              >
+                                WA
+                              </button>
+                            )}
+                            {canWriteModule(user.role, "potential") && (
+                              <button
+                                type="button"
+                                className="button secondary small"
+                                style={{ padding: "4px 8px", fontSize: 11 }}
+                                onClick={() => setQuickPotentialLead(r)}
+                              >
+                                + Potential
+                              </button>
+                            )}
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Open details"
+                              onClick={() => open(r)}
+                            >
+                              <ArrowUpRight size={15} className="muted" />
+                            </button>
+                          </div>
+                        ) : (
+                          <ArrowUpRight size={16} className="muted" />
+                        )}
                       </td>
                     </tr>
                   ))}
@@ -2146,7 +2302,13 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     <strong>{r.company}</strong>
                     <StatusBadge status={r.status} />
                   </div>
-                  <span>{r.title}</span>
+                  <span>
+                    {r.type === "leads"
+                      ? [r.data.contact, r.data.phone || r.data.email]
+                          .filter(Boolean)
+                          .join(" · ") || r.title
+                      : r.title}
+                  </span>
                   <small>
                     {r.code} · {r.owner_name}
                     {r.type !== "leads" ? ` · ${date(r.due_on)}` : ""}
@@ -2189,6 +2351,20 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         </div>
       </section>
       {form && <RecordForm module={module} onClose={() => setForm(false)} />}
+      {quickPotentialLead && (
+        <RecordForm
+          module={getModule("potential")!}
+          defaults={{
+            leadId: quickPotentialLead.id,
+            company: quickPotentialLead.company,
+            title: quickPotentialLead.company,
+            contact: quickPotentialLead.data.contact || "",
+            phone: quickPotentialLead.data.phone || "",
+            email: quickPotentialLead.data.email || "",
+          }}
+          onClose={() => setQuickPotentialLead(null)}
+        />
+      )}
     </div>
   );
 }

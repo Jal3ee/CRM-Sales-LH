@@ -249,6 +249,24 @@ function validateInput(type: ModuleKey, input: unknown, partial = false) {
     );
     shape.title = z.string().trim().max(500).optional();
   }
+  if (type === "potential") {
+    for (const k of ["contact", "jobTitle", "phone"]) {
+      shape[k] = z.preprocess(
+        (v) => (v === "" ? null : v),
+        z.string().trim().max(500).nullable().optional(),
+      );
+    }
+    shape.email = z.preprocess(
+      (v) => (v === "" ? null : v),
+      z.email().nullable().optional(),
+    );
+  }
+  if (type === "leads") {
+    shape.discovery = z.preprocess(
+      (v) => (v === "" ? null : v),
+      z.string().trim().max(500).nullable().optional(),
+    );
+  }
   if (partial) shape.version = z.number().int().positive();
   return z.object(shape).strict().parse(input) as Record<string, any>;
 }
@@ -679,31 +697,46 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
         r.id,
       );
     }
-    if (r.type === "leads" && input.company && input.company !== r.company) {
-      const propagated = await db.query(
-        "UPDATE crm_lh.records SET company=$1,version=version+1,updated_at=now() WHERE lead_id=$2 AND type NOT IN ('deals','deal-admin','receivables') RETURNING id,version",
-        [input.company, r.id],
+    if (r.type === "leads") {
+      const companyChanged = input.company && input.company !== r.company;
+      const contactKeys = ["contact", "jobTitle", "phone", "email"] as const;
+      const contactChanged = contactKeys.some(
+        (k) =>
+          Object.hasOwn(input, k) &&
+          String(data[k] ?? "") !== String(r.data?.[k] ?? ""),
       );
-      for (const child of propagated.rows)
-        await event(
-          db,
-          actor,
-          child.id,
-          "master.updated",
-          "Identitas perusahaan diperbarui dari All Leads",
-          child.version,
+      if (companyChanged || contactChanged) {
+        const contactPatch = JSON.stringify({
+          contact: data.contact ?? null,
+          jobTitle: data.jobTitle ?? null,
+          phone: data.phone ?? null,
+          email: data.email ?? null,
+        });
+        const propagated = await db.query(
+          "UPDATE crm_lh.records SET company=$1,data=data||$3::jsonb,version=version+1,updated_at=now() WHERE lead_id=$2 AND type NOT IN ('deals','deal-admin','receivables') RETURNING id,version",
+          [input.company || r.company, r.id, contactPatch],
         );
-      await audit(
-        {
-          requestId: actor.requestId,
-          actor: actor.user,
-          action: "lead.master.propagate",
-          module: "leads",
-          target: r.id,
-          detail: { affected: propagated.rowCount },
-        },
-        db,
-      );
+        for (const child of propagated.rows)
+          await event(
+            db,
+            actor,
+            child.id,
+            "master.updated",
+            "Company & contact synced from All Leads",
+            child.version,
+          );
+        await audit(
+          {
+            requestId: actor.requestId,
+            actor: actor.user,
+            action: "lead.master.propagate",
+            module: "leads",
+            target: r.id,
+            detail: { affected: propagated.rowCount },
+          },
+          db,
+        );
+      }
     }
     await event(
       db,

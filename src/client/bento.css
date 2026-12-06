@@ -54,6 +54,29 @@
 .record-input-grid > [data-field="address"] {
   grid-column: span 8;
 }
+.record-input-grid--leads > [data-field="industry"],
+.record-input-grid--leads > [data-field="scale"],
+.record-input-grid--leads > [data-field="city"],
+.record-input-grid--leads > [data-field="contact"],
+.record-input-grid--leads > [data-field="jobTitle"],
+.record-input-grid--leads > [data-field="phone"],
+.record-input-grid--leads > [data-field="source"],
+.record-input-grid--leads > [data-field="channel"],
+.record-input-grid--leads > [data-field="status"] {
+  grid-column: span 4;
+}
+.record-input-grid--leads > [data-field="email"],
+.record-input-grid--leads > [data-field="website"] {
+  grid-column: span 6;
+}
+.record-input-grid--leads > [data-field="address"],
+.record-input-grid--leads > [data-field="notes"] {
+  grid-column: 1 / -1;
+}
+.record-input-grid--potential[data-form-tab="identity"] > [data-field="title"] {
+  grid-column: 1 / -1;
+}
+.record-input-grid--potential[data-form-tab="identity"] > [data-field="owner"],
 .record-input-grid--potential[data-form-tab="identity"]
   > [data-field="funnel"],
 .record-input-grid--potential[data-form-tab="identity"]
