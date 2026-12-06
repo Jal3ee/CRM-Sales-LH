@@ -168,7 +168,7 @@ function Shell() {
   const inbox = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api("/api/v1/notifications"),
-    refetchInterval: 120_000,
+    refetchInterval: 30_000,
     refetchIntervalInBackground: false,
   });
   useEffect(() => {
@@ -508,9 +508,33 @@ function Shell() {
           </div>
           {notifications && (
             <div className="notification-panel panel">
-              <h3>
-                Notifications <Badge>{count} new</Badge>
-              </h3>
+              <div
+                style={{
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  gap: 8,
+                  marginBottom: 8,
+                }}
+              >
+                <h3 style={{ margin: 0 }}>
+                  Notifications <Badge>{count} new</Badge>
+                </h3>
+                {count > 0 && (
+                  <button
+                    type="button"
+                    className="text-button"
+                    onClick={async () => {
+                      try {
+                        await post("/api/v1/notifications/read-all");
+                        client.invalidateQueries({ queryKey: ["notifications"] });
+                      } catch {}
+                    }}
+                  >
+                    Mark all read
+                  </button>
+                )}
+              </div>
               {inbox.isPending ? (
                 <Skeleton rows={3} />
               ) : inbox.error ? (

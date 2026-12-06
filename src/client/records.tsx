@@ -486,6 +486,32 @@ export function RecordForm({
     queryFn: () => api(`/api/v1/record/${values.leadId}`),
     enabled: module.key === "potential" && !!values.leadId,
   });
+  const dupCompany = useDebounce(String(values.company || "").trim(), 350);
+  const dupEmail = useDebounce(String(values.email || "").trim(), 350);
+  const dupPhone = useDebounce(String(values.phone || "").trim(), 350);
+  const duplicates = useQuery({
+    queryKey: [
+      "duplicates",
+      dupCompany,
+      dupEmail,
+      dupPhone,
+      record?.id || "",
+    ],
+    queryFn: () =>
+      api(
+        `/api/v1/records-duplicates?${new URLSearchParams({
+          company: dupCompany,
+          email: dupEmail,
+          phone: dupPhone,
+          ...(record?.id ? { excludeId: record.id } : {}),
+        }).toString()}`,
+      ),
+    enabled:
+      ["leads", "outbound"].includes(module.key) &&
+      (dupCompany.length >= 3 ||
+        dupEmail.includes("@") ||
+        dupPhone.replace(/\D/g, "").length >= 8),
+  });
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(),
     [quick, setQuick] = useState(false),
@@ -742,6 +768,52 @@ export function RecordForm({
               </div>
             </div>
           )}
+          {["leads", "outbound"].includes(module.key) &&
+            (duplicates.data?.items?.length || 0) > 0 && (
+              <div
+                className="callout warning"
+                style={{
+                  marginBottom: 12,
+                  display: "flex",
+                  flexDirection: "column",
+                  gap: 6,
+                }}
+              >
+                <div
+                  style={{ display: "flex", alignItems: "center", gap: 6 }}
+                >
+                  <AlertTriangle size={16} />
+                  <strong>
+                    Possible duplicate found ({duplicates.data.items.length})
+                  </strong>
+                </div>
+                {duplicates.data.items.map((m: any) => (
+                  <div
+                    key={m.id}
+                    style={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 8,
+                      fontSize: 12,
+                    }}
+                  >
+                    <span>
+                      <strong>{m.code}</strong> · {m.company} ({m.status}) ·{" "}
+                      {m.owner_name} ·{" "}
+                      <em>Matched: {(m.matchBy || []).join(", ")}</em>
+                    </span>
+                    <Link
+                      className="text-button"
+                      to={`/${m.type}?record=${m.id}`}
+                      onClick={onClose}
+                    >
+                      Open
+                    </Link>
+                  </div>
+                ))}
+              </div>
+            )}
           {module.key === "documents" && (
             <div
               className="sla-box"
@@ -1316,6 +1388,73 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
         >
           Assigned to me
         </button>
+        {(() => {
+          const presets: Record<
+            string,
+            Array<{ label: string; patch: Record<string, string> }>
+          > = {
+            potential: [
+              {
+                label: "My Hot",
+                patch: { mine: "true", temperature: "Hot", outcome: "open" },
+              },
+              {
+                label: "Rotten",
+                patch: { health: "rotten", outcome: "open" },
+              },
+              {
+                label: "Stagnant",
+                patch: { health: "stagnant", outcome: "open" },
+              },
+              { label: "Overdue SLA", patch: { sla: "overdue" } },
+              { label: "Closed Won", patch: { outcome: "won" } },
+            ],
+            receivables: [
+              { label: "Late (Telat)", patch: { lagStatus: "Telat" } },
+              { label: "On-going", patch: { lagStatus: "On-going" } },
+              { label: "Paid", patch: { status: "Paid" } },
+            ],
+            documents: [
+              { label: "Overdue SLA", patch: { docSla: "Merah" } },
+              { label: "Within SLA", patch: { docSla: "Normal" } },
+              { label: "Completed", patch: { docSla: "Hijau" } },
+            ],
+          };
+          const list = presets[module.key] || [];
+          const presetKeys = [
+            "mine",
+            "temperature",
+            "outcome",
+            "health",
+            "sla",
+            "lagStatus",
+            "status",
+            "docSla",
+          ];
+          const applyPreset = (patch: Record<string, string>) => {
+            setParams((p) => {
+              for (const k of presetKeys) p.delete(k);
+              for (const [k, v] of Object.entries(patch))
+                if (v) p.set(k, v);
+              p.delete("page");
+              return p;
+            });
+          };
+          return list.map((v) => {
+            const active = Object.entries(v.patch).every(
+              ([k, val]) => params.get(k) === val,
+            );
+            return (
+              <button
+                key={v.label}
+                className={active ? "active" : ""}
+                onClick={() => applyPreset(active ? {} : v.patch)}
+              >
+                {v.label}
+              </button>
+            );
+          });
+        })()}
         <div className="tabs-spacer" />
         <span className="muted small">
           <span className="live-dot" />{" "}

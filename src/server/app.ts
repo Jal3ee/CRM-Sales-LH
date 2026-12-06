@@ -25,6 +25,7 @@ import {
   type ModuleKey,
 } from "../shared/permissions";
 import { setting } from "./settings";
+import { normalizePhone } from "../shared/crm-fields";
 import * as records from "./records";
 import { transitionPotential, handover, archiveRecord } from "./pipeline";
 import { recordFilter } from "./query";
@@ -192,6 +193,55 @@ app.get("/api/v1/records/:type", async (c) => {
     page,
     limit,
   });
+});
+app.get("/api/v1/records-duplicates", async (c) => {
+  const company = String(c.req.query("company") || "").trim().toLowerCase();
+  const email = String(c.req.query("email") || "").trim().toLowerCase();
+  const rawPhone = String(c.req.query("phone") || "").trim();
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  const excludeId = String(c.req.query("excludeId") || "").trim();
+  const conds: string[] = [];
+  const params: unknown[] = [];
+  if (company.length >= 3) {
+    params.push(company);
+    conds.push(`lower(btrim(r.company))=$${params.length}`);
+  }
+  if (email.includes("@")) {
+    params.push(email);
+    conds.push(`lower(btrim(coalesce(r.data->>'email','')))=$${params.length}`);
+  }
+  if (phone && phone.length >= 9) {
+    params.push(phone);
+    conds.push(`r.data->>'phone'=$${params.length}`);
+  }
+  if (!conds.length) return c.json({ items: [] });
+  let excludeClause = "";
+  if (/^[0-9a-f-]{36}$/i.test(excludeId)) {
+    params.push(excludeId);
+    excludeClause = `AND r.id<>$${params.length}`;
+  }
+  const rows = await pool.query(
+    `SELECT r.id,r.code,r.type,r.company,r.status,r.data->>'email' AS email,r.data->>'phone' AS phone,u.name AS owner_name FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id WHERE r.type IN ('leads','outbound') AND r.archived_at IS NULL ${excludeClause} AND (${conds.join(" OR ")}) ORDER BY r.updated_at DESC LIMIT 5`,
+    params,
+  );
+  const items = rows.rows.map((r) => {
+    const matchBy: string[] = [];
+    if (company.length >= 3 && String(r.company || "").trim().toLowerCase() === company)
+      matchBy.push("Company");
+    if (email.includes("@") && String(r.email || "").trim().toLowerCase() === email)
+      matchBy.push("Email");
+    if (phone && r.phone === phone) matchBy.push("WhatsApp");
+    return {
+      id: r.id,
+      code: r.code,
+      type: r.type,
+      company: r.company,
+      status: r.status,
+      owner_name: r.owner_name,
+      matchBy,
+    };
+  });
+  return c.json({ items });
 });
 app.get("/api/v1/record/:id", async (c) => {
   const actor = { user: c.get("user"), requestId: c.get("requestId") },
@@ -729,6 +779,13 @@ app.post("/api/v1/notifications/:id/read", async (c) => {
   await pool.query(
     "UPDATE crm_lh.notifications SET read_at=now() WHERE id=$1 AND user_id=$2",
     [z.uuid().parse(c.req.param("id")), c.get("user").id],
+  );
+  return c.json({ ok: true });
+});
+app.post("/api/v1/notifications/read-all", async (c) => {
+  await pool.query(
+    "UPDATE crm_lh.notifications SET read_at=now() WHERE user_id=$1 AND read_at IS NULL",
+    [c.get("user").id],
   );
   return c.json({ ok: true });
 });

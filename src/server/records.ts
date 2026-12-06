@@ -652,6 +652,33 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
         r.id,
       ],
     );
+    if (
+      r.type === "documents" &&
+      (input.status === "Completed" || input.sentOn) &&
+      r.status !== "Completed" &&
+      r.owner_id !== actor.user.id
+    ) {
+      await notify(
+        db,
+        r.owner_id,
+        "Document Ready",
+        `${r.title} has been sent by Admin.`,
+        r.id,
+      );
+    }
+    if (
+      input.ownerId &&
+      input.ownerId !== r.owner_id &&
+      input.ownerId !== actor.user.id
+    ) {
+      await notify(
+        db,
+        input.ownerId,
+        "Record Assigned",
+        `${r.code} · ${r.company} assigned to you.`,
+        r.id,
+      );
+    }
     if (r.type === "leads" && input.company && input.company !== r.company) {
       const propagated = await db.query(
         "UPDATE crm_lh.records SET company=$1,version=version+1,updated_at=now() WHERE lead_id=$2 AND type NOT IN ('deals','deal-admin','receivables') RETURNING id,version",
@@ -1422,6 +1449,15 @@ export async function receivePayment(
       `Pembayaran terverifikasi: Rp${b.amount}`,
       r.version + 1,
     );
+    if (r.owner_id !== actor.user.id) {
+      await notify(
+        db,
+        r.owner_id,
+        "Payment Verified",
+        `${r.company} (${r.code}) marked ${status}.`,
+        id,
+      );
+    }
     await audit(
       {
         requestId: actor.requestId,
