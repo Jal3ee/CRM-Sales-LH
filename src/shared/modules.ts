@@ -139,6 +139,7 @@ export const MODULES: ModuleDefinition[] = [
       {
         key: "address",
         label: "Office Address",
+        type: "textarea",
         placeholder: "Building, street, or district",
       },
       notes,

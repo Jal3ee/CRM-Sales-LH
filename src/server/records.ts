@@ -866,6 +866,11 @@ export async function promoteRecord(
             : title || `${r.company} / ${getModule(target)!.label}`,
         status: stages[0],
         leadId,
+        dueOn: r.due_on
+          ? String(r.due_on).slice(0, 10)
+          : r.data?.dueOn
+            ? String(r.data.dueOn).slice(0, 10)
+            : undefined,
         data: {
           ...r.data,
           ...(r.type === "outbound" && target === "leads"
@@ -958,6 +963,11 @@ export async function bulkOutbound(raw: unknown, actor: Actor) {
           company: r.company,
           title: r.company,
           status: leadStage,
+          dueOn: r.due_on
+            ? String(r.due_on).slice(0, 10)
+            : r.data?.dueOn
+              ? String(r.data.dueOn).slice(0, 10)
+              : undefined,
           data: {
             ...r.data,
             source: String(r.data.source || "Outbound"),

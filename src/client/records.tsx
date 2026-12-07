@@ -55,6 +55,7 @@ import {
   Link2,
   MessageCircle,
   Mail,
+  Globe,
 } from "lucide-react";
 import {
   MODULES,
@@ -425,6 +426,61 @@ const POTENTIAL_FORM_TABS = [
     fields: ["temperature", "nextAction", "dueOn", "notes"],
   },
 ];
+function buildPotentialDefaults(
+  source: RecordItem,
+  current: Record<string, any> = {},
+): Record<string, any> {
+  const d = source.data || {};
+  const leadId =
+    source.type === "leads" ? source.id : source.lead_id || current.leadId || "";
+  const due =
+    (source.due_on ? String(source.due_on).slice(0, 10) : "") ||
+    (d.dueOn ? String(d.dueOn).slice(0, 10) : "");
+  const products =
+    Array.isArray(d.products) && d.products.length > 0
+      ? d.products
+      : current.products;
+  const pick = (val: any, fallback: any) =>
+    val !== undefined && val !== null && String(val).trim() !== ""
+      ? val
+      : fallback;
+  const funnel = pick(d.funnel, current.funnel);
+  const temperature = pick(d.temperature, current.temperature);
+  return {
+    ...current,
+    leadId,
+    company: pick(source.company, current.company || ""),
+    title:
+      current.title ||
+      (source.title && source.title !== source.company
+        ? source.title
+        : source.company) ||
+      "",
+    ownerId: current.ownerId || source.owner_id || "",
+    amount: current.amount || (source.amount ? String(source.amount) : ""),
+    dueOn: current.dueOn || due || "",
+    ...(funnel ? { funnel } : {}),
+    ...(products ? { products } : {}),
+    ...(temperature ? { temperature } : {}),
+    authority: pick(d.authority, current.authority || ""),
+    needs: pick(d.needs, current.needs || ""),
+    timeline: pick(d.timeline, current.timeline || ""),
+    nextAction: pick(d.nextAction, current.nextAction || ""),
+    notes: pick(d.notes, current.notes || ""),
+    contact: pick(d.contact, ""),
+    jobTitle: pick(d.jobTitle, ""),
+    phone: pick(d.phone, ""),
+    email: pick(d.email, ""),
+    industry: pick(d.industry, ""),
+    scale: pick(d.scale, ""),
+    city: pick(d.city, ""),
+    source: pick(d.source, ""),
+    channel: pick(d.channel, ""),
+    website: pick(d.website, ""),
+    linkedin: pick(d.linkedin, ""),
+    address: pick(d.address, ""),
+  };
+}
 export function RecordForm({
   module,
   onClose,
@@ -506,6 +562,16 @@ export function RecordForm({
     queryFn: () => api(`/api/v1/record/${values.leadId}`),
     enabled: module.key === "potential" && !!values.leadId,
   });
+  useEffect(() => {
+    if (
+      module.key !== "potential" ||
+      record ||
+      !selectedLead.data?.record ||
+      selectedLead.data.record.id !== values.leadId
+    )
+      return;
+    setValues((old) => buildPotentialDefaults(selectedLead.data.record, old));
+  }, [module.key, record, selectedLead.data?.record, values.leadId]);
   const dupCompany = useDebounce(String(values.company || "").trim(), 350);
   const dupEmail = useDebounce(String(values.email || "").trim(), 350);
   const dupPhone = useDebounce(String(values.phone || "").trim(), 350);
@@ -983,14 +1049,18 @@ export function RecordForm({
                       onChange={(v, source) => {
                         set(f.key, v);
                         if (f.type === "lead" && source)
-                          setValues((old) => ({
-                            ...old,
-                            leadId: v,
-                            company: source.company || old.company || "",
-                            contact: source.data.contact || "",
-                            email: source.data.email || "",
-                            phone: source.data.phone || "",
-                          }));
+                          setValues((old) =>
+                            module.key === "potential"
+                              ? buildPotentialDefaults(source, { ...old, leadId: v })
+                              : {
+                                  ...old,
+                                  leadId: v,
+                                  company: source.company || old.company || "",
+                                  contact: source.data.contact || "",
+                                  email: source.data.email || "",
+                                  phone: source.data.phone || "",
+                                },
+                          );
                         if (f.type === "deal" && source)
                           setValues((old) => ({
                             ...old,
@@ -2537,6 +2607,37 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 <Mail size={15} />
                               </button>
                             )}
+                            {Boolean(r.data.website || r.data.linkedin) && (() => {
+                              const rawUrl = String(
+                                r.data.website || r.data.linkedin,
+                              ).trim();
+                              const isLi = /linkedin\.com/i.test(rawUrl);
+                              const url = /^https?:\/\//i.test(rawUrl)
+                                ? rawUrl
+                                : `https://${rawUrl}`;
+                              return (
+                                <button
+                                  type="button"
+                                  className="shortcut-icon"
+                                  aria-label={isLi ? "Open LinkedIn" : "Open Website"}
+                                  data-tooltip={isLi ? "Open LinkedIn" : "Open Website"}
+                                  data-tooltip-align="right"
+                                  onClick={() => {
+                                    window.open(
+                                      url,
+                                      "_blank",
+                                      "noopener,noreferrer",
+                                    );
+                                  }}
+                                >
+                                  {isLi ? (
+                                    <LinkedInIcon size={16} />
+                                  ) : (
+                                    <Globe size={15} />
+                                  )}
+                                </button>
+                              );
+                            })()}
                             {canWriteModule(user.role, "potential") && (
                               <button
                                 type="button"
@@ -2627,6 +2728,20 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 <LinkedInIcon size={16} />
                               </button>
                             )}
+                            {writable &&
+                              r.lead_id &&
+                              canWriteModule(user.role, "potential") && (
+                                <button
+                                  type="button"
+                                  className="button secondary small"
+                                  style={{ padding: "4px 8px", fontSize: 11 }}
+                                  data-tooltip="Create Potential"
+                                  data-tooltip-align="right"
+                                  onClick={() => setQuickPotentialLead(r)}
+                                >
+                                  + Potential
+                                </button>
+                              )}
                             {writable &&
                               !r.lead_id &&
                               canWriteModule(user.role, "leads") && (
@@ -2735,14 +2850,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
       {quickPotentialLead && (
         <RecordForm
           module={getModule("potential")!}
-          defaults={{
-            leadId: quickPotentialLead.id,
-            company: quickPotentialLead.company,
-            title: quickPotentialLead.company,
-            contact: quickPotentialLead.data.contact || "",
-            phone: quickPotentialLead.data.phone || "",
-            email: quickPotentialLead.data.email || "",
-          }}
+          defaults={buildPotentialDefaults(quickPotentialLead)}
           onClose={() => setQuickPotentialLead(null)}
         />
       )}
@@ -3134,7 +3242,7 @@ export function RecordDrawer({
                         <Pencil size={14} /> Edit
                       </Button>
                     )}
-                  {writable && r.type === "outbound" && (
+                  {writable && r.type === "outbound" && !r.lead_id && (
                     <Button
                       onClick={() =>
                         setAction({ type: "promote", target: "leads" })
