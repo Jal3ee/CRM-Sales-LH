@@ -160,11 +160,9 @@ function Shell() {
     [theme, setTheme] = useState(localStorage.getItem("crm-theme") || "system");
   const catalog = useCatalog();
   useEffect(() => {
-    if (catalog.data?.workspaceName)
-      document.title = `${catalog.data.workspaceName} · Sales`;
     if (catalog.data?.defaultTheme && !localStorage.getItem("crm-theme"))
       setTheme(catalog.data.defaultTheme);
-  }, [catalog.data?.workspaceName, catalog.data?.defaultTheme]);
+  }, [catalog.data?.defaultTheme]);
   const inbox = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api("/api/v1/notifications"),
@@ -313,6 +311,12 @@ function Shell() {
     }
   }
   const count = inbox.data?.items?.filter((n: any) => !n.read_at).length || 0;
+  useEffect(() => {
+    const baseTitle = catalog.data?.workspaceName
+      ? `${catalog.data.workspaceName} · Sales`
+      : "CRM Sales LH";
+    document.title = count > 0 ? `(${count}) ${baseTitle}` : baseTitle;
+  }, [catalog.data?.workspaceName, count]);
   const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
   function handleNavPointer(e: React.SyntheticEvent<HTMLElement>) {
     if (!collapsed) return;
@@ -552,7 +556,11 @@ function Shell() {
               }}
             >
               <Icons.Bell size={19} />
-              {count > 0 && <span />}
+              {count > 0 && (
+                <span className="notification-badge">
+                  {count > 99 ? "99+" : count}
+                </span>
+              )}
             </button>
             <button
               className="profile-trigger"
