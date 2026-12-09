@@ -334,19 +334,45 @@ function QuickLead({
     [source, setSource] = useState(""),
     [contact, setContact] = useState(""),
     [phone, setPhone] = useState(""),
+    [email, setEmail] = useState(""),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const refresh = useRefresh();
   const catalog = useCatalog();
+  const confirm = useConfirm();
   async function create() {
     setBusy(true);
+    setError(undefined);
+    const payload = {
+      company: company.trim(),
+      source,
+      ...(contact.trim() ? { contact: contact.trim() } : {}),
+      ...(phone.trim() ? { phone: normalizePhone(phone.trim()) } : {}),
+      ...(email.trim() ? { email: email.trim() } : {}),
+    };
     try {
-      const r = await post("/api/v1/records/leads", {
-        company,
-        source,
-        ...(contact.trim() ? { contact: contact.trim() } : {}),
-        ...(phone.trim() ? { phone: normalizePhone(phone.trim()) } : {}),
-      });
+      let r: any;
+      try {
+        r = await post("/api/v1/records/leads", payload);
+      } catch (err) {
+        if ((err as ApiError).code === "DUPLICATE_CONFIRM_REQUIRED") {
+          const ok = await confirm({
+            title: "Possible Duplicate Lead",
+            message: `${(err as Error).message} Are you sure you want to add this lead anyway?`,
+            confirmLabel: "Yes, Add Lead",
+          });
+          if (!ok) {
+            setBusy(false);
+            return;
+          }
+          r = await post("/api/v1/records/leads", {
+            ...payload,
+            confirmDuplicate: true,
+          });
+        } else {
+          throw err;
+        }
+      }
       refresh();
       done(r.id);
     } catch (e) {
@@ -387,10 +413,32 @@ function QuickLead({
         </label>
         <label>
           WhatsApp
+          <div className="phone-input-group">
+            <span className="phone-prefix" aria-hidden="true">
+              +62
+            </span>
+            <Input
+              type="text"
+              inputMode="numeric"
+              value={formatIndonesianPhone(phone)}
+              placeholder="812-3456-7890"
+              onChange={(e) => {
+                const digits = e.target.value
+                  .replace(/\D/g, "")
+                  .replace(/^(62|0)/, "")
+                  .slice(0, 13);
+                setPhone(digits ? `+62${digits}` : "");
+              }}
+            />
+          </div>
+        </label>
+        <label>
+          Client Email
           <Input
-            value={phone}
-            placeholder="+62812..."
-            onChange={(e) => setPhone(e.target.value)}
+            type="email"
+            value={email}
+            placeholder="pic@company.com"
+            onChange={(e) => setEmail(e.target.value)}
           />
         </label>
       </div>
@@ -604,7 +652,8 @@ export function RecordForm({
   const [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>(),
     [quick, setQuick] = useState(false),
-    [dirty, setDirty] = useState(false);
+    [dirty, setDirty] = useState(false),
+    [inlineContact, setInlineContact] = useState(false);
   const weeklyPlan =
     module.key === "potential"
       ? buildPotentialNextActionWeeks({
@@ -662,16 +711,38 @@ export function RecordForm({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
-    if (module.key === "potential" && weeklyPlan?.isActive && weeklyPlan.requiredWeek) {
-      const reqSlot = weeklyPlan.slots.find(
-        (s) => s.week === weeklyPlan.requiredWeek,
-      );
-      if (!String(reqSlot?.value || "").trim()) {
-        setError({
-          message: `Next Action for next week (${weeklyPlan.requiredWeek}) is required.`,
-        });
-        setFormTab("plan");
+    if (module.key === "potential") {
+      if (!String(values.leadId || "").trim()) {
+        setError({ message: "Please select or create a Lead first." });
+        setFormTab("identity");
         return;
+      }
+      if (!String(values.title || "").trim()) {
+        setError({ message: "Project / Subject is required." });
+        setFormTab("identity");
+        return;
+      }
+      if (["Warm", "Hot"].includes(String(values.temperature || ""))) {
+        const missing = missingBant({ amount: values.amount, data: values });
+        if (missing.length > 0) {
+          setError({
+            message: `Complete ${missing.join(", ")} before setting Intensity to ${values.temperature}.`,
+          });
+          setFormTab("bant");
+          return;
+        }
+      }
+      if (weeklyPlan?.isActive && weeklyPlan.requiredWeek) {
+        const reqSlot = weeklyPlan.slots.find(
+          (s) => s.week === weeklyPlan.requiredWeek,
+        );
+        if (!String(reqSlot?.value || "").trim()) {
+          setError({
+            message: `Next Action for next week (${weeklyPlan.requiredWeek}) is required.`,
+          });
+          setFormTab("pipeline");
+          return;
+        }
       }
     }
     let confirmDuplicate = false;
@@ -697,7 +768,9 @@ export function RecordForm({
       const allowed = [
         ...module.fields.map((f) => f.key),
         "ownerId",
-        ...(module.key === "potential" ? ["nextActionWeekly"] : []),
+        ...(module.key === "potential"
+          ? ["nextActionWeekly", "contact", "jobTitle", "phone", "email"]
+          : []),
         ...(module.key === "documents" && values.opportunityId
           ? ["opportunityId"]
           : []),
@@ -758,7 +831,7 @@ export function RecordForm({
       const step = POTENTIAL_FORM_TABS.find((t) => t.fields.includes(field));
       if (step) setFormTab(step.key);
       if ((e as ApiError).code === "BANT_REQUIRED") setFormTab("bant");
-      if ((e as ApiError).code === "NEXT_ACTION_REQUIRED") setFormTab("plan");
+      if ((e as ApiError).code === "NEXT_ACTION_REQUIRED") setFormTab("pipeline");
     } finally {
       setBusy(false);
     }
@@ -780,6 +853,9 @@ export function RecordForm({
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
               dueOn: values.dueOn,
+              entered_at: record?.entered_at,
+              outcome: record?.outcome || "open",
+              status: values.status || record?.status,
               data: { ...selectedLead.data?.record?.data, ...values },
             });
             const missing = checklist.items.filter((i) => !i.ok);
@@ -804,8 +880,8 @@ export function RecordForm({
                   }}
                 >
                   <strong style={{ fontSize: 12 }}>
-                    Required Fields (A–N, V, Z): {checklist.completed}/
-                    {checklist.total} ({checklist.pct}%)
+                    Required Fields: {checklist.completed}/{checklist.total} (
+                    {checklist.pct}%)
                   </strong>
                   <Badge tone={missing.length === 0 ? "success" : "warning"}>
                     {missing.length === 0
@@ -855,83 +931,164 @@ export function RecordForm({
               </div>
             );
           })()}
-          {module.key === "potential" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="Potential form sections"
-            >
-              {POTENTIAL_FORM_TABS.map((t) => (
-                <button
-                  type="button"
-                  role="tab"
-                  aria-selected={formTab === t.key}
-                  key={t.key}
-                  className={formTab === t.key ? "active" : ""}
-                  onClick={(event) => {
-                    setFormTab(t.key);
-                    event.currentTarget.scrollIntoView({
-                      block: "nearest",
-                      inline: "nearest",
-                      behavior: "smooth",
-                    });
-                  }}
-                >
-                  {t.label}
-                </button>
-              ))}
-            </div>
-          )}
+          {module.key === "potential" && (() => {
+            const checklist = potentialMandatoryChecklist({
+              amount: values.amount,
+              dueOn: values.dueOn,
+              entered_at: record?.entered_at,
+              outcome: record?.outcome || "open",
+              status: values.status || record?.status,
+              data: { ...selectedLead.data?.record?.data, ...values },
+            });
+            return (
+              <div
+                className="form-step-tabs"
+                role="tablist"
+                aria-label="Potential form sections"
+              >
+                {POTENTIAL_FORM_TABS.map((t) => {
+                  const tabItems = checklist.items.filter(
+                    (i) => i.tab === t.key,
+                  );
+                  const doneCount = tabItems.filter((i) => i.ok).length;
+                  return (
+                    <button
+                      type="button"
+                      role="tab"
+                      aria-selected={formTab === t.key}
+                      key={t.key}
+                      className={formTab === t.key ? "active" : ""}
+                      onClick={(event) => {
+                        setFormTab(t.key);
+                        event.currentTarget.scrollIntoView({
+                          block: "nearest",
+                          inline: "nearest",
+                          behavior: "smooth",
+                        });
+                      }}
+                    >
+                      {t.label}{" "}
+                      <small style={{ opacity: 0.75, marginLeft: 4 }}>
+                        {doneCount === tabItems.length
+                          ? "✓"
+                          : `(${doneCount}/${tabItems.length})`}
+                      </small>
+                    </button>
+                  );
+                })}
+              </div>
+            );
+          })()}
           {module.key === "potential" &&
             formTab === "identity" &&
             selectedLead.data?.record &&
             (() => {
               const ld = selectedLead.data.record;
-              const pic = ld.data?.contact || "";
-              const role = ld.data?.jobTitle || "";
-              const wa = ld.data?.phone || "";
-              const em = ld.data?.email || "";
+              const pic = values.contact || ld.data?.contact || "";
+              const role = values.jobTitle || ld.data?.jobTitle || "";
+              const wa = values.phone || ld.data?.phone || "";
+              const em = values.email || ld.data?.email || "";
               return (
                 <div
                   className="automatic-strip"
                   style={{
                     display: "flex",
-                    flexWrap: "wrap",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 12,
+                    flexDirection: "column",
+                    gap: 10,
                   }}
                 >
-                  <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
-                    <span>
-                      Company{" "}
-                      <strong>
-                        {ld.company} ({ld.code})
-                      </strong>
-                    </span>
-                    <span>
-                      PIC{" "}
-                      <strong>
-                        {pic
-                          ? `${pic}${role ? ` · ${role}` : ""}`
-                          : "Not set in All Leads"}
-                      </strong>
-                    </span>
-                    <span>
-                      Contact{" "}
-                      <strong>
-                        {[wa, em].filter(Boolean).join(" · ") ||
-                          "No WA / Email"}
-                      </strong>
-                    </span>
-                  </div>
-                  <Link
-                    className="text-button"
-                    to={`/leads?record=${ld.id}`}
-                    onClick={onClose}
+                  <div
+                    style={{
+                      display: "flex",
+                      flexWrap: "wrap",
+                      justifyContent: "space-between",
+                      alignItems: "center",
+                      gap: 12,
+                    }}
                   >
-                    Edit Lead Contact
-                  </Link>
+                    <div style={{ display: "flex", flexWrap: "wrap", gap: 16 }}>
+                      <span>
+                        Company{" "}
+                        <strong>
+                          {ld.company} ({ld.code})
+                        </strong>
+                      </span>
+                      <span>
+                        PIC{" "}
+                        <strong>
+                          {pic
+                            ? `${pic}${role ? ` · ${role}` : ""}`
+                            : "Not set"}
+                        </strong>
+                      </span>
+                      <span>
+                        Contact{" "}
+                        <strong>
+                          {[wa, em].filter(Boolean).join(" · ") ||
+                            "No WA / Email"}
+                        </strong>
+                      </span>
+                    </div>
+                    <div className="inline-actions" style={{ gap: 10 }}>
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() => setInlineContact((v) => !v)}
+                      >
+                        {inlineContact ? "Done Editing" : "Edit Contact"}
+                      </button>
+                      <a
+                        className="text-button"
+                        href={`/leads?record=${ld.id}`}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        Open Lead ↗
+                      </a>
+                    </div>
+                  </div>
+                  {inlineContact && (
+                    <div className="form-grid" style={{ gap: 10 }}>
+                      <label>
+                        Client PIC
+                        <Input
+                          value={values.contact || ""}
+                          placeholder="e.g. Budi Santoso"
+                          onChange={(e) => set("contact", e.target.value)}
+                        />
+                      </label>
+                      <label>
+                        WhatsApp
+                        <div className="phone-input-group">
+                          <span className="phone-prefix" aria-hidden="true">
+                            +62
+                          </span>
+                          <Input
+                            type="text"
+                            inputMode="numeric"
+                            value={formatIndonesianPhone(values.phone || "")}
+                            placeholder="812-3456-7890"
+                            onChange={(e) => {
+                              const digits = e.target.value
+                                .replace(/\D/g, "")
+                                .replace(/^(62|0)/, "")
+                                .slice(0, 13);
+                              set("phone", digits ? `+62${digits}` : "");
+                            }}
+                          />
+                        </div>
+                      </label>
+                      <label>
+                        Client Email
+                        <Input
+                          type="email"
+                          value={values.email || ""}
+                          placeholder="pic@company.com"
+                          onChange={(e) => set("email", e.target.value)}
+                        />
+                      </label>
+                    </div>
+                  )}
                 </div>
               );
             })()}
@@ -1522,6 +1679,29 @@ export function RecordForm({
           <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
+          {module.key === "potential" && formTab !== "identity" && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                setFormTab(formTab === "pipeline" ? "bant" : "identity")
+              }
+            >
+              <ChevronLeft size={15} /> Back
+            </Button>
+          )}
+          {module.key === "potential" && formTab !== "pipeline" && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                setFormTab(formTab === "identity" ? "bant" : "pipeline")
+              }
+            >
+              Next: {formTab === "identity" ? "BANT" : "Pipeline"}{" "}
+              <ChevronRight size={15} />
+            </Button>
+          )}
           <Button busy={busy} type="submit">
             <Check size={16} />{" "}
             {record ? "Save changes" : `Save ${module.singular}`}
@@ -2526,6 +2706,11 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                             <SlaBadge r={r} />
                           </small>
                         )}
+                        {r.type === "potential" && r.outcome !== "open" && (
+                          <small className="cell-subtext">
+                            <StatusBadge status={r.outcome} />
+                          </small>
+                        )}
                         {r.type === "documents" &&
                           (() => {
                             const sla = evaluateDocumentSla(r);
@@ -2707,7 +2892,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       )}
                       <td
                         onClick={
-                          ["leads", "outbound"].includes(r.type)
+                          ["leads", "outbound", "potential"].includes(r.type)
                             ? (e) => e.stopPropagation()
                             : undefined
                         }
@@ -2921,6 +3106,62 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                   → Leads
                                 </button>
                               )}
+                            <button
+                              type="button"
+                              className="icon-button"
+                              aria-label="Open details"
+                              data-tooltip="Open details"
+                              data-tooltip-align="right"
+                              onClick={() => open(r)}
+                            >
+                              <ArrowUpRight size={15} className="muted" />
+                            </button>
+                          </div>
+                        ) : r.type === "potential" ? (
+                          <div
+                            className="inline-actions"
+                            style={{
+                              justifyContent: "flex-end",
+                              gap: 6,
+                              flexWrap: "nowrap",
+                            }}
+                          >
+                            {Boolean(r.data.phone) && (
+                              <button
+                                type="button"
+                                className="shortcut-icon"
+                                aria-label="Chat on WhatsApp"
+                                data-tooltip="Chat on WhatsApp"
+                                data-tooltip-align="right"
+                                onClick={() => {
+                                  const digits = String(r.data.phone).replace(
+                                    /\D/g,
+                                    "",
+                                  );
+                                  window.open(
+                                    `https://wa.me/${digits}`,
+                                    "_blank",
+                                    "noopener,noreferrer",
+                                  );
+                                }}
+                              >
+                                <WhatsAppIcon size={16} />
+                              </button>
+                            )}
+                            {Boolean(r.data.email) && (
+                              <button
+                                type="button"
+                                className="shortcut-icon"
+                                aria-label="Send Email"
+                                data-tooltip={`Email: ${String(r.data.email)}`}
+                                data-tooltip-align="right"
+                                onClick={() => {
+                                  window.location.href = `mailto:${String(r.data.email).trim()}`;
+                                }}
+                              >
+                                <Mail size={15} />
+                              </button>
+                            )}
                             <button
                               type="button"
                               className="icon-button"
@@ -3445,7 +3686,8 @@ export function RecordDrawer({
                     </Button>
                   )}
                   {writable &&
-                    ["potential", "outbound"].includes(r.type) &&
+                    (r.type === "outbound" ||
+                      (r.type === "potential" && r.outcome === "open")) &&
                     Boolean(r.data.phone) && (
                       <Button
                         variant="secondary"
@@ -3758,7 +4000,7 @@ export function RecordDrawer({
                               }}
                             >
                               <strong style={{ fontSize: 12 }}>
-                                Required Fields (A–N, V, Z):{" "}
+                                Required Fields:{" "}
                                 {checklist.completed}/{checklist.total} (
                                 {checklist.pct}%)
                               </strong>
@@ -4299,12 +4541,20 @@ export function RecordDrawer({
                                   [
                                     "funnel",
                                     "contact",
+                                    "jobTitle",
                                     "email",
                                     "phone",
                                     "products",
+                                    "authority",
+                                    "needs",
+                                    "timeline",
                                     "nextAction",
                                     "notes",
                                     "temperature",
+                                    "source",
+                                    "channel",
+                                    "closureCategory",
+                                    "closureReason",
                                     "initialMeetSummary",
                                     "negoMeetSummary",
                                     "lastMeetingNotes",
@@ -4348,6 +4598,11 @@ export function RecordDrawer({
                                         negoMeetSummary: "Negotiation Meeting",
                                         lastMeetingNotes:
                                           "Last Meeting Notes",
+                                        jobTitle: "PIC Role / Title",
+                                        source: "Lead Source",
+                                        channel: "Channel",
+                                        closureCategory: "Closure Category",
+                                        closureReason: "Closure Reason",
                                       } as Record<string, string>
                                     )[key] ||
                                     key}

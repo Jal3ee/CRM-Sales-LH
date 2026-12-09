@@ -262,7 +262,7 @@ export type SqlQualificationSummary = {
 export type MandatoryChecklistItem = {
   key: string;
   label: string;
-  tab: "identity" | "bant" | "plan";
+  tab: "identity" | "bant" | "pipeline";
   ok: boolean;
 };
 
@@ -270,6 +270,9 @@ export function potentialMandatoryChecklist(input: {
   amount?: string | null;
   due_on?: string | null;
   dueOn?: string | null;
+  entered_at?: string | null;
+  outcome?: string | null;
+  status?: string | null;
   data?: Record<string, any>;
 }): {
   completed: number;
@@ -282,19 +285,19 @@ export function potentialMandatoryChecklist(input: {
   const items: MandatoryChecklistItem[] = [
     {
       key: "products",
-      label: "Produk (G)",
+      label: "Products",
       tab: "identity",
       ok: products.length > 0,
     },
     {
       key: "contact",
-      label: "PIC Client (H)",
+      label: "Client PIC",
       tab: "identity",
       ok: Boolean(String(d.contact || "").trim()),
     },
     {
       key: "phone",
-      label: "WA / Email (I/J)",
+      label: "WhatsApp / Email",
       tab: "identity",
       ok: Boolean(
         String(d.phone || "").trim() || String(d.email || "").trim(),
@@ -302,35 +305,38 @@ export function potentialMandatoryChecklist(input: {
     },
     {
       key: "amount",
-      label: "Budget BANT (K)",
+      label: "Estimated Budget",
       tab: "bant",
       ok: Boolean(input.amount && Number(input.amount) > 0),
     },
     {
       key: "authority",
-      label: "Authority (L)",
+      label: "Authority",
       tab: "bant",
       ok: Boolean(String(d.authority || "").trim()),
     },
     {
       key: "needs",
-      label: "Needs (M)",
+      label: "Needs",
       tab: "bant",
       ok: Boolean(String(d.needs || "").trim()),
     },
     {
       key: "timeline",
-      label: "Timeline (N)",
+      label: "Timeline",
       tab: "bant",
       ok: Boolean(String(d.timeline || "").trim()),
     },
     {
       key: "nextAction",
-      label: "Next Action (Z)",
-      tab: "plan",
+      label: "Next Action",
+      tab: "pipeline",
       ok: (() => {
         if (d.nextActionWeekly && typeof d.nextActionWeekly === "object") {
           const plan = buildPotentialNextActionWeeks({
+            enteredAt: input.entered_at,
+            outcome: input.outcome,
+            status: input.status,
             existingWeekly: d.nextActionWeekly,
             fallbackNextAction: d.nextAction,
           });
@@ -343,8 +349,8 @@ export function potentialMandatoryChecklist(input: {
     },
     {
       key: "dueOn",
-      label: "Tgl Tindak Lanjut",
-      tab: "plan",
+      label: "Follow-up Date",
+      tab: "pipeline",
       ok: Boolean(String(input.due_on || input.dueOn || d.dueOn || "").trim()),
     },
   ];

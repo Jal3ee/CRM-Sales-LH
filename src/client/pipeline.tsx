@@ -548,27 +548,39 @@ function MoveModal({
             ["authority", "Authority"],
             ["needs", "Needs"],
             ["timeline", "Timeline"],
-          ].map(([k, l]) => (
-            <label key={k}>
-              {l}
-              <Input
-                aria-label={`BANT ${l}`}
-                inputMode={k === "amount" ? "decimal" : undefined}
-                value={values[k as keyof typeof values]}
-                onChange={(e) =>
-                  setValues((v) => ({ ...v, [k]: e.target.value }))
-                }
-              />
-            </label>
-          ))}
+          ].map(([k, l]) => {
+            const bantRequired =
+              ["Warm", "Hot"].includes(temperature) || stage === "Deal";
+            return (
+              <label key={k}>
+                {l}
+                {bantRequired && <span className="required"> *</span>}
+                <Input
+                  aria-label={`BANT ${l}`}
+                  inputMode={k === "amount" ? "decimal" : undefined}
+                  value={values[k as keyof typeof values]}
+                  onChange={(e) =>
+                    setValues((v) => ({ ...v, [k]: e.target.value }))
+                  }
+                />
+              </label>
+            );
+          })}
         </div>
         <label>
           Reason / Notes
+          {stages.indexOf(stage) < stages.indexOf(r.status) && (
+            <span className="required"> *</span>
+          )}
           <textarea
             aria-label="Move reason"
             value={reason}
             onChange={(e) => setReason(e.target.value)}
-            placeholder="Required when moving backward"
+            placeholder={
+              stages.indexOf(stage) < stages.indexOf(r.status)
+                ? "Required when moving backward"
+                : "Optional stage update notes"
+            }
           />
         </label>
         <div className="dialog-footer">
