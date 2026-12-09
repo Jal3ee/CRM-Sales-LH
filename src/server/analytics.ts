@@ -163,7 +163,7 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
         (SELECT round((percentile_cont(0.5) WITHIN GROUP (ORDER BY c.sql_cycle_days))::numeric, 1)::text FROM classified c WHERE c.sql_cycle_days IS NOT NULL AND c.outcome_day <= ws.w_end) AS snapshot_cycle_median_days,
         (SELECT count(*)::int FROM classified c WHERE c.sql_cycle_days IS NOT NULL AND c.outcome_day <= ws.w_end) AS snapshot_closed_sql_count
       FROM week_series ws
-      ORDER BY ws.week_year ASC, ws.week_code ASC`,
+      ORDER BY ws.w_start ASC`,
       params,
     )
   ).rows;
@@ -299,8 +299,13 @@ export async function reportData(raw: Record<string, unknown>, user: AuthUser) {
         )::int AS compliant_active_opportunities,
         round(
           (percentile_cont(0.5) WITHIN GROUP (
-            ORDER BY greatest(0, extract(epoch FROM (r.closed_at - coalesce(r.handover_at, r.stage_entered_at, r.entered_at))) / 86400.0)
-          ) FILTER(WHERE r.type='potential' AND r.outcome='won' AND r.closed_at IS NOT NULL))::numeric,
+            ORDER BY
+              CASE
+                WHEN r.type='potential' AND r.outcome='won' AND r.closed_at IS NOT NULL
+                THEN greatest(0, extract(epoch FROM (r.closed_at - coalesce(r.handover_at, r.stage_entered_at, r.entered_at))) / 86400.0)
+                ELSE NULL
+              END
+          ))::numeric,
           1
         )::text AS global_cycle_median_days
       FROM crm_lh.records r
