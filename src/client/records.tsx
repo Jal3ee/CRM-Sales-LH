@@ -579,6 +579,7 @@ export function RecordForm({
   const duplicates = useQuery({
     queryKey: [
       "duplicates",
+      module.key,
       dupCompany,
       dupEmail,
       dupPhone,
@@ -587,6 +588,7 @@ export function RecordForm({
     queryFn: () =>
       api(
         `/api/v1/records-duplicates?${new URLSearchParams({
+          types: module.key === "leads" ? "leads" : "outbound",
           company: dupCompany,
           email: dupEmail,
           phone: dupPhone,
@@ -672,6 +674,23 @@ export function RecordForm({
         return;
       }
     }
+    let confirmDuplicate = false;
+    if (
+      module.key === "leads" &&
+      !record &&
+      (duplicates.data?.items?.length || 0) > 0
+    ) {
+      const list = duplicates.data.items
+        .map((m: any) => `${m.code} (${m.company})`)
+        .join(", ");
+      const ok = await confirm({
+        title: "Possible Duplicate Lead",
+        message: `A lead with a matching company or contact already exists in All Leads: ${list}. Are you sure you want to add this lead anyway?`,
+        confirmLabel: "Yes, Add Lead",
+      });
+      if (!ok) return;
+      confirmDuplicate = true;
+    }
     setBusy(true);
     setError(undefined);
     try {
@@ -691,13 +710,40 @@ export function RecordForm({
           .filter((k) => values[k] !== undefined && values[k] !== null)
           .map((k) => [k, values[k]]),
       );
+      if (confirmDuplicate) body.confirmDuplicate = true;
       if (record) body.version = record.version;
-      const result = await api(
-        record
-          ? `/api/v1/record/${record.id}`
-          : `/api/v1/records/${module.key}`,
-        { method: record ? "PATCH" : "POST", body: JSON.stringify(body) },
-      );
+      let result: any;
+      try {
+        result = await api(
+          record
+            ? `/api/v1/record/${record.id}`
+            : `/api/v1/records/${module.key}`,
+          { method: record ? "PATCH" : "POST", body: JSON.stringify(body) },
+        );
+      } catch (err) {
+        if (
+          module.key === "leads" &&
+          !record &&
+          (err as ApiError).code === "DUPLICATE_CONFIRM_REQUIRED"
+        ) {
+          const ok = await confirm({
+            title: "Possible Duplicate Lead",
+            message: `${(err as Error).message} Are you sure you want to add this lead anyway?`,
+            confirmLabel: "Yes, Add Lead",
+          });
+          if (!ok) {
+            setBusy(false);
+            return;
+          }
+          body.confirmDuplicate = true;
+          result = await api(`/api/v1/records/${module.key}`, {
+            method: "POST",
+            body: JSON.stringify(body),
+          });
+        } else {
+          throw err;
+        }
+      }
       await refresh();
       toast(
         record
@@ -2459,6 +2505,19 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       </td>
                       <td>
                         <StatusBadge status={r.status} />
+                        {r.type === "leads" &&
+                          canAdmin(user.role) &&
+                          (r.data.duplicateReview as any)?.status ===
+                            "pending" && (
+                            <small className="cell-subtext">
+                              <Badge
+                                tone="warning"
+                                data-tooltip={`Flagged duplicate: ${((r.data.duplicateReview as any)?.matches || []).map((m: any) => `${m.code} ${m.company}`).join(", ")}`}
+                              >
+                                Duplicate · Check
+                              </Badge>
+                            </small>
+                          )}
                         {r.type === "potential" && r.outcome === "open" && (
                           <small className="cell-subtext">
                             {String(r.data.temperature || "Cold")} ·{" "}
@@ -3747,6 +3806,61 @@ export function RecordDrawer({
                           </div>
                         );
                       })()}
+                    {r.type === "leads" &&
+                      canAdmin(user!.role) &&
+                      (r.data.duplicateReview as any)?.status === "pending" &&
+                      (() => {
+                        const rev = r.data.duplicateReview as any;
+                        return (
+                          <div
+                            className="callout warning"
+                            style={{
+                              marginBottom: 14,
+                              display: "flex",
+                              justifyContent: "space-between",
+                              alignItems: "center",
+                              gap: 12,
+                              flexWrap: "wrap",
+                            }}
+                          >
+                            <div>
+                              <strong style={{ display: "block", marginBottom: 4 }}>
+                                Duplicate Check Required (Lead / Manager / Analyst)
+                              </strong>
+                              <span className="small">
+                                Confirmed as duplicate on add by{" "}
+                                {rev.flaggedBy || "user"} · Matches:{" "}
+                                {(rev.matches || [])
+                                  .map(
+                                    (m: any) =>
+                                      `${m.code} ${m.company} (${(m.matchBy || []).join(", ")})`,
+                                  )
+                                  .join("; ")}
+                              </span>
+                            </div>
+                            <Button
+                              variant="secondary"
+                              onClick={async () => {
+                                try {
+                                  await api(`/api/v1/record/${r.id}`, {
+                                    method: "PATCH",
+                                    body: JSON.stringify({
+                                      version: r.version,
+                                      clearDuplicateReview: true,
+                                    }),
+                                  });
+                                  toast("Duplicate flag marked as checked.");
+                                  await refresh();
+                                } catch (err) {
+                                  toast((err as Error).message, true);
+                                }
+                              }}
+                            >
+                              Mark Checked
+                            </Button>
+                          </div>
+                        );
+                      })()}
                     {r.type === "receivables" &&
                       (() => {
                         const m = evaluateReceivableMetrics(r);
@@ -4193,6 +4307,7 @@ export function RecordDrawer({
                                 (![
                                   "checklist",
                                   "nextActionWeekly",
+                                  "duplicateReview",
                                   "wonProposal",
                                   "billingPlan",
                                   "commercialSnapshot",

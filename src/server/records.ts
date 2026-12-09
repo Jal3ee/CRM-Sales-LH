@@ -5,6 +5,7 @@ import { pool, tx, type DB } from "./db";
 import { AppError, type AuthUser } from "./context";
 import {
   canAccessModule,
+  canAdmin,
   canWriteModule,
   canFinance,
   type ModuleKey,
@@ -22,6 +23,7 @@ import {
   addWorkingDays,
   buildPotentialNextActionWeeks,
   getDocumentSlaDays,
+  normalizePhone,
   CONTACT_STATUSES,
   OUTBOUND_STAGES,
   monthNameFromDate,
@@ -77,7 +79,77 @@ export async function recordById(
       "INTERN_SCOPE",
       "Akun magang hanya dapat mengakses data operasional miliknya.",
     );
-  return !lock && r.type === "potential" ? (await withHealth([r], db))[0] : r;
+  if (!lock && r.type === "potential") {
+    return sanitizeRecordForRole((await withHealth([r], db))[0], actor.user.role);
+  }
+  return !lock ? sanitizeRecordForRole(r, actor.user.role) : r;
+}
+export function sanitizeRecordForRole<T extends Record<string, any>>(
+  r: T,
+  role: AuthUser["role"],
+): T {
+  if (canAdmin(role) || !r?.data || !Object.hasOwn(r.data, "duplicateReview"))
+    return r;
+  const { duplicateReview: _hidden, ...restData } = r.data;
+  return { ...r, data: restData };
+}
+export async function findRecordDuplicates(
+  db: DB,
+  opts: {
+    company?: string;
+    email?: string;
+    phone?: string;
+    excludeId?: string;
+    types?: ModuleKey[];
+  },
+) {
+  const company = String(opts.company || "").trim().toLowerCase();
+  const email = String(opts.email || "").trim().toLowerCase();
+  const rawPhone = String(opts.phone || "").trim();
+  const phone = rawPhone ? normalizePhone(rawPhone) : "";
+  const excludeId = String(opts.excludeId || "").trim();
+  const types = opts.types?.length ? opts.types : (["leads", "outbound"] as ModuleKey[]);
+  const conds: string[] = [];
+  const params: unknown[] = [types];
+  if (company.length >= 3) {
+    params.push(company);
+    conds.push(`lower(btrim(r.company))=$${params.length}`);
+  }
+  if (email.includes("@")) {
+    params.push(email);
+    conds.push(`lower(btrim(coalesce(r.data->>'email','')))=$${params.length}`);
+  }
+  if (phone && phone.length >= 9) {
+    params.push(phone);
+    conds.push(`r.data->>'phone'=$${params.length}`);
+  }
+  if (!conds.length) return [];
+  let excludeClause = "";
+  if (/^[0-9a-f-]{36}$/i.test(excludeId)) {
+    params.push(excludeId);
+    excludeClause = `AND r.id<>$${params.length}`;
+  }
+  const rows = await db.query(
+    `SELECT r.id,r.code,r.type,r.company,r.status,r.data->>'email' AS email,r.data->>'phone' AS phone,u.name AS owner_name FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id WHERE r.type = ANY($1::text[]) AND r.archived_at IS NULL ${excludeClause} AND (${conds.join(" OR ")}) ORDER BY r.updated_at DESC LIMIT 5`,
+    params,
+  );
+  return rows.rows.map((r) => {
+    const matchBy: string[] = [];
+    if (company.length >= 3 && String(r.company || "").trim().toLowerCase() === company)
+      matchBy.push("Company");
+    if (email.includes("@") && String(r.email || "").trim().toLowerCase() === email)
+      matchBy.push("Email");
+    if (phone && r.phone === phone) matchBy.push("WhatsApp");
+    return {
+      id: r.id,
+      code: r.code,
+      type: r.type,
+      company: r.company,
+      status: r.status,
+      owner_name: r.owner_name,
+      matchBy,
+    };
+  });
 }
 function canWrite(actor: Actor, type: ModuleKey) {
   if (!canWriteModule(actor.user.role, type))
@@ -318,6 +390,8 @@ function validateInput(type: ModuleKey, input: unknown, partial = false) {
       (v) => (v === "" ? null : v),
       z.string().trim().max(500).nullable().optional(),
     );
+    shape.confirmDuplicate = z.boolean().optional();
+    shape.clearDuplicateReview = z.boolean().optional();
   }
   if (partial) shape.version = z.number().int().positive();
   return z.object(shape).strict().parse(input) as Record<string, any>;
@@ -474,6 +548,36 @@ export async function createRecord(
         status: data.status,
         outcome: "open",
       });
+    }
+    if (type === "leads") {
+      delete data.data.confirmDuplicate;
+      delete data.data.clearDuplicateReview;
+      const dups = await findRecordDuplicates(db, {
+        company: data.company,
+        email: data.data?.email,
+        phone: data.data?.phone,
+        types: ["leads"],
+      });
+      if (dups.length > 0) {
+        if (!input.confirmDuplicate) {
+          throw new AppError(
+            409,
+            "DUPLICATE_CONFIRM_REQUIRED",
+            `A lead with a matching company or contact already exists in All Leads (${dups.map((d) => `${d.code} ${d.company}`).join(", ")}). Confirm to add anyway.`,
+          );
+        }
+        data.data.duplicateReview = {
+          status: "pending",
+          flaggedAt: new Date().toISOString(),
+          flaggedBy: actor.user.name,
+          matches: dups.map((d) => ({
+            id: d.id,
+            code: d.code,
+            company: d.company,
+            matchBy: d.matchBy,
+          })),
+        };
+      }
     }
     if (
       type === "potential" &&
@@ -703,6 +807,18 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
         input.status,
         String(data.temperature || "Cold"),
       );
+    if (r.type === "leads") {
+      delete data.confirmDuplicate;
+      delete data.clearDuplicateReview;
+      if (input.clearDuplicateReview && canAdmin(actor.user.role) && data.duplicateReview) {
+        data.duplicateReview = {
+          ...data.duplicateReview,
+          status: "checked",
+          checkedAt: new Date().toISOString(),
+          checkedBy: actor.user.name,
+        };
+      }
+    }
     if (r.type === "potential") {
       syncPotentialWeeklyNextAction(data, {
         enteredAt: r.entered_at,
