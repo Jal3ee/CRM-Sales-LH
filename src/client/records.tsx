@@ -1100,12 +1100,13 @@ export function RecordForm({
               );
             })()}
           {(() => {
+            const activeTab =
+              POTENTIAL_FORM_TABS.find((t) => t.key === formTab) ||
+              POTENTIAL_FORM_TABS[0];
             const visible = module.fields.filter(
               (f) =>
                 module.key !== "potential" ||
-                POTENTIAL_FORM_TABS.find(
-                  (t) => t.key === formTab,
-                )!.fields.includes(f.key),
+                activeTab.fields.includes(f.key),
             );
             const renderField = (f: Field) => (
               <div
@@ -2995,9 +2996,16 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
           </div>
         </div>
       </section>
-      {form && <RecordForm module={module} onClose={() => setForm(false)} />}
+      {form && (
+        <RecordForm
+          key={`new-${module.key}`}
+          module={module}
+          onClose={() => setForm(false)}
+        />
+      )}
       {quickPotentialLead && (
         <RecordForm
+          key={`quick-potential-${quickPotentialLead.id}`}
           module={getModule("potential")!}
           defaults={buildPotentialDefaults(quickPotentialLead)}
           onClose={() => setQuickPotentialLead(null)}

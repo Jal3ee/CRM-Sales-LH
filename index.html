@@ -14,17 +14,6 @@
       content="Ruang kerja CRM Sales LH untuk leads, kolaborasi, deal, dan administrasi."
     />
     <title>CRM Sales LH</title>
-    <script>
-      try {
-        const t = localStorage.getItem("crm-theme") || "system";
-        document.documentElement.dataset.theme =
-          t === "system"
-            ? matchMedia("(prefers-color-scheme:dark)").matches
-              ? "dark"
-              : "light"
-            : t;
-      } catch {}
-    </script>
   </head>
   <body>
     <div id="root"></div>
