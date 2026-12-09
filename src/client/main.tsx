@@ -203,8 +203,9 @@ function Shell() {
   const inbox = useQuery({
     queryKey: ["notifications"],
     queryFn: () => api("/api/v1/notifications"),
-    refetchInterval: 30_000,
-    refetchIntervalInBackground: false,
+    refetchInterval: 10_000,
+    refetchIntervalInBackground: true,
+    refetchOnWindowFocus: true,
   });
   useEffect(() => {
     const mq = matchMedia("(prefers-color-scheme:dark)");
@@ -347,12 +348,31 @@ function Shell() {
       toast((e as Error).message, true);
     }
   }
-  const count = inbox.data?.items?.filter((n: any) => !n.read_at).length || 0;
+  const count =
+    typeof inbox.data?.unreadCount === "number"
+      ? inbox.data.unreadCount
+      : inbox.data?.items?.filter((n: any) => !n.read_at).length || 0;
   useEffect(() => {
     const baseTitle = catalog.data?.workspaceName
       ? `${catalog.data.workspaceName} · Sales`
       : "CRM Sales LH";
     document.title = count > 0 ? `(${count}) ${baseTitle}` : baseTitle;
+    const badgeLabel = count > 99 ? "99+" : String(count);
+    const badgeSvg =
+      count > 0
+        ? badgeLabel.length >= 3
+          ? `<rect x='20' y='0' width='44' height='36' rx='18' fill='%23dc2626' stroke='%23ffffff' stroke-width='3'/><text x='42' y='19' text-anchor='middle' dominant-baseline='central' fill='%23ffffff' font-family='Arial,sans-serif' font-weight='800' font-size='18'>${badgeLabel}</text>`
+          : `<circle cx='44' cy='20' r='20' fill='%23dc2626' stroke='%23ffffff' stroke-width='3'/><text x='44' y='21' text-anchor='middle' dominant-baseline='central' fill='%23ffffff' font-family='Arial,sans-serif' font-weight='800' font-size='${badgeLabel.length === 1 ? 26 : 21}'>${badgeLabel}</text>`
+        : "";
+    const faviconHref = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%231b7d60'/><stop offset='100%25' stop-color='%23135943'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><g transform='translate(14 14) scale(1.5)' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'/><path d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'/></g>${badgeSvg}</svg>`;
+    let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
+    if (!link) {
+      link = document.createElement("link");
+      link.rel = "icon";
+      link.type = "image/svg+xml";
+      document.head.appendChild(link);
+    }
+    link.href = faviconHref;
   }, [catalog.data?.workspaceName, count]);
   const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
   function handleNavPointer(e: React.SyntheticEvent<HTMLElement>) {

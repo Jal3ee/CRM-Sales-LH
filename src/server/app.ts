@@ -736,11 +736,20 @@ app.get("/api/v1/notifications", async (c) => {
   const allowed = MODULES.filter((m) =>
     canAccessModule(c.get("user").role, m.key),
   ).map((m) => m.key);
-  const items = await pool.query(
-    "SELECT n.*,r.type FROM crm_lh.notifications n LEFT JOIN crm_lh.records r ON r.id=n.record_id WHERE n.user_id=$1 AND (r.type IS NULL OR r.type=ANY($2::text[])) ORDER BY n.created_at DESC LIMIT 50",
-    [c.get("user").id, allowed],
-  );
-  return c.json({ items: items.rows });
+  const [items, unread] = await Promise.all([
+    pool.query(
+      "SELECT n.*,r.type FROM crm_lh.notifications n LEFT JOIN crm_lh.records r ON r.id=n.record_id WHERE n.user_id=$1 AND (r.type IS NULL OR r.type=ANY($2::text[])) ORDER BY n.created_at DESC LIMIT 50",
+      [c.get("user").id, allowed],
+    ),
+    pool.query(
+      "SELECT count(*)::int AS n FROM crm_lh.notifications n LEFT JOIN crm_lh.records r ON r.id=n.record_id WHERE n.user_id=$1 AND n.read_at IS NULL AND (r.type IS NULL OR r.type=ANY($2::text[]))",
+      [c.get("user").id, allowed],
+    ),
+  ]);
+  return c.json({
+    items: items.rows,
+    unreadCount: unread.rows[0]?.n ?? 0,
+  });
 });
 app.post("/api/v1/notifications/:id/read", async (c) => {
   await pool.query(
