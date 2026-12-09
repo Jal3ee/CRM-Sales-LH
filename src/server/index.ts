@@ -13,6 +13,7 @@ if (env.production) {
     ),
   );
   app.get("/assets/*", serveStatic({ root: "./dist/client" }));
+  app.get("/favicon.svg", serveStatic({ path: "./dist/client/favicon.svg" }));
   app.get("*", serveStatic({ path: "./dist/client/index.html" }));
 }
 const server = serve(
