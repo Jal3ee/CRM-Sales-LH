@@ -158,6 +158,43 @@ function Shell() {
     [profile, setProfile] = useState(false),
     [online, setOnline] = useState(navigator.onLine),
     [theme, setTheme] = useState(localStorage.getItem("crm-theme") || "system");
+  const notifTriggerRef = useRef<HTMLButtonElement>(null);
+  const notifPanelRef = useRef<HTMLDivElement>(null);
+  const profileTriggerRef = useRef<HTMLButtonElement>(null);
+  const profilePanelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!notifications && !profile) return;
+    function onPointerDown(e: PointerEvent) {
+      const target = e.target as Node | null;
+      if (!target) return;
+      if (
+        notifications &&
+        !notifPanelRef.current?.contains(target) &&
+        !notifTriggerRef.current?.contains(target)
+      ) {
+        setNotifications(false);
+      }
+      if (
+        profile &&
+        !profilePanelRef.current?.contains(target) &&
+        !profileTriggerRef.current?.contains(target)
+      ) {
+        setProfile(false);
+      }
+    }
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === "Escape") {
+        setNotifications(false);
+        setProfile(false);
+      }
+    }
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [notifications, profile]);
   const catalog = useCatalog();
   useEffect(() => {
     if (catalog.data?.defaultTheme && !localStorage.getItem("crm-theme"))
@@ -547,6 +584,7 @@ function Shell() {
               )}
             </button>
             <button
+              ref={notifTriggerRef}
               className="icon-button notification-trigger"
               aria-label={`Notifications, ${count} unread`}
               aria-expanded={notifications}
@@ -563,6 +601,7 @@ function Shell() {
               )}
             </button>
             <button
+              ref={profileTriggerRef}
               className="profile-trigger"
               onClick={() => {
                 setProfile(!profile);
@@ -574,7 +613,7 @@ function Shell() {
             </button>
           </div>
           {notifications && (
-            <div className="notification-panel panel">
+            <div ref={notifPanelRef} className="notification-panel panel">
               <div
                 style={{
                   display: "flex",
@@ -627,7 +666,7 @@ function Shell() {
             </div>
           )}
           {profile && (
-            <div className="profile-menu panel">
+            <div ref={profilePanelRef} className="profile-menu panel">
               <strong>{user!.name}</strong>
               <small>
                 @{(user as any).username} · {user!.role}
