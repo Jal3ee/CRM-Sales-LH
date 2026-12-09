@@ -11,6 +11,7 @@ import {
   formatIndonesianPhone,
   sourceDirection,
   potentialMandatoryChecklist,
+  buildPotentialNextActionWeeks,
   DOCUMENT_TYPES,
   getDocumentRequestOptions,
   getDocumentSlaDays,
@@ -602,6 +603,21 @@ export function RecordForm({
     [error, setError] = useState<unknown>(),
     [quick, setQuick] = useState(false),
     [dirty, setDirty] = useState(false);
+  const weeklyPlan =
+    module.key === "potential"
+      ? buildPotentialNextActionWeeks({
+          enteredAt: record?.entered_at,
+          outcome: record?.outcome || "open",
+          archivedAt: record?.archived_at,
+          status: values.status || record?.status,
+          closedAt: record?.closed_at,
+          lostAt: record?.lost_at,
+          rejectedAt: record?.rejected_at,
+          updatedAt: record?.updated_at,
+          existingWeekly: values.nextActionWeekly,
+          fallbackNextAction: values.nextAction,
+        })
+      : null;
   async function close() {
     if (busy) return;
     if (
@@ -644,12 +660,25 @@ export function RecordForm({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (module.key === "potential" && weeklyPlan?.isActive && weeklyPlan.requiredWeek) {
+      const reqSlot = weeklyPlan.slots.find(
+        (s) => s.week === weeklyPlan.requiredWeek,
+      );
+      if (!String(reqSlot?.value || "").trim()) {
+        setError({
+          message: `Next Action for next week (${weeklyPlan.requiredWeek}) is required.`,
+        });
+        setFormTab("plan");
+        return;
+      }
+    }
     setBusy(true);
     setError(undefined);
     try {
       const allowed = [
         ...module.fields.map((f) => f.key),
         "ownerId",
+        ...(module.key === "potential" ? ["nextActionWeekly"] : []),
         ...(module.key === "documents" && values.opportunityId
           ? ["opportunityId"]
           : []),
@@ -683,6 +712,7 @@ export function RecordForm({
       const step = POTENTIAL_FORM_TABS.find((t) => t.fields.includes(field));
       if (step) setFormTab(step.key);
       if ((e as ApiError).code === "BANT_REQUIRED") setFormTab("bant");
+      if ((e as ApiError).code === "NEXT_ACTION_REQUIRED") setFormTab("plan");
     } finally {
       setBusy(false);
     }
@@ -1034,14 +1064,74 @@ export function RecordForm({
             const renderField = (f: Field) => (
               <div
                 data-field={f.key}
-                className={`field ${f.type === "textarea" || f.type === "products" ? "full" : ""}`}
+                className={`field ${f.type === "textarea" || f.type === "products" || (module.key === "potential" && f.key === "nextAction") ? "full" : ""}`}
                 key={f.key}
               >
                 <label htmlFor={`field-${f.key}`}>
                   {f.label}
-                  {f.required && <span className="required"> *</span>}
+                  {(f.required || (module.key === "potential" && f.key === "nextAction" && weeklyPlan?.isActive)) && (
+                    <span className="required"> *</span>
+                  )}
                 </label>
-                {["lead", "potential", "deal"].includes(f.type || "") ? (
+                {module.key === "potential" &&
+                f.key === "nextAction" &&
+                weeklyPlan ? (
+                  <div className="weekly-next-action-list">
+                    {weeklyPlan.slots.map((slot) => (
+                      <div
+                        key={slot.week}
+                        className={`weekly-next-action-row ${slot.isRequired ? "is-required" : ""}`}
+                      >
+                        <div className="weekly-next-action-meta">
+                          <strong>
+                            {slot.week} ({slot.stepLabel})
+                          </strong>
+                          <span className="muted">{slot.dateRange}</span>
+                          {slot.isRequired && (
+                            <Badge tone="warning">Next Week · Required</Badge>
+                          )}
+                          {!weeklyPlan.isActive && (
+                            <Badge>Stopped ({record?.outcome})</Badge>
+                          )}
+                        </div>
+                        <Input
+                          id={slot.isRequired ? `field-${f.key}` : undefined}
+                          required={slot.isRequired}
+                          readOnly={!weeklyPlan.isActive}
+                          type="text"
+                          value={slot.value}
+                          placeholder={
+                            slot.isRequired
+                              ? `Required: action plan for ${slot.week}…`
+                              : `Action plan for ${slot.week}…`
+                          }
+                          onChange={(e) => {
+                            const val = e.target.value;
+                            const nextMap = {
+                              ...Object.fromEntries(
+                                weeklyPlan.slots.map((s) => [s.week, s.value]),
+                              ),
+                              [slot.week]: val,
+                            };
+                            setDirty(true);
+                            setValues((v) => ({
+                              ...v,
+                              nextActionWeekly: nextMap,
+                              nextAction:
+                                (weeklyPlan.requiredWeek &&
+                                  nextMap[weeklyPlan.requiredWeek]) ||
+                                [...weeklyPlan.slots]
+                                  .reverse()
+                                  .map((s) => nextMap[s.week])
+                                  .find((x) => String(x || "").trim()) ||
+                                "",
+                            }));
+                          }}
+                        />
+                      </div>
+                    ))}
+                  </div>
+                ) : ["lead", "potential", "deal"].includes(f.type || "") ? (
                   <>
                     <RecordSelect
                       field={f}
@@ -3938,13 +4028,53 @@ export function RecordDrawer({
                           <>
                             <div className="next-action">
                               <Clock size={19} />
-                              <div>
-                                <strong>Next Action</strong>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <strong>Next Action (Weekly N+1)</strong>
                                 <p>
                                   {String(
                                     r.data.nextAction || "No next action set.",
                                   )}
                                 </p>
+                                {(() => {
+                                  const plan = buildPotentialNextActionWeeks({
+                                    enteredAt: r.entered_at,
+                                    outcome: r.outcome,
+                                    archivedAt: r.archived_at,
+                                    status: r.status,
+                                    closedAt: r.closed_at,
+                                    lostAt: r.lost_at,
+                                    rejectedAt: r.rejected_at,
+                                    updatedAt: r.updated_at,
+                                    existingWeekly: r.data
+                                      .nextActionWeekly as
+                                      | Record<string, any>
+                                      | undefined,
+                                    fallbackNextAction: r.data.nextAction
+                                      ? String(r.data.nextAction)
+                                      : undefined,
+                                  });
+                                  return (
+                                    <div className="weekly-next-action-history">
+                                      {plan.slots.map((s) => (
+                                        <div
+                                          key={s.week}
+                                          className="weekly-next-action-history-row"
+                                        >
+                                          <span className="muted">
+                                            {s.week} ({s.stepLabel} ·{" "}
+                                            {s.dateRange})
+                                            {s.isRequired ? " *" : ""}
+                                          </span>
+                                          <span>
+                                            {s.value || (
+                                              <em className="muted">—</em>
+                                            )}
+                                          </span>
+                                        </div>
+                                      ))}
+                                    </div>
+                                  );
+                                })()}
                               </div>
                             </div>
                             <div className="meeting-summary-strip">
@@ -4062,6 +4192,7 @@ export function RecordDrawer({
                               ([k, v]) =>
                                 (![
                                   "checklist",
+                                  "nextActionWeekly",
                                   "wonProposal",
                                   "billingPlan",
                                   "commercialSnapshot",

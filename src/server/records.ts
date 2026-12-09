@@ -20,6 +20,7 @@ import {
 } from "./pipeline";
 import {
   addWorkingDays,
+  buildPotentialNextActionWeeks,
   getDocumentSlaDays,
   CONTACT_STATUSES,
   OUTBOUND_STAGES,
@@ -195,6 +196,54 @@ export async function notify(
     [randomUUID(), userId, title, body, recordId || null],
   );
 }
+function syncPotentialWeeklyNextAction(
+  data: Record<string, any>,
+  meta: {
+    enteredAt?: string | null;
+    outcome?: string | null;
+    archivedAt?: string | null;
+    status?: string | null;
+    closedAt?: string | null;
+    lostAt?: string | null;
+    rejectedAt?: string | null;
+    updatedAt?: string | null;
+  },
+) {
+  const existingWeekly =
+    data.nextActionWeekly && typeof data.nextActionWeekly === "object"
+      ? { ...data.nextActionWeekly }
+      : {};
+  const plan = buildPotentialNextActionWeeks({
+    ...meta,
+    existingWeekly,
+    fallbackNextAction: data.nextAction,
+  });
+  if (plan.isActive && plan.requiredWeek) {
+    const reqVal = String(
+      existingWeekly[plan.requiredWeek] ??
+        (plan.slots.length === 1 ? data.nextAction : "") ??
+        "",
+    ).trim();
+    if (!reqVal) {
+      throw new AppError(
+        422,
+        "NEXT_ACTION_REQUIRED",
+        `Next Action for next week (${plan.requiredWeek}) is required.`,
+      );
+    }
+    existingWeekly[plan.requiredWeek] = reqVal;
+    data.nextActionWeekly = existingWeekly;
+    data.nextAction = reqVal;
+  } else {
+    const latest = [...plan.slots]
+      .reverse()
+      .find((s) => String(s.value || "").trim());
+    if (latest) {
+      data.nextActionWeekly = existingWeekly;
+      data.nextAction = latest.value;
+    }
+  }
+}
 function validateInput(type: ModuleKey, input: unknown, partial = false) {
   const module = getModule(type);
   if (!module)
@@ -260,6 +309,9 @@ function validateInput(type: ModuleKey, input: unknown, partial = false) {
       (v) => (v === "" ? null : v),
       z.email().nullable().optional(),
     );
+    shape.nextActionWeekly = z
+      .record(z.string().regex(/^\d{4}-W\d{2}$/), z.string().trim().max(1000))
+      .optional();
   }
   if (type === "leads") {
     shape.discovery = z.preprocess(
@@ -417,6 +469,12 @@ export async function createRecord(
         : statuses[0];
     if (input.status && !statuses.includes(input.status))
       throw new AppError(422, "STAGE_INVALID", "Tahap tidak tersedia.");
+    if (type === "potential") {
+      syncPotentialWeeklyNextAction(data.data, {
+        status: data.status,
+        outcome: "open",
+      });
+    }
     if (
       type === "potential" &&
       ["Warm", "Hot"].includes(data.data?.temperature)
@@ -645,6 +703,18 @@ export async function updateRecord(id: string, raw: unknown, actor: Actor) {
         input.status,
         String(data.temperature || "Cold"),
       );
+    if (r.type === "potential") {
+      syncPotentialWeeklyNextAction(data, {
+        enteredAt: r.entered_at,
+        outcome: r.outcome,
+        archivedAt: r.archived_at,
+        status: input.status || r.status,
+        closedAt: r.closed_at,
+        lostAt: r.lost_at,
+        rejectedAt: r.rejected_at,
+        updatedAt: r.updated_at,
+      });
+    }
     if (
       r.type === "potential" &&
       ["Warm", "Hot"].includes(String(data.temperature))

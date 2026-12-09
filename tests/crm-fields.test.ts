@@ -15,6 +15,7 @@ import {
   evaluateDocumentSla,
   monthNameFromDate,
   evaluateReceivableMetrics,
+  buildPotentialNextActionWeeks,
 } from "../src/shared/crm-fields";
 test("phone normalization preserves international format and rejects malformed numbers", () => {
   for (const value of [
@@ -211,4 +212,56 @@ test("receivables metrics compute kurang bayar, aging days, lag status, and paym
   assert.equal(overdue.agingDays, 5);
   assert.equal(overdue.lagStatus, "Telat");
   assert.equal(overdue.agingActionQuality, "Ongoing Next Action");
+});
+
+test("weekly Potential Next Action starts at N+1, grows while active, and stops when closed", () => {
+  const initial = buildPotentialNextActionWeeks({
+    enteredAt: "2026-12-09", // 2026-W50
+    outcome: "open",
+    nowDate: "2026-12-09",
+  });
+  assert.equal(initial.entryWeek, "2026-W50");
+  assert.equal(initial.startWeek, "2026-W51");
+  assert.equal(initial.requiredWeek, "2026-W51");
+  assert.equal(initial.isActive, true);
+  assert.deepEqual(
+    initial.slots.map((s) => [s.week, s.stepLabel, s.isRequired]),
+    [["2026-W51", "N+1", true]],
+  );
+
+  const twoWeeksLater = buildPotentialNextActionWeeks({
+    enteredAt: "2026-12-09", // 2026-W50
+    outcome: "open",
+    nowDate: "2026-12-23", // 2026-W52 -> next week is 2026-W53
+    existingWeekly: { "2026-W51": "Send proposal" },
+  });
+  assert.equal(twoWeeksLater.requiredWeek, "2026-W53");
+  assert.deepEqual(
+    twoWeeksLater.slots.map((s) => [s.week, s.stepLabel, s.isRequired]),
+    [
+      ["2026-W51", "N+1", false],
+      ["2026-W52", "N+2", false],
+      ["2026-W53", "N+3", true],
+    ],
+  );
+  assert.equal(twoWeeksLater.slots[0].value, "Send proposal");
+
+  for (const outcome of ["lost", "rejected", "won", "transferred"]) {
+    const stopped = buildPotentialNextActionWeeks({
+      enteredAt: "2026-12-09", // 2026-W50
+      outcome,
+      closedAt: "2026-12-16", // stopped in 2026-W51 -> stops at 2026-W52
+      nowDate: "2027-01-14", // much later!
+      existingWeekly: { "2026-W51": "Send proposal" },
+    });
+    assert.equal(stopped.isActive, false);
+    assert.equal(stopped.requiredWeek, null);
+    assert.deepEqual(
+      stopped.slots.map((s) => [s.week, s.isRequired]),
+      [
+        ["2026-W51", false],
+        ["2026-W52", false],
+      ],
+    );
+  }
 });

@@ -772,3 +772,43 @@
   background: var(--inset);
   font-size: 12px;
 }
+.weekly-next-action-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.weekly-next-action-row {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--inset);
+}
+.weekly-next-action-row.is-required {
+  border-color: var(--brand);
+  background: var(--surface);
+}
+.weekly-next-action-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.weekly-next-action-history {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line);
+}
+.weekly-next-action-history-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+  flex-wrap: wrap;
+}
