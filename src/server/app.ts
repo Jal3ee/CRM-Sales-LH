@@ -365,6 +365,41 @@ app.get("/api/v1/pipeline", async (c) => {
     pageSize: 20,
   });
 });
+app.get("/api/v1/pipeline/movement", async (c) => {
+  const { params, where } = await recordFilter(
+    c.req.query(),
+    c.get("user"),
+    "potential",
+  );
+  const activity = String(c.req.query("activity") || "all");
+  const activityClause =
+    activity === "active"
+      ? "AND r.outcome='open' AND r.archived_at IS NULL"
+      : activity === "inactive"
+        ? "AND r.outcome<>'open'"
+        : "";
+  const items = (
+    await pool.query(
+      `SELECT r.id,r.code,r.type,r.title,r.company,r.status,r.outcome,r.amount,r.owner_id,u.name AS owner_name,r.version,r.entered_at,r.stage_entered_at,r.handover_at,r.closed_at,r.lost_at,r.rejected_at,r.archived_at,r.updated_at,jsonb_build_object('temperature',r.data->'temperature','products',r.data->'products','nextAction',r.data->'nextAction') AS data FROM crm_lh.records r JOIN crm_lh.users u ON u.id=r.owner_id WHERE ${where} ${activityClause} ORDER BY r.updated_at DESC LIMIT 200`,
+      params,
+    )
+  ).rows;
+  const ids = items.map((r) => r.id);
+  const historyRows = ids.length
+    ? (
+        await pool.query(
+          `SELECT h.id,h.record_id,h.from_stage,h.to_stage,h.from_temperature,h.to_temperature,h.to_outcome,h.occurred_at,h.elapsed_seconds,h.reason,h.source,u.name AS actor_name FROM crm_lh.stage_history h LEFT JOIN crm_lh.users u ON u.id=h.actor_id WHERE h.record_id = ANY($1::uuid[]) ORDER BY h.occurred_at ASC, h.record_version ASC, h.id ASC`,
+          [ids],
+        )
+      ).rows
+    : [];
+  const historyByRecord: Record<string, any[]> = {};
+  for (const h of historyRows) {
+    if (!historyByRecord[h.record_id]) historyByRecord[h.record_id] = [];
+    historyByRecord[h.record_id].push(h);
+  }
+  return c.json({ items, historyByRecord });
+});
 app.post("/api/v1/record/:id/promote", async (c) => {
   const b = z
     .object({ target: z.string(), title: z.string().max(500).default("") })

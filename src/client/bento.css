@@ -812,3 +812,104 @@
   font-size: 12px;
   flex-wrap: wrap;
 }
+.movement-toolbar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+.movement-table th.movement-week-head {
+  min-width: 132px;
+  white-space: nowrap;
+}
+.movement-table th.movement-week-head small {
+  display: block;
+  font-weight: 400;
+  font-size: 10px;
+  color: var(--muted);
+}
+.movement-lead-cell {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 190px;
+}
+.movement-row-selected {
+  background: var(--inset);
+}
+.movement-cell {
+  white-space: nowrap;
+}
+.movement-cell.empty,
+.movement-cell.stopped {
+  color: var(--faint);
+  text-align: center;
+}
+.movement-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+  border: 1px solid var(--border);
+  background: var(--inset);
+}
+.movement-pill.tone-hot {
+  background: rgba(220, 38, 38, 0.14);
+  border-color: rgba(220, 38, 38, 0.35);
+  color: var(--danger, #dc2626);
+}
+.movement-pill.tone-warm {
+  background: rgba(217, 119, 6, 0.14);
+  border-color: rgba(217, 119, 6, 0.35);
+  color: var(--warning, #d97706);
+}
+.movement-pill.tone-won {
+  background: rgba(22, 163, 74, 0.14);
+  border-color: rgba(22, 163, 74, 0.35);
+  color: var(--success, #16a34a);
+}
+.movement-pill.tone-closed {
+  background: rgba(100, 116, 139, 0.14);
+  color: var(--muted);
+}
+.movement-count {
+  font-style: normal;
+  font-size: 10px;
+  opacity: 0.8;
+}
+.movement-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-top: 14px;
+  padding-left: 10px;
+  border-left: 2px solid var(--line);
+}
+.movement-timeline-item {
+  position: relative;
+  padding-left: 16px;
+}
+.movement-dot {
+  position: absolute;
+  left: -6px;
+  top: 5px;
+  width: 10px;
+  height: 10px;
+  border-radius: 999px;
+  background: var(--border);
+}
+.movement-dot.active {
+  background: var(--brand);
+}
+.movement-timeline-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

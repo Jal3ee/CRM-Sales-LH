@@ -1,4 +1,8 @@
-import { isoWeek } from "../shared/crm-fields";
+import {
+  isoWeek,
+  shiftIsoWeek,
+  formatIsoWeekRange,
+} from "../shared/crm-fields";
 import { OpportunityHealth } from "./opportunity-health";
 import { useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -20,6 +24,9 @@ import {
   Clock,
   Search,
   LayoutList,
+  Kanban,
+  Activity,
+  ArrowUpRight,
 } from "lucide-react";
 import { api, post, money, date } from "./api";
 import { Input, Select } from "./controls";
@@ -595,15 +602,366 @@ function MoveModal({
     </Modal>
   );
 }
+function toMakassarDate(value?: string | null) {
+  if (!value) return "";
+  const d = new Date(value);
+  if (!Number.isFinite(d.getTime())) return String(value).slice(0, 10);
+  return d.toLocaleDateString("en-CA", { timeZone: "Asia/Makassar" });
+}
+function formatElapsed(seconds: number | null | undefined) {
+  if (seconds === null || seconds === undefined) return null;
+  if (seconds < 60) return `${seconds}s`;
+  const mins = Math.round(seconds / 60);
+  if (mins < 60) return `${mins}m`;
+  const hrs = Math.floor(mins / 60);
+  const rem = mins % 60;
+  if (hrs < 24) return rem > 0 ? `${hrs}h ${rem}m` : `${hrs}h`;
+  const days = Math.floor(hrs / 24);
+  const remH = hrs % 24;
+  return remH > 0 ? `${days}d ${remH}h` : `${days}d`;
+}
+function MovementView({
+  filters,
+  onOpen,
+}: {
+  filters: URLSearchParams;
+  onOpen: (r: RecordItem) => void;
+}) {
+  const [activity, setActivity] = useState<"all" | "active" | "inactive">(
+    "all",
+  );
+  const [selectedId, setSelectedId] = useState<string>("");
+  const effective = new URLSearchParams(filters);
+  effective.set("activity", activity);
+  const signature = effective.toString();
+  const q = useQuery({
+    queryKey: ["pipeline-movement", signature],
+    queryFn: () => api(`/api/v1/pipeline/movement?${signature}`),
+  });
+
+  if (q.isPending) return <Skeleton rows={6} />;
+  if (q.error) return <ErrorPanel error={q.error} retry={() => q.refetch()} />;
+
+  const items: RecordItem[] = q.data?.items || [];
+  const historyByRecord: Record<string, any[]> =
+    q.data?.historyByRecord || {};
+
+  const currentWeek = isoWeek(toMakassarDate(new Date().toISOString()));
+  let minWeek = shiftIsoWeek(currentWeek, -7);
+  for (const r of items) {
+    const w = isoWeek(toMakassarDate(r.entered_at || r.created_at));
+    if (w !== "—" && w < minWeek) minWeek = w;
+  }
+  const allWeeks: string[] = [];
+  let cursor = minWeek;
+  for (let i = 0; i < 60; i++) {
+    allWeeks.push(cursor);
+    if (cursor >= currentWeek) break;
+    cursor = shiftIsoWeek(cursor, 1);
+  }
+  const weeks = allWeeks.slice(-10);
+
+  const selectedRecord =
+    items.find((r) => r.id === selectedId) || items[0] || null;
+  const selectedHistory: any[] = selectedRecord
+    ? historyByRecord[selectedRecord.id] || []
+    : [];
+
+  return (
+    <div className="movement-view">
+      <div className="movement-toolbar">
+        <div className="inline-actions" style={{ gap: 6, flexWrap: "wrap" }}>
+          {(
+            [
+              ["all", "All Potentials"],
+              ["active", "Active Only"],
+              ["inactive", "Inactive Only"],
+            ] as const
+          ).map(([key, label]) => (
+            <button
+              key={key}
+              type="button"
+              className={`button small ${activity === key ? "" : "secondary"}`}
+              onClick={() => setActivity(key)}
+            >
+              {label}
+            </button>
+          ))}
+        </div>
+        <span className="muted small">
+          Showing {items.length} potentials · Weekly combined Stage & Intensity
+        </span>
+      </div>
+
+      {items.length === 0 ? (
+        <section className="panel">
+          <p className="muted">No potentials match the selected filter.</p>
+        </section>
+      ) : (
+        <>
+          <section className="table-panel">
+            <div className="section-heading">
+              <div>
+                <span className="section-kicker">WEEKLY MATRIX</span>
+                <h2>Stage & Intensity Movement (Weekly)</h2>
+              </div>
+              <Badge>{weeks.length} weeks</Badge>
+            </div>
+            <div className="table-scroll">
+              <table className="data-table movement-table">
+                <thead>
+                  <tr>
+                    <th>Lead / Potential</th>
+                    <th>Status</th>
+                    {weeks.map((wk) => (
+                      <th key={wk} className="movement-week-head">
+                        <strong>{wk}</strong>
+                        <small>{formatIsoWeekRange(wk)}</small>
+                      </th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {items.map((r) => {
+                    const hist = historyByRecord[r.id] || [];
+                    const entryWeek = isoWeek(
+                      toMakassarDate(r.entered_at || r.created_at),
+                    );
+                    const isClosed = r.outcome !== "open";
+                    const closedWeek = isClosed
+                      ? isoWeek(
+                          toMakassarDate(
+                            r.closed_at ||
+                              r.lost_at ||
+                              r.rejected_at ||
+                              r.updated_at,
+                          ),
+                        )
+                      : null;
+                    const firstH = hist[0];
+                    const initStage = firstH?.from_stage || r.status;
+                    const initTemp =
+                      firstH?.from_temperature ||
+                      String(r.data?.temperature || "Cold");
+                    const isSelected = selectedRecord?.id === r.id;
+
+                    return (
+                      <tr
+                        key={r.id}
+                        className={isSelected ? "movement-row-selected" : ""}
+                        onClick={() => setSelectedId(r.id)}
+                      >
+                        <td>
+                          <div className="movement-lead-cell">
+                            <strong>{r.company}</strong>
+                            <small className="muted">
+                              {r.code} · {r.title} · {r.owner_name}
+                            </small>
+                          </div>
+                        </td>
+                        <td>
+                          <Badge
+                            tone={
+                              r.outcome === "open"
+                                ? "success"
+                                : r.outcome === "won"
+                                  ? "info"
+                                  : "danger"
+                            }
+                          >
+                            {r.outcome === "open" ? "Active" : r.outcome}
+                          </Badge>
+                        </td>
+                        {weeks.map((wk) => {
+                          if (entryWeek !== "—" && wk < entryWeek) {
+                            return (
+                              <td key={wk} className="movement-cell empty">
+                                —
+                              </td>
+                            );
+                          }
+                          if (closedWeek && closedWeek !== "—" && wk > closedWeek) {
+                            return (
+                              <td key={wk} className="movement-cell stopped">
+                                ·
+                              </td>
+                            );
+                          }
+                          const upToWeek = hist.filter(
+                            (h) => isoWeek(toMakassarDate(h.occurred_at)) <= wk,
+                          );
+                          const inWeek = hist.filter(
+                            (h) => isoWeek(toMakassarDate(h.occurred_at)) === wk,
+                          );
+                          const last = upToWeek[upToWeek.length - 1];
+                          const stage = last ? last.to_stage : initStage;
+                          const temp = last
+                            ? last.to_temperature || "Cold"
+                            : initTemp;
+                          const outcomeAtWeek = last
+                            ? last.to_outcome
+                            : closedWeek === wk
+                              ? r.outcome
+                              : "open";
+                          const tone =
+                            outcomeAtWeek === "won"
+                              ? "won"
+                              : ["lost", "rejected", "transferred"].includes(
+                                    outcomeAtWeek,
+                                  )
+                                ? "closed"
+                                : temp === "Hot"
+                                  ? "hot"
+                                  : temp === "Warm"
+                                    ? "warm"
+                                    : "cold";
+                          return (
+                            <td key={wk} className="movement-cell">
+                              <span
+                                className={`movement-pill tone-${tone}`}
+                                data-tooltip={
+                                  inWeek.length > 0
+                                    ? `${inWeek.length} update(s) in ${wk}`
+                                    : `${stage} · ${temp}`
+                                }
+                              >
+                                {outcomeAtWeek !== "open"
+                                  ? `${stage} (${outcomeAtWeek})`
+                                  : `${stage} · ${temp}`}
+                                {inWeek.length > 1 && (
+                                  <em className="movement-count">
+                                    ×{inWeek.length}
+                                  </em>
+                                )}
+                              </span>
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          {selectedRecord && (
+            <section className="panel" style={{ marginTop: 18 }}>
+              <div className="section-heading" style={{ gap: 12, flexWrap: "wrap" }}>
+                <div>
+                  <span className="section-kicker">EXACT DATE TIMELINE</span>
+                  <h2>
+                    {selectedRecord.company} · {selectedRecord.title}
+                  </h2>
+                  <small className="muted">
+                    {selectedRecord.code} · Current: {selectedRecord.status} (
+                    {String(selectedRecord.data?.temperature || "Cold")}) ·{" "}
+                    {selectedRecord.outcome === "open"
+                      ? "Active"
+                      : `Closed (${selectedRecord.outcome})`}
+                  </small>
+                </div>
+                <div className="inline-actions" style={{ gap: 8, flexWrap: "wrap" }}>
+                  <Select
+                    aria-label="Select lead for exact history"
+                    value={selectedRecord.id}
+                    onChange={(e) => setSelectedId(e.target.value)}
+                  >
+                    {items.map((r) => (
+                      <option key={r.id} value={r.id}>
+                        {r.code} · {r.company} ({r.status})
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    onClick={() => onOpen(selectedRecord)}
+                  >
+                    Open Detail <ArrowUpRight size={14} />
+                  </Button>
+                </div>
+              </div>
+
+              <div className="movement-timeline">
+                <div className="movement-timeline-item">
+                  <span className="movement-dot" />
+                  <div>
+                    <div className="movement-timeline-head">
+                      <strong>Entered Potential</strong>
+                      <span className="muted small">
+                        {date(
+                          selectedRecord.entered_at || selectedRecord.created_at,
+                          true,
+                        )}{" "}
+                        ·{" "}
+                        {isoWeek(
+                          toMakassarDate(
+                            selectedRecord.entered_at ||
+                              selectedRecord.created_at,
+                          ),
+                        )}
+                      </span>
+                    </div>
+                    <small className="muted">
+                      Owner: {selectedRecord.owner_name}
+                    </small>
+                  </div>
+                </div>
+                {selectedHistory.length === 0 ? (
+                  <p className="muted small" style={{ margin: "8px 0 0 20px" }}>
+                    No stage or intensity changes recorded yet.
+                  </p>
+                ) : (
+                  selectedHistory.map((h) => {
+                    const dur = formatElapsed(h.elapsed_seconds);
+                    return (
+                      <div className="movement-timeline-item" key={h.id}>
+                        <span className="movement-dot active" />
+                        <div>
+                          <div className="movement-timeline-head">
+                            <strong>
+                              {h.from_stage || "Initial"} (
+                              {h.from_temperature || "—"}) → {h.to_stage} (
+                              {h.to_temperature || "—"})
+                            </strong>
+                            <span className="muted small">
+                              {date(h.occurred_at, true)} ·{" "}
+                              {isoWeek(toMakassarDate(h.occurred_at))}
+                              {dur ? ` · ${dur} in previous stage` : ""}
+                            </span>
+                          </div>
+                          <small className="muted">
+                            By {h.actor_name || "System"}
+                            {h.to_outcome && h.to_outcome !== "open"
+                              ? ` · Outcome: ${h.to_outcome}`
+                              : ""}
+                            {h.reason ? ` · "${h.reason}"` : ""}
+                          </small>
+                        </div>
+                      </div>
+                    );
+                  })
+                )}
+              </div>
+            </section>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
 export function PipelinePage() {
   const [params, setParams] = useSearchParams(),
     [search, setSearch] = useState(params.get("q") || ""),
     term = useDebounce(search);
+  const viewMode = params.get("view") === "movement" ? "movement" : "board";
   const effective = new URLSearchParams(params);
   if (term) effective.set("q", term);
   else effective.delete("q");
   effective.delete("page");
   effective.delete("record");
+  effective.delete("view");
   return (
     <div className="page">
       <div className="page-heading">
@@ -611,10 +969,38 @@ export function PipelinePage() {
           <span className="eyebrow">PIPELINE</span>
           <h1>Leads Tracking</h1>
         </div>
-        <Link className="button secondary" to="/potential">
-          <LayoutList size={16} />
-          Potential Table
-        </Link>
+        <div className="inline-actions" style={{ gap: 8, flexWrap: "wrap" }}>
+          <div className="view-toggle" role="group" aria-label="Tracking view">
+            <button
+              type="button"
+              className={viewMode === "board" ? "active" : ""}
+              onClick={() =>
+                setParams((p) => {
+                  p.delete("view");
+                  return p;
+                })
+              }
+            >
+              <Kanban size={15} /> Board
+            </button>
+            <button
+              type="button"
+              className={viewMode === "movement" ? "active" : ""}
+              onClick={() =>
+                setParams((p) => {
+                  p.set("view", "movement");
+                  return p;
+                })
+              }
+            >
+              <Activity size={15} /> Stage & Intensity Movement
+            </button>
+          </div>
+          <Link className="button secondary" to="/potential">
+            <LayoutList size={16} />
+            Potential Table
+          </Link>
+        </div>
       </div>
       <div className="pipeline-toolbar">
         <div className="search-field">
@@ -648,15 +1034,27 @@ export function PipelinePage() {
           })
         }
       />
-      <PipelineBoard
-        filters={effective}
-        onOpen={(r) =>
-          setParams((p) => {
-            p.set("record", r.id);
-            return p;
-          })
-        }
-      />
+      {viewMode === "movement" ? (
+        <MovementView
+          filters={effective}
+          onOpen={(r) =>
+            setParams((p) => {
+              p.set("record", r.id);
+              return p;
+            })
+          }
+        />
+      ) : (
+        <PipelineBoard
+          filters={effective}
+          onOpen={(r) =>
+            setParams((p) => {
+              p.set("record", r.id);
+              return p;
+            })
+          }
+        />
+      )}
     </div>
   );
 }
