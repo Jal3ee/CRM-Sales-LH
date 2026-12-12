@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { api, post, upload, date } from "./api";
+import { api, post, upload, date, today } from "./api";
 import { Input, Select } from "./controls";
 import {
   Button,
@@ -1509,7 +1509,7 @@ function ProposalForm({
 }) {
   const [kind, setKind] = useState(current?.kind || "Proposal"),
     [requestedOn, setDate] = useState(
-      current?.requested_on?.slice(0, 10) || "",
+      current?.requested_on?.slice(0, 10) || today(),
     ),
     [notes, setNotes] = useState(current?.notes || ""),
     [busy, setBusy] = useState(false),

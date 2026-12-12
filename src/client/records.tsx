@@ -1355,6 +1355,22 @@ export function RecordForm({
                                   phone: source.data.phone || "",
                                 },
                           );
+                        if (f.type === "potential" && source)
+                          setValues((old) => ({
+                            ...old,
+                            opportunityId: v,
+                            company: source.company || old.company || "",
+                            title: old.title || source.title || "",
+                            nextAction:
+                              old.nextAction ||
+                              String(source.data?.nextAction || ""),
+                            dueOn:
+                              old.dueOn ||
+                              (source.due_on
+                                ? String(source.due_on).slice(0, 10)
+                                : ""),
+                            ownerId: old.ownerId || source.owner_id || "",
+                          }));
                         if (f.type === "deal" && source)
                           setValues((old) => ({
                             ...old,
@@ -1364,6 +1380,11 @@ export function RecordForm({
                             amount:
                               old.amount ||
                               (source.amount ? String(source.amount) : ""),
+                            plantingDate:
+                              old.plantingDate ||
+                              (source.data?.plantingOn
+                                ? String(source.data.plantingOn).slice(0, 10)
+                                : ""),
                           }));
                       }}
                     />
@@ -3537,10 +3558,24 @@ export function RecordDrawer({
       ? {
           title: r.title,
           company: r.company,
-          ...(creating === "tracking" || creating === "documents"
-            ? { opportunityId: r.id }
+          ...(creating === "tracking"
+            ? {
+                opportunityId: r.id,
+                nextAction: String(r.data?.nextAction || ""),
+                dueOn: r.due_on ? String(r.due_on).slice(0, 10) : "",
+                ownerId: r.owner_id || "",
+              }
             : {}),
-          ...(creating === "receivables" ? { dealId: r.id } : {}),
+          ...(creating === "documents" ? { opportunityId: r.id } : {}),
+          ...(creating === "receivables"
+            ? {
+                dealId: r.id,
+                ...(r.amount ? { amount: String(r.amount) } : {}),
+                ...(r.data?.plantingOn
+                  ? { plantingDate: String(r.data.plantingOn).slice(0, 10) }
+                  : {}),
+              }
+            : {}),
           ...(["ideation", "bd", "documents"].includes(creating || "")
             ? { leadId: r.type === "leads" ? r.id : r.lead_id }
             : {}),
