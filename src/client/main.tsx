@@ -50,6 +50,9 @@ import { ModulePage, GlobalRecordDrawer, useCatalog } from "./records";
 
 import { Stat } from "./stat";
 import { PipelinePage } from "./pipeline";
+const AnalyticsPage = React.lazy(() =>
+  import("./analytics").then((m) => ({ default: m.AnalyticsPage })),
+);
 const ReportsPage = React.lazy(() =>
   import("./reports").then((m) => ({ default: m.ReportsPage })),
 );
@@ -316,6 +319,7 @@ function Shell() {
         (
           {
             "/": "Dashboard",
+            "/analytics": "Analytics",
             "/reports": "Reports",
             "/profile/security": "Account Security",
           } as Record<string, string>
@@ -475,6 +479,14 @@ function Shell() {
           )}
           <div className="nav-group">
             <span className="nav-group-label">INSIGHTS</span>
+            <NavLink
+              to="/analytics"
+              className="nav-link"
+              data-nav-label="Analytics"
+            >
+              <Icons.BarChart3 size={18} />
+              <span>Analytics</span>
+            </NavLink>
             <NavLink
               to="/reports"
               className="nav-link"
@@ -1161,6 +1173,7 @@ function App() {
                           }
                         />
                       ))}
+                      <Route path="analytics" element={<AnalyticsPage />} />
                       <Route path="reports" element={<ReportsPage />} />
                       <Route
                         path="profile/security"
