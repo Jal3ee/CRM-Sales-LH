@@ -46,20 +46,50 @@ DECLARE
   ids uuid[];
   deleted_count integer := 0;
 BEGIN
-  SELECT array_agg(id) INTO ids FROM crm_lh.records WHERE data->>'isDummy'='true';
-  IF ids IS NULL OR array_length(ids, 1) IS NULL THEN
+  WITH RECURSIVE linked AS (
+    SELECT id FROM crm_lh.records WHERE data->>'isDummy'='true'
+    UNION
+    SELECT r.id
+    FROM crm_lh.records r
+    JOIN linked l ON r.lead_id = l.id OR r.opportunity_id = l.id OR r.deal_id = l.id
+  )
+  SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO ids FROM linked;
+
+  IF array_length(ids, 1) IS NULL THEN
     RETURN 0;
   END IF;
-  DELETE FROM crm_lh.notifications WHERE record_id = ANY(ids);
+
+  ALTER TABLE crm_lh.stage_history DISABLE TRIGGER stage_history_append_only;
+  ALTER TABLE crm_lh.deal_amendments DISABLE TRIGGER deal_amendments_append_only;
+  ALTER TABLE crm_lh.handover_history DISABLE TRIGGER handover_append_only;
+
+  UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(ids);
   DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(ids);
   DELETE FROM crm_lh.invoices WHERE record_id = ANY(ids);
-  DELETE FROM crm_lh.record_events WHERE record_id = ANY(ids);
-  ALTER TABLE crm_lh.stage_history DISABLE TRIGGER stage_history_append_only;
+  DELETE FROM crm_lh.deal_amendments WHERE deal_id = ANY(ids);
+  DELETE FROM crm_lh.meetings WHERE record_id = ANY(ids);
+  DELETE FROM crm_lh.proposals WHERE record_id = ANY(ids);
+  DELETE FROM crm_lh.handover_history WHERE record_id = ANY(ids);
   DELETE FROM crm_lh.stage_history WHERE record_id = ANY(ids);
-  ALTER TABLE crm_lh.stage_history ENABLE TRIGGER stage_history_append_only;
-  UPDATE crm_lh.records SET lead_id=NULL, opportunity_id=NULL, deal_id=NULL WHERE id = ANY(ids);
+  DELETE FROM crm_lh.record_events WHERE record_id = ANY(ids);
+  DELETE FROM crm_lh.import_keys WHERE record_id = ANY(ids);
+
+  UPDATE crm_lh.files SET record_id = NULL WHERE record_id = ANY(ids);
+  DELETE FROM crm_lh.notifications WHERE record_id = ANY(ids);
+  UPDATE crm_lh.import_rows SET record_id = NULL WHERE record_id = ANY(ids);
+
+  ALTER TABLE crm_lh.records DISABLE TRIGGER USER;
+  UPDATE crm_lh.records SET lead_id = NULL WHERE lead_id = ANY(ids);
+  UPDATE crm_lh.records SET opportunity_id = NULL WHERE opportunity_id = ANY(ids);
+  UPDATE crm_lh.records SET deal_id = NULL WHERE deal_id = ANY(ids);
   DELETE FROM crm_lh.records WHERE id = ANY(ids);
   GET DIAGNOSTICS deleted_count = ROW_COUNT;
+  ALTER TABLE crm_lh.records ENABLE TRIGGER USER;
+
+  ALTER TABLE crm_lh.stage_history ENABLE TRIGGER stage_history_append_only;
+  ALTER TABLE crm_lh.deal_amendments ENABLE TRIGGER deal_amendments_append_only;
+  ALTER TABLE crm_lh.handover_history ENABLE TRIGGER handover_append_only;
+
   RETURN deleted_count;
 END $$;
 
