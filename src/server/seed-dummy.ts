@@ -176,9 +176,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
     );
   };
 
-  await db.query("ALTER TABLE crm_lh.records DISABLE TRIGGER entry_metadata");
-  await db.query("ALTER TABLE crm_lh.records DISABLE TRIGGER capture_stage_history");
-  try {
+  await db.query("SELECT set_config('crm.seed_mode', 'on', true)");
   // --- 1. ALL LEADS (6 records across 4 weeks) ---
   const ld1 = await insertRec({
     code: "LD-D01",
@@ -901,51 +899,9 @@ export async function seedDummyDataset(db: DB, actorId: string) {
   );
 
   return { alreadySeeded: false, created: 20 };
-  } finally {
-    await db.query("ALTER TABLE crm_lh.records ENABLE TRIGGER entry_metadata");
-    await db.query("ALTER TABLE crm_lh.records ENABLE TRIGGER capture_stage_history");
-  }
 }
 
 export async function clearDummyDataset(db: DB) {
-  const idsRes = await db.query(
-    "SELECT id FROM crm_lh.records WHERE data->>'isDummy'='true'",
-  );
-  const ids: string[] = idsRes.rows.map((r) => r.id);
-  if (ids.length === 0) return { deleted: 0 };
-
-  await db.query(
-    "DELETE FROM crm_lh.notifications WHERE record_id = ANY($1::uuid[])",
-    [ids],
-  );
-  await db.query(
-    "DELETE FROM crm_lh.allocations WHERE invoice_id = ANY($1::uuid[])",
-    [ids],
-  );
-  await db.query(
-    "DELETE FROM crm_lh.invoices WHERE record_id = ANY($1::uuid[])",
-    [ids],
-  );
-  await db.query(
-    "DELETE FROM crm_lh.record_events WHERE record_id = ANY($1::uuid[])",
-    [ids],
-  );
-  // stage_history is append-only via trigger, so clear dependents safely where allowed or disable trigger inside tx
-  await db.query("ALTER TABLE crm_lh.stage_history DISABLE TRIGGER stage_history_append_only");
-  await db.query(
-    "DELETE FROM crm_lh.stage_history WHERE record_id = ANY($1::uuid[])",
-    [ids],
-  );
-  await db.query("ALTER TABLE crm_lh.stage_history ENABLE TRIGGER stage_history_append_only");
-
-  // Break self-references before deleting records
-  await db.query(
-    "UPDATE crm_lh.records SET lead_id=NULL, opportunity_id=NULL, deal_id=NULL WHERE id = ANY($1::uuid[])",
-    [ids],
-  );
-  const del = await db.query(
-    "DELETE FROM crm_lh.records WHERE id = ANY($1::uuid[])",
-    [ids],
-  );
-  return { deleted: del.rowCount || 0 };
+  const res = await db.query("SELECT crm_lh.clear_dummy_records() AS deleted");
+  return { deleted: Number(res.rows[0]?.deleted || 0) };
 }
