@@ -50,10 +50,34 @@ import { ImportButton } from "./imports";
 import { BackupsPanel } from "./backups";
 
 export function AdminOverview() {
+  const { user } = useAuth();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [seedBusy, setSeedBusy] = useState(false);
   const q = useQuery({
     queryKey: ["admin", "overview"],
     queryFn: () => api("/api/v1/admin/overview"),
   });
+  async function handleSeed(clear = false) {
+    setSeedBusy(true);
+    try {
+      const res = await api("/api/v1/admin/seed-dummy", {
+        method: clear ? "DELETE" : "POST",
+      });
+      if (clear) {
+        toast(`Cleared ${res.deleted || 0} dummy records.`);
+      } else if (res.alreadySeeded) {
+        toast("Dummy data is already loaded.");
+      } else {
+        toast(`Loaded ${res.created || 0} dummy records across 4 weeks.`);
+      }
+      await qc.invalidateQueries();
+    } catch (e) {
+      toast((e as Error).message, true);
+    } finally {
+      setSeedBusy(false);
+    }
+  }
   return (
     <div className="page">
       <div className="page-heading">
@@ -132,6 +156,38 @@ export function AdminOverview() {
               </Link>
             ))}
           </div>
+          {user && ["Lead", "Manager"].includes(user.role) && (
+            <section className="panel" style={{ marginTop: 18 }}>
+              <div className="section-heading">
+                <div>
+                  <span className="section-kicker">TESTING & VISUALS</span>
+                  <h2>Dummy Data (4 Weeks)</h2>
+                  <small className="muted">
+                    Populate Outbound, All Leads, Potential (Stagnant, Rotten, SLA
+                    overdue, incomplete, split-week, Deal/Lost/Rejected/Moved),
+                    Deals, Receivables, Documents, and Notifications.
+                  </small>
+                </div>
+                <div className="inline-actions" style={{ gap: 8 }}>
+                  <Button
+                    type="button"
+                    busy={seedBusy}
+                    onClick={() => handleSeed(false)}
+                  >
+                    Load Dummy Data
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    busy={seedBusy}
+                    onClick={() => handleSeed(true)}
+                  >
+                    Clear Dummy Data
+                  </Button>
+                </div>
+              </div>
+            </section>
+          )}
         </>
       )}
     </div>

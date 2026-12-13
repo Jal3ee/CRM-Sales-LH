@@ -11,6 +11,7 @@ import { effectiveSettings, setting } from "./settings";
 import { randomToken, hashToken } from "./security";
 import { env } from "./env";
 import { runDailyBackup } from "./backups";
+import { seedDummyDataset, clearDummyDataset } from "./seed-dummy";
 export const adminRoutes = new Hono<AppEnv>();
 adminRoutes.use("*", requireAdmin);
 adminRoutes.get("/backups", async (c) =>
@@ -448,4 +449,18 @@ adminRoutes.get("/usage", async (c) => {
     users: summary.rows,
     history: history.rows,
   });
+});
+adminRoutes.post("/seed-dummy", async (c) => {
+  requireRecent(c);
+  if (!["Lead", "Manager"].includes(c.get("user").role))
+    throw new AppError(403, "ADMIN_ONLY", "Only Lead or Manager can seed dummy data.");
+  const res = await tx((db) => seedDummyDataset(db, c.get("user").id));
+  return c.json(res);
+});
+adminRoutes.delete("/seed-dummy", async (c) => {
+  requireRecent(c);
+  if (!["Lead", "Manager"].includes(c.get("user").role))
+    throw new AppError(403, "ADMIN_ONLY", "Only Lead or Manager can clear dummy data.");
+  const res = await tx((db) => clearDummyDataset(db));
+  return c.json(res);
 });

@@ -25,6 +25,7 @@
     "backup:drill": "tsx tools/backup.ts drill",
     "backup:schedule": "powershell -NoProfile -ExecutionPolicy Bypass -File tools/schedule_backup.ps1",
     "user:invite": "tsx tools/invite.ts",
+    "seed:dummy": "tsx tools/seed-dummy.ts",
     "test": "tsx --test tests/*.test.ts",
     "test:integration": "tsx --test tests/integration/*.test.ts",
     "test:e2e": "playwright test",
