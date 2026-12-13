@@ -69,7 +69,7 @@ BEGIN
 
   PERFORM set_config('crm.seed_mode', 'on', true);
 
-  UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(ids);
+  DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(ids) AND reversal_of IS NOT NULL;
   DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(ids);
 
   DELETE FROM crm_lh.invoices WHERE record_id = ANY(ids);
@@ -85,14 +85,15 @@ BEGIN
   DELETE FROM crm_lh.notifications WHERE record_id = ANY(ids);
   UPDATE crm_lh.import_rows SET record_id = NULL WHERE record_id = ANY(ids);
 
-  UPDATE crm_lh.records SET lead_id = NULL WHERE lead_id = ANY(ids);
-  UPDATE crm_lh.records SET opportunity_id = NULL WHERE opportunity_id = ANY(ids);
-  UPDATE crm_lh.records SET deal_id = NULL WHERE deal_id = ANY(ids);
-  DELETE FROM crm_lh.records WHERE id = ANY(ids);
+  DELETE FROM crm_lh.records WHERE id = ANY(ids) AND type = 'deals';
   GET DIAGNOSTICS deleted_count = ROW_COUNT;
+  DELETE FROM crm_lh.records WHERE id = ANY(ids) AND type = 'potential';
+  IF FOUND THEN deleted_count := deleted_count + 1; END IF;
+  DELETE FROM crm_lh.records WHERE id = ANY(ids) AND type = 'leads';
+  IF FOUND THEN deleted_count := deleted_count + 1; END IF;
+  DELETE FROM crm_lh.records WHERE id = ANY(ids);
 
-  RETURN deleted_count;
+  RETURN array_length(ids, 1);
 END $$;
 
 GRANT EXECUTE ON FUNCTION crm_lh.clear_dummy_records() TO crm_sales_lh_app;
-SELECT crm_lh.clear_dummy_records();
