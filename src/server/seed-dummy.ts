@@ -25,12 +25,7 @@ function isoWeekParts(isoTs: string) {
 }
 
 export async function seedDummyDataset(db: DB, actorId: string) {
-  const existing = await db.query(
-    "SELECT count(*)::int AS n FROM crm_lh.records WHERE data->>'isDummy'='true'",
-  );
-  if ((existing.rows[0]?.n || 0) > 0) {
-    return { alreadySeeded: true, created: 0 };
-  }
+  await clearDummyDataset(db);
 
   const users = (
     await db.query(
@@ -181,6 +176,9 @@ export async function seedDummyDataset(db: DB, actorId: string) {
     );
   };
 
+  await db.query("ALTER TABLE crm_lh.records DISABLE TRIGGER entry_metadata");
+  await db.query("ALTER TABLE crm_lh.records DISABLE TRIGGER capture_stage_history");
+  try {
   // --- 1. ALL LEADS (6 records across 4 weeks) ---
   const ld1 = await insertRec({
     code: "LD-D01",
@@ -474,6 +472,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       notes: "4-week active progression example (healthy).",
     },
   });
+  await addStageHistory(opp1, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(24), null, "Entered Potential", ownerA);
   await addStageHistory(opp1, "Pre-Meeting", "Initial Meeting", "Cold", "Warm", "open", "open", daysAgoIso(17), 7 * 86400, "Initial discovery completed", ownerA);
   await addStageHistory(opp1, "Initial Meeting", "Proposal Sent", "Warm", "Warm", "open", "open", daysAgoIso(10), 7 * 86400, "Proposal sent after BANT review", ownerA);
   await addStageHistory(opp1, "Proposal Sent", "Negotiation", "Warm", "Hot", "open", "open", daysAgoIso(2), 8 * 86400, "Client approved scope, negotiating contract", ownerA);
@@ -514,6 +513,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       notes: "Tests Stagnant >= 7d + Overdue SLA.",
     },
   });
+  await addStageHistory(opp2, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(18), null, "Entered Potential", ownerB);
   await addStageHistory(opp2, "Pre-Meeting", "Initial Meeting", "Cold", "Warm", "open", "open", daysAgoIso(9), 9 * 86400, "Initial meeting completed", ownerB);
   await addEvent(opp2, "activity", "Sent coastal site options via WhatsApp", daysAgoIso(5), ownerB);
 
@@ -547,6 +547,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       notes: "Tests Rotten >= 14d, Stagnant >= 7d, Overdue SLA, and Incomplete checklist.",
     },
   });
+  await addStageHistory(opp3, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(18), null, "Entered Potential", ownerA);
 
   // OPP-D04: Multi-transition in same week (Split Heatmap Box in W-1!)
   const opp4 = await insertRec({
@@ -582,6 +583,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       notes: "Tests split heatmap box (multiple transitions in same week).",
     },
   });
+  await addStageHistory(opp4, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(11), null, "Entered Potential", ownerA);
   await addStageHistory(opp4, "Pre-Meeting", "Initial Meeting", "Cold", "Warm", "open", "open", daysAgoIso(9), 2 * 86400, "Fast-tracked initial call", ownerA);
   await addStageHistory(opp4, "Initial Meeting", "Proposal Sent", "Warm", "Hot", "open", "open", daysAgoIso(7), 2 * 86400, "Delivered proposal same week", ownerA);
   await addEvent(opp4, "activity", "Proposal walkthrough completed", daysAgoIso(1), ownerA);
@@ -621,6 +623,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       },
     },
   });
+  await addStageHistory(opp5, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(25), null, "Entered Potential", ownerA);
   await addStageHistory(opp5, "Pre-Meeting", "Proposal Sent", "Cold", "Warm", "open", "open", daysAgoIso(18), 7 * 86400, "Proposal delivered", ownerA);
   await addStageHistory(opp5, "Proposal Sent", "CS/MoU", "Warm", "Hot", "open", "open", daysAgoIso(11), 7 * 86400, "Contract review", ownerA);
   await addStageHistory(opp5, "CS/MoU", "Deal", "Hot", "Hot", "open", "won", daysAgoIso(7), 4 * 86400, "MoU signed", ownerA);
@@ -761,6 +764,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       },
     },
   });
+  await addStageHistory(opp6, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(23), null, "Entered Potential", ownerB);
   await addStageHistory(opp6, "Pre-Meeting", "Proposal Sent", "Cold", "Warm", "open", "open", daysAgoIso(17), 6 * 86400, "Sent proposal", ownerB);
   await addStageHistory(opp6, "Proposal Sent", "Lost Deal", "Warm", "Warm", "open", "lost", daysAgoIso(14), 3 * 86400, "Client budget reallocated to 2027.", ownerB);
 
@@ -793,6 +797,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       },
     },
   });
+  await addStageHistory(opp7, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(8), null, "Entered Potential", ownerB);
   await addStageHistory(opp7, "Pre-Meeting", "Rejected", "Cold", "Cold", "open", "rejected", daysAgoIso(1), 7 * 86400, "Below minimum project scope.", ownerB);
 
   // OPP-D08: Closed MOVED TO OTHER DIV (transferred) in W-1
@@ -824,6 +829,7 @@ export async function seedDummyDataset(db: DB, actorId: string) {
       },
     },
   });
+  await addStageHistory(opp8, null, "Pre-Meeting", null, "Cold", null, "open", daysAgoIso(15), null, "Entered Potential", ownerA);
   await addStageHistory(opp8, "Pre-Meeting", "Initial Meeting", "Cold", "Cold", "open", "transferred", daysAgoIso(8), 7 * 86400, "Handled by Carbon Consulting division.", ownerA);
 
   // --- 4. DOCUMENT REQUESTS (On-SLA & Overdue Merah) ---
@@ -895,6 +901,10 @@ export async function seedDummyDataset(db: DB, actorId: string) {
   );
 
   return { alreadySeeded: false, created: 20 };
+  } finally {
+    await db.query("ALTER TABLE crm_lh.records ENABLE TRIGGER entry_metadata");
+    await db.query("ALTER TABLE crm_lh.records ENABLE TRIGGER capture_stage_history");
+  }
 }
 
 export async function clearDummyDataset(db: DB) {
