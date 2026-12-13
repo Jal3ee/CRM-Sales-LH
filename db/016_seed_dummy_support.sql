@@ -52,7 +52,6 @@ SET search_path = crm_lh, pg_temp
 AS $$
 DECLARE
   ids uuid[];
-  inv_ids uuid[];
   deleted_count integer := 0;
 BEGIN
   WITH RECURSIVE linked AS (
@@ -70,13 +69,8 @@ BEGIN
 
   PERFORM set_config('crm.seed_mode', 'on', true);
 
-  SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO inv_ids
-  FROM crm_lh.invoices WHERE record_id = ANY(ids);
-
-  IF array_length(inv_ids, 1) IS NOT NULL THEN
-    UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(inv_ids);
-    DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(inv_ids);
-  END IF;
+  UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(ids);
+  DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(ids);
 
   DELETE FROM crm_lh.invoices WHERE record_id = ANY(ids);
   DELETE FROM crm_lh.deal_amendments WHERE deal_id = ANY(ids);
