@@ -801,7 +801,8 @@ function FourWeekSankey({
     for (const n of nodes) {
       n.x = colXs[col];
       n.y = yCursor;
-      n.h = Math.max(18, (n.leadIds.length / totalCount) * avail);
+      const proportional = (n.leadIds.length / totalCount) * avail;
+      n.h = Math.max(22, Math.min(nodes.length <= 2 ? 64 : avail, proportional));
       yCursor += n.h + 10;
     }
   }
@@ -1204,7 +1205,8 @@ function MovementView({
               description={`Current: ${timelineRecord.status} (${String(timelineRecord.data?.temperature || "Cold")}) · ${timelineRecord.outcome === "open" ? "Active" : `Closed (${timelineRecord.outcome})`}`}
               onClose={() => setTimelineRecord(null)}
             >
-              <div className="movement-timeline">
+              <div className="movement-modal-body">
+                <div className="movement-timeline">
                 <div className="movement-timeline-item">
                   <span className="movement-dot" />
                   <div>
@@ -1264,8 +1266,9 @@ function MovementView({
                     );
                   })
                 )}
+                </div>
               </div>
-              <div className="dialog-footer" style={{ marginTop: 18 }}>
+              <div className="dialog-footer">
                 <Button
                   type="button"
                   variant="secondary"
