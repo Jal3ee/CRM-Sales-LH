@@ -37,6 +37,14 @@ BEGIN
  RETURN NEW;
 END $$;
 
+CREATE OR REPLACE FUNCTION crm_lh.block_log_mutation() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF current_setting('crm.seed_mode', true) = 'on' AND TG_TABLE_NAME IN ('stage_history', 'deal_amendments', 'handover_history') THEN
+    RETURN OLD;
+  END IF;
+  RAISE EXCEPTION 'Action logs are append-only';
+END $$;
+
 CREATE OR REPLACE FUNCTION crm_lh.clear_dummy_records() RETURNS integer
 LANGUAGE plpgsql
 SECURITY DEFINER
@@ -44,6 +52,7 @@ SET search_path = crm_lh, pg_temp
 AS $$
 DECLARE
   ids uuid[];
+  inv_ids uuid[];
   deleted_count integer := 0;
 BEGIN
   WITH RECURSIVE linked AS (
@@ -59,12 +68,16 @@ BEGIN
     RETURN 0;
   END IF;
 
-  ALTER TABLE crm_lh.stage_history DISABLE TRIGGER stage_history_append_only;
-  ALTER TABLE crm_lh.deal_amendments DISABLE TRIGGER deal_amendments_append_only;
-  ALTER TABLE crm_lh.handover_history DISABLE TRIGGER handover_append_only;
+  PERFORM set_config('crm.seed_mode', 'on', true);
 
-  UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(ids);
-  DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(ids);
+  SELECT coalesce(array_agg(id), ARRAY[]::uuid[]) INTO inv_ids
+  FROM crm_lh.invoices WHERE record_id = ANY(ids);
+
+  IF array_length(inv_ids, 1) IS NOT NULL THEN
+    UPDATE crm_lh.allocations SET reversal_of = NULL WHERE invoice_id = ANY(inv_ids);
+    DELETE FROM crm_lh.allocations WHERE invoice_id = ANY(inv_ids);
+  END IF;
+
   DELETE FROM crm_lh.invoices WHERE record_id = ANY(ids);
   DELETE FROM crm_lh.deal_amendments WHERE deal_id = ANY(ids);
   DELETE FROM crm_lh.meetings WHERE record_id = ANY(ids);
@@ -78,17 +91,11 @@ BEGIN
   DELETE FROM crm_lh.notifications WHERE record_id = ANY(ids);
   UPDATE crm_lh.import_rows SET record_id = NULL WHERE record_id = ANY(ids);
 
-  ALTER TABLE crm_lh.records DISABLE TRIGGER USER;
   UPDATE crm_lh.records SET lead_id = NULL WHERE lead_id = ANY(ids);
   UPDATE crm_lh.records SET opportunity_id = NULL WHERE opportunity_id = ANY(ids);
   UPDATE crm_lh.records SET deal_id = NULL WHERE deal_id = ANY(ids);
   DELETE FROM crm_lh.records WHERE id = ANY(ids);
   GET DIAGNOSTICS deleted_count = ROW_COUNT;
-  ALTER TABLE crm_lh.records ENABLE TRIGGER USER;
-
-  ALTER TABLE crm_lh.stage_history ENABLE TRIGGER stage_history_append_only;
-  ALTER TABLE crm_lh.deal_amendments ENABLE TRIGGER deal_amendments_append_only;
-  ALTER TABLE crm_lh.handover_history ENABLE TRIGGER handover_append_only;
 
   RETURN deleted_count;
 END $$;
