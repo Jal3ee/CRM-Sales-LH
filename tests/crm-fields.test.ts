@@ -214,7 +214,7 @@ test("receivables metrics compute kurang bayar, aging days, lag status, and paym
   assert.equal(overdue.agingActionQuality, "Ongoing Next Action");
 });
 
-test("weekly Potential Next Action starts at N+1, grows while active, and stops when closed", () => {
+test("weekly Potential Next Action requires 2 weeks ahead, allows up to 4 weeks (1 month), and stops when closed", () => {
   const initial = buildPotentialNextActionWeeks({
     enteredAt: "2026-12-09", // 2026-W50
     outcome: "open",
@@ -223,25 +223,35 @@ test("weekly Potential Next Action starts at N+1, grows while active, and stops 
   assert.equal(initial.entryWeek, "2026-W50");
   assert.equal(initial.startWeek, "2026-W51");
   assert.equal(initial.requiredWeek, "2026-W51");
+  assert.deepEqual(initial.requiredWeeks, ["2026-W51", "2026-W52"]);
+  assert.equal(initial.maxWeek, "2027-W01");
   assert.equal(initial.isActive, true);
   assert.deepEqual(
     initial.slots.map((s) => [s.week, s.stepLabel, s.isRequired]),
-    [["2026-W51", "N+1", true]],
+    [
+      ["2026-W51", "N+1", true],
+      ["2026-W52", "N+2", true],
+      ["2026-W53", "N+3", false],
+      ["2027-W01", "N+4", false],
+    ],
   );
 
   const twoWeeksLater = buildPotentialNextActionWeeks({
     enteredAt: "2026-12-09", // 2026-W50
     outcome: "open",
-    nowDate: "2026-12-23", // 2026-W52 -> next week is 2026-W53
+    nowDate: "2026-12-23", // 2026-W52 -> required: W53 & 2027-W01, max: 2027-W03
     existingWeekly: { "2026-W51": "Send proposal" },
   });
-  assert.equal(twoWeeksLater.requiredWeek, "2026-W53");
+  assert.deepEqual(twoWeeksLater.requiredWeeks, ["2026-W53", "2027-W01"]);
   assert.deepEqual(
     twoWeeksLater.slots.map((s) => [s.week, s.stepLabel, s.isRequired]),
     [
       ["2026-W51", "N+1", false],
       ["2026-W52", "N+2", false],
       ["2026-W53", "N+3", true],
+      ["2027-W01", "N+4", true],
+      ["2027-W02", "N+5", false],
+      ["2027-W03", "N+6", false],
     ],
   );
   assert.equal(twoWeeksLater.slots[0].value, "Send proposal");
@@ -256,6 +266,7 @@ test("weekly Potential Next Action starts at N+1, grows while active, and stops 
     });
     assert.equal(stopped.isActive, false);
     assert.equal(stopped.requiredWeek, null);
+    assert.deepEqual(stopped.requiredWeeks, []);
     assert.deepEqual(
       stopped.slots.map((s) => [s.week, s.isRequired]),
       [

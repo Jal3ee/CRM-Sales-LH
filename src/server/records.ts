@@ -290,22 +290,40 @@ function syncPotentialWeeklyNextAction(
     existingWeekly,
     fallbackNextAction: data.nextAction,
   });
-  if (plan.isActive && plan.requiredWeek) {
-    const reqVal = String(
-      existingWeekly[plan.requiredWeek] ??
-        (plan.slots.length === 1 ? data.nextAction : "") ??
-        "",
-    ).trim();
-    if (!reqVal) {
+  if (plan.isActive && plan.requiredWeeks.length > 0) {
+    const hasWeeklyEntries = Object.keys(existingWeekly).length > 0;
+    const missingWeeks: string[] = [];
+    for (const [idx, week] of plan.requiredWeeks.entries()) {
+      const reqVal = String(
+        existingWeekly[week] ??
+          (idx === 0 && !hasWeeklyEntries ? data.nextAction : "") ??
+          "",
+      ).trim();
+      if (!reqVal) {
+        missingWeeks.push(week);
+      } else {
+        existingWeekly[week] = reqVal;
+      }
+    }
+    if (missingWeeks.length > 0) {
       throw new AppError(
         422,
         "NEXT_ACTION_REQUIRED",
-        `Next Action for next week (${plan.requiredWeek}) is required.`,
+        `Next Action for the next 2 weeks (${missingWeeks.join(", ")}) is required.`,
       );
     }
-    existingWeekly[plan.requiredWeek] = reqVal;
-    data.nextActionWeekly = existingWeekly;
-    data.nextAction = reqVal;
+    const sanitizedWeekly: Record<string, string> = {};
+    for (const [k, v] of Object.entries(existingWeekly)) {
+      if (/^\d{4}-W\d{2}$/.test(k) && k <= plan.maxWeek) {
+        const trimmed = String(v ?? "").trim();
+        if (trimmed) sanitizedWeekly[k] = trimmed;
+      }
+    }
+    data.nextActionWeekly = sanitizedWeekly;
+    data.nextAction =
+      sanitizedWeekly[plan.requiredWeeks[0]] ||
+      sanitizedWeekly[plan.requiredWeeks[1]] ||
+      "";
   } else {
     const latest = [...plan.slots]
       .reverse()

@@ -732,13 +732,13 @@ export function RecordForm({
           return;
         }
       }
-      if (weeklyPlan?.isActive && weeklyPlan.requiredWeek) {
-        const reqSlot = weeklyPlan.slots.find(
-          (s) => s.week === weeklyPlan.requiredWeek,
+      if (weeklyPlan?.isActive && weeklyPlan.requiredWeeks.length > 0) {
+        const missingSlots = weeklyPlan.slots.filter(
+          (s) => s.isRequired && !String(s.value || "").trim(),
         );
-        if (!String(reqSlot?.value || "").trim()) {
+        if (missingSlots.length > 0) {
           setError({
-            message: `Next Action for next week (${weeklyPlan.requiredWeek}) is required.`,
+            message: `Next Action for the next 2 weeks (${missingSlots.map((s) => s.week).join(", ")}) is required.`,
           });
           setFormTab("pipeline");
           return;
@@ -1292,14 +1292,25 @@ export function RecordForm({
                           </strong>
                           <span className="muted">{slot.dateRange}</span>
                           {slot.isRequired && (
-                            <Badge tone="warning">Next Week · Required</Badge>
+                            <Badge tone="warning">
+                              {slot.isNextWeek
+                                ? "Next Week · Required"
+                                : "Week +2 · Required"}
+                            </Badge>
+                          )}
+                          {weeklyPlan.isActive && !slot.isRequired && (
+                            <Badge>Optional (Max 1 Month)</Badge>
                           )}
                           {!weeklyPlan.isActive && (
                             <Badge>Stopped ({record?.outcome})</Badge>
                           )}
                         </div>
                         <Input
-                          id={slot.isRequired ? `field-${f.key}` : undefined}
+                          id={
+                            slot.week === weeklyPlan.requiredWeek
+                              ? `field-${f.key}`
+                              : undefined
+                          }
                           required={slot.isRequired}
                           readOnly={!weeklyPlan.isActive}
                           type="text"
@@ -1307,7 +1318,7 @@ export function RecordForm({
                           placeholder={
                             slot.isRequired
                               ? `Required: action plan for ${slot.week}…`
-                              : `Action plan for ${slot.week}…`
+                              : `Optional (up to 1 month): action plan for ${slot.week}…`
                           }
                           onChange={(e) => {
                             const val = e.target.value;
@@ -4428,7 +4439,7 @@ export function RecordDrawer({
                             <div className="next-action">
                               <Clock size={19} />
                               <div style={{ flex: 1, minWidth: 0 }}>
-                                <strong>Next Action (Weekly N+1)</strong>
+                                <strong>Next Action (Weekly · 2W Required / 1M Max)</strong>
                                 <p>
                                   {String(
                                     r.data.nextAction || "No next action set.",

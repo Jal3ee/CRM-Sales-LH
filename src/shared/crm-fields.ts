@@ -161,6 +161,8 @@ export function buildPotentialNextActionWeeks(input: {
   entryWeek: string;
   startWeek: string;
   requiredWeek: string | null;
+  requiredWeeks: string[];
+  maxWeek: string;
   isActive: boolean;
   slots: PotentialWeeklyActionSlot[];
 } {
@@ -175,7 +177,10 @@ export function buildPotentialNextActionWeeks(input: {
     (!input.outcome || input.outcome === "open") &&
     !input.archivedAt &&
     !["Deal", "Lost Deal", "Rejected"].includes(String(input.status || ""));
-  const currentNextWeek = shiftIsoWeek(isoWeek(todayStr), 1);
+  const currentWeek = isoWeek(todayStr);
+  const reqWeek1 = shiftIsoWeek(currentWeek, 1);
+  const reqWeek2 = shiftIsoWeek(currentWeek, 2);
+  const maxFutureWeek = shiftIsoWeek(currentWeek, 4);
   const stopDate =
     input.closedAt ||
     input.lostAt ||
@@ -185,9 +190,9 @@ export function buildPotentialNextActionWeeks(input: {
     todayStr;
   const stopWeek = shiftIsoWeek(isoWeek(stopDate), 1);
   const rawEndWeek = isActive
-    ? startWeek > currentNextWeek
+    ? startWeek > maxFutureWeek
       ? startWeek
-      : currentNextWeek
+      : maxFutureWeek
     : startWeek > stopWeek
       ? startWeek
       : stopWeek;
@@ -204,10 +209,15 @@ export function buildPotentialNextActionWeeks(input: {
     cursor = shiftIsoWeek(cursor, 1);
   }
   for (const k of Object.keys(weekly)) {
-    if (/^\d{4}-W\d{2}$/.test(k)) keys.add(k);
+    if (/^\d{4}-W\d{2}$/.test(k) && (!isActive || k <= rawEndWeek)) {
+      keys.add(k);
+    }
   }
   const sorted = [...keys].sort();
-  const requiredWeek = isActive ? rawEndWeek : null;
+  const requiredWeeks = isActive
+    ? [reqWeek1, reqWeek2].filter((w) => keys.has(w))
+    : [];
+  const requiredWeek = requiredWeeks[0] || null;
   const startMon = isoWeekMonday(entryWeek)?.getTime() ?? 0;
   const slots: PotentialWeeklyActionSlot[] = sorted.map((week) => {
     const mon = isoWeekMonday(week)?.getTime() ?? startMon;
@@ -227,10 +237,18 @@ export function buildPotentialNextActionWeeks(input: {
       dateRange: formatIsoWeekRange(week),
       value,
       isNextWeek,
-      isRequired: isNextWeek,
+      isRequired: requiredWeeks.includes(week),
     };
   });
-  return { entryWeek, startWeek, requiredWeek, isActive, slots };
+  return {
+    entryWeek,
+    startWeek,
+    requiredWeek,
+    requiredWeeks,
+    maxWeek: rawEndWeek,
+    isActive,
+    slots,
+  };
 }
 export const SQL_QUALIFIED_STAGES = [
   "Proposal Sent",
@@ -340,8 +358,10 @@ export function potentialMandatoryChecklist(input: {
             existingWeekly: d.nextActionWeekly,
             fallbackNextAction: d.nextAction,
           });
-          if (plan.requiredWeek) {
-            return Boolean(String(d.nextActionWeekly[plan.requiredWeek] || "").trim());
+          if (plan.requiredWeeks.length > 0) {
+            return plan.requiredWeeks.every((w) =>
+              Boolean(String(d.nextActionWeekly?.[w] || "").trim()),
+            );
           }
         }
         return Boolean(String(d.nextAction || "").trim());
