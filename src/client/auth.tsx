@@ -20,6 +20,7 @@ import {
   ShieldCheck,
   Leaf,
   LockKeyhole,
+  Mail,
   Check,
   Copy,
 } from "lucide-react";
@@ -397,133 +398,201 @@ export function LoginPage({
     }
   }
   return (
-    <div className="login-minimal">
-      <div className="login-minimal-bg" aria-hidden="true" />
-      <header className="login-minimal-top">
-        <div className="login-brand-pill">
-          <span className="brand-symbol">
-            <Leaf size={18} strokeWidth={1.8} />
-          </span>
-          <div className="login-brand-text">
-            <strong>
-              CRM<span className="brand-dot">.</span>
-            </strong>
-            <small>COMPANY</small>
+    <div className="rt-login-shell">
+      <aside className="rt-login-aside">
+        <div className="rt-login-watermark" aria-hidden="true">
+          <RelaTreeMark variant="watermark" />
+        </div>
+        <div className="rt-login-brand">
+          <RelaTreeMark variant="white" />
+          <div className="rt-login-brand-copy">
+            <strong>RelaTree</strong>
+            <small>CRM PLATFORM BY LINDUNGIHUTAN</small>
           </div>
         </div>
-        <div className="login-status-pill">
-          <span className="dot" />
-          <span>Internal Workspace</span>
+        <div className="rt-login-hero">
+          <h1>
+            Hubungan Erat,
+            <br />
+            Dampak Hebat.
+          </h1>
+          <p>
+            Kelola relasi Mitra Hijau, pantau dampak penanaman, dan jalin
+            kolaborasi berkelanjutan dalam satu ruang kerja.
+          </p>
         </div>
-      </header>
+      </aside>
 
-      <main className="login-minimal-center">
-        <section className="login-card" aria-label="Sign in">
-          <div className="login-card-head">
-            <div className="login-portal-tabs" role="navigation" aria-label="Portal">
-              <Link
-                to="/login"
-                className={!admin && !intern ? "is-active" : undefined}
-              >
-                Workspace
-              </Link>
-              <Link to="/intern/login" className={intern ? "is-active" : undefined}>
-                Intern
-              </Link>
-              <Link to="/admin/login" className={admin ? "is-active" : undefined}>
-                Admin
-              </Link>
-            </div>
-            <div className="login-card-title">
-              <div className="login-icon">
-                {admin ? <ShieldCheck size={22} /> : <LockKeyhole size={22} />}
-              </div>
-              <div>
-                <span className="eyebrow">
-                  {admin
-                    ? "ADMIN CONSOLE"
-                    : intern
-                      ? "INTERN PORTAL"
-                      : "CRM COMPANY"}
-                </span>
-                <h1>
-                  {admin
-                    ? "Admin Sign In"
-                    : intern
-                      ? "Intern Sign In"
-                      : "Sign in"}
-                </h1>
-              </div>
-            </div>
-            <p className="login-card-sub">
-              {admin
-                ? "Lead, Analyst, and Manager roles. MFA required."
-                : intern
-                  ? "Scoped access to assigned records until internship end date."
-                  : "Unified customer, pipeline, and company operations."}
-            </p>
+      <main className="rt-login-main">
+        <header className="rt-login-top">
+          <div className="rt-login-pill">
+            <img src="/assets/relatree-mark.png" alt="" />
+            <span>RelaTree CRM</span>
           </div>
+          <nav className="rt-login-portals" aria-label="Portal">
+            <Link
+              to="/login"
+              className={!admin && !intern ? "is-active" : undefined}
+            >
+              Workspace
+            </Link>
+            <Link to="/intern/login" className={intern ? "is-active" : undefined}>
+              Intern
+            </Link>
+            <Link to="/admin/login" className={admin ? "is-active" : undefined}>
+              Admin
+            </Link>
+          </nav>
+        </header>
 
-          {config.data?.databaseReady === false && (
-            <div className="callout warning">
-              Database connection unavailable. Contact an administrator.
+        <section className="rt-login-center" aria-label="Sign in">
+          <div className="rt-login-box">
+            <div className="rt-login-head">
+              <h1>
+                {admin
+                  ? "Admin Console"
+                  : intern
+                    ? "Intern Portal"
+                    : "Selamat Datang"}
+              </h1>
+              <p>
+                {admin
+                  ? "Lead, Analyst, and Manager roles. MFA required."
+                  : intern
+                    ? "Scoped access to assigned records until internship end date."
+                    : "Masuk ke akun CRM RelaTree LindungiHutan"}
+              </p>
             </div>
-          )}
 
-          <form noValidate onSubmit={submit} className="login-card-form">
-            <FormError error={error} />
-            <div className="login-field">
-              <label htmlFor="identifier">Username or Email</label>
-              <Input
-                id="identifier"
-                autoComplete="username"
-                required
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                placeholder="name@company.com"
-              />
-            </div>
-            <div className="login-field">
-              <div className="login-field-row">
-                <label htmlFor="password">Password</label>
-                <Link className="forgot-link" to="/forgot-password">
-                  Forgot password?
-                </Link>
+            {config.data?.databaseReady === false && (
+              <div className="callout warning">
+                Database connection unavailable. Contact an administrator.
               </div>
-              <div className="password-input">
-                <Input
-                  id="password"
-                  autoComplete="current-password"
-                  type={visible ? "text" : "password"}
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter your password"
-                />
-                <button
-                  type="button"
-                  aria-label={visible ? "Hide password" : "Show password"}
-                  onClick={() => setVisible(!visible)}
-                >
-                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-                </button>
-              </div>
-            </div>
-            <Button type="submit" busy={busy} className="login-submit-btn">
-              <span>Sign in {admin ? "to Admin" : ""}</span>
-              <ArrowRight size={17} />
-            </Button>
-          </form>
+            )}
 
-          <footer className="login-card-foot">
-            <span>
-              <ShieldCheck size={13} /> Role-based access · Audit logged
-            </span>
-            <span>CRM Company</span>
-          </footer>
+            <form noValidate onSubmit={submit} className="rt-login-form">
+              <FormError error={error} />
+              <div className="rt-field">
+                <label htmlFor="identifier">Username or Email</label>
+                <div className="rt-input-icon">
+                  <Mail size={16} aria-hidden="true" />
+                  <Input
+                    id="identifier"
+                    autoComplete="username"
+                    required
+                    value={identifier}
+                    onChange={(e) => setIdentifier(e.target.value)}
+                    placeholder="Username or email"
+                  />
+                </div>
+              </div>
+              <div className="rt-field">
+                <div className="rt-field-row">
+                  <label htmlFor="password">Password</label>
+                  <Link className="forgot-link" to="/forgot-password">
+                    Forgot password?
+                  </Link>
+                </div>
+                <div className="password-input">
+                  <Input
+                    id="password"
+                    autoComplete="current-password"
+                    type={visible ? "text" : "password"}
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Enter your password"
+                  />
+                  <button
+                    type="button"
+                    aria-label={visible ? "Hide password" : "Show password"}
+                    onClick={() => setVisible(!visible)}
+                  >
+                    {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                  </button>
+                </div>
+              </div>
+              <Button type="submit" busy={busy} className="rt-submit-btn">
+                <span>Sign in {admin ? "to Admin" : ""}</span>
+                <ArrowRight size={17} />
+              </Button>
+            </form>
+
+            <footer className="rt-login-foot">
+              <p>
+                <ShieldCheck size={13} /> Role-based access · Audit logged
+              </p>
+              <small>© 2026 RelaTree CRM · LindungiHutan</small>
+            </footer>
+          </div>
         </section>
       </main>
     </div>
+  );
+}
+function RelaTreeMark({
+  variant = "white",
+}: {
+  variant?: "white" | "watermark";
+}) {
+  const isWatermark = variant === "watermark";
+  const mainFill = isWatermark ? "#034b3f" : "#ffffff";
+  const rightFill = isWatermark ? "#2b9367" : "#ffffff";
+  const cutFill = "#045F50";
+  return (
+    <svg
+      viewBox="0 0 120 120"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <circle cx="60" cy="34" r="22" fill={mainFill} />
+      <circle cx="32" cy="62" r="22" fill={mainFill} />
+      <circle
+        cx="88"
+        cy="62"
+        r="22"
+        fill={rightFill}
+        opacity={isWatermark ? 0.52 : 1}
+      />
+      <path
+        d="M52 104C55.5 92 56.5 80 56.5 64C56.5 52 58 43 60 35"
+        stroke={cutFill}
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M57 79C49 71 42 66 32 62"
+        stroke={cutFill}
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M63 79C71 71 78 66 88 62"
+        stroke={cutFill}
+        strokeWidth="5.5"
+        strokeLinecap="round"
+      />
+      <path
+        d="M46 104H74C68 95 66 86 65 72H55C54 86 52 95 46 104Z"
+        fill={mainFill}
+      />
+      <circle cx="60" cy="34" r="6.5" fill={cutFill} />
+      <circle cx="32" cy="62" r="6.5" fill={cutFill} />
+      <circle cx="88" cy="62" r="6.5" fill={cutFill} />
+      <path
+        d="M27 38C40 48 48 56 54 68"
+        stroke={cutFill}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+      <path
+        d="M93 38C80 48 72 56 66 68"
+        stroke={cutFill}
+        strokeWidth="4.2"
+        strokeLinecap="round"
+      />
+    </svg>
   );
 }
 export function ActivationPage() {
