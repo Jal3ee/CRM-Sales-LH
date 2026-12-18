@@ -20,9 +20,9 @@ if os.environ.get('CRM_INITIAL_PASSWORD_FOR_SCAN'):
 # Implementation-only rewrite scripts are not operator commands or source dependencies.
 excluded_tools={'generate_metadata_followup.py','harden_v03.py','migrate_controls.py','polish_v03.py','refactor_v03.py','refine_pipeline_ui.py','update_v03_test_fixtures.py'}
 paths=[]
-for directory in ('src','db','tools','tests','docs','.github','deploy'):
+for directory in ('src','db','tools','tests','docs','.github','deploy','public'):
     for file in (root/directory).rglob('*'):
-        if file.is_file() and file.suffix in ('.ts','.tsx','.css','.sql','.py','.ps1','.md','.json','.yml','.yaml','.sh','.service','.timer','.template','.example') and '__pycache__' not in file.parts and file.name not in excluded_tools:
+        if file.is_file() and file.suffix.lower() in ('.ts','.tsx','.css','.sql','.py','.ps1','.md','.json','.yml','.yaml','.sh','.service','.timer','.template','.example','.png','.jpg','.jpeg','.svg','.webp','.ico') and '__pycache__' not in file.parts and file.name not in excluded_tools:
             paths.append(file)
 for name in ('README.md','package.json','package-lock.json','tsconfig.json','vite.config.ts','tsup.config.ts','render.yaml','playwright.config.ts','index.html','.env.example','.gitignore','.htaccess'):
     paths.append(root/name)
