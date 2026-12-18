@@ -397,120 +397,134 @@ export function LoginPage({
     }
   }
   return (
-    <div className="login-shell">
-      <aside className="login-story">
-        <Brand />
-        <div className="login-story-body">
-          <span className="eyebrow">SALES OPERATIONS</span>
-          <h1>CRM Sales LH</h1>
-          <div className="login-flow">
-            <span>
-              <i />
-              All Leads
-            </span>
-            <ArrowRight size={16} />
-            <span>
-              <i />
-              Potential
-            </span>
-            <ArrowRight size={16} />
-            <span>
-              <i />
-              Deal
-            </span>
-          </div>
-        </div>
-        <div className="login-foot">
-          <span className="dot" /> Internal Workspace
-        </div>
-      </aside>
-      <main className="login-main">
-        <div className="login-form">
-          <div className="login-icon">
-            {admin ? <ShieldCheck size={26} /> : <LockKeyhole size={26} />}
-          </div>
-          <span className="eyebrow">
-            {admin ? "ADMIN CONSOLE" : intern ? "INTERN PORTAL" : "WORKSPACE"}
+    <div className="login-minimal">
+      <div className="login-minimal-bg" aria-hidden="true" />
+      <header className="login-minimal-top">
+        <div className="login-brand-pill">
+          <span className="brand-symbol">
+            <Leaf size={18} strokeWidth={1.8} />
           </span>
-          <h2>
-            {admin
-              ? "Admin Sign In"
-              : intern
-                ? "Intern Sign In"
-                : "Sign in"}
-          </h2>
-          {admin && (
-            <p>Lead, Analyst, and Manager roles. MFA required.</p>
-          )}
-          {intern && (
-            <p className="login-subtitle">
-              Scoped to assigned records until internship end date.
+          <div className="login-brand-text">
+            <strong>
+              CRM<span className="brand-dot">.</span>
+            </strong>
+            <small>COMPANY</small>
+          </div>
+        </div>
+        <div className="login-status-pill">
+          <span className="dot" />
+          <span>Internal Workspace</span>
+        </div>
+      </header>
+
+      <main className="login-minimal-center">
+        <section className="login-card" aria-label="Sign in">
+          <div className="login-card-head">
+            <div className="login-portal-tabs" role="navigation" aria-label="Portal">
+              <Link
+                to="/login"
+                className={!admin && !intern ? "is-active" : undefined}
+              >
+                Workspace
+              </Link>
+              <Link to="/intern/login" className={intern ? "is-active" : undefined}>
+                Intern
+              </Link>
+              <Link to="/admin/login" className={admin ? "is-active" : undefined}>
+                Admin
+              </Link>
+            </div>
+            <div className="login-card-title">
+              <div className="login-icon">
+                {admin ? <ShieldCheck size={22} /> : <LockKeyhole size={22} />}
+              </div>
+              <div>
+                <span className="eyebrow">
+                  {admin
+                    ? "ADMIN CONSOLE"
+                    : intern
+                      ? "INTERN PORTAL"
+                      : "CRM COMPANY"}
+                </span>
+                <h1>
+                  {admin
+                    ? "Admin Sign In"
+                    : intern
+                      ? "Intern Sign In"
+                      : "Sign in"}
+                </h1>
+              </div>
+            </div>
+            <p className="login-card-sub">
+              {admin
+                ? "Lead, Analyst, and Manager roles. MFA required."
+                : intern
+                  ? "Scoped access to assigned records until internship end date."
+                  : "Unified customer, pipeline, and company operations."}
             </p>
-          )}
+          </div>
+
           {config.data?.databaseReady === false && (
             <div className="callout warning">
               Database connection unavailable. Contact an administrator.
             </div>
           )}
-          <form noValidate onSubmit={submit}>
+
+          <form noValidate onSubmit={submit} className="login-card-form">
             <FormError error={error} />
-            <label htmlFor="identifier">Username or Email</label>
-            <Input
-              id="identifier"
-              autoComplete="username"
-              required
-              value={identifier}
-              onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="Username or email"
-            />
-            <label htmlFor="password">Password</label>
-            <div className="password-input">
+            <div className="login-field">
+              <label htmlFor="identifier">Username or Email</label>
               <Input
-                id="password"
-                autoComplete="current-password"
-                type={visible ? "text" : "password"}
+                id="identifier"
+                autoComplete="username"
                 required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                value={identifier}
+                onChange={(e) => setIdentifier(e.target.value)}
+                placeholder="name@company.com"
               />
-              <button
-                type="button"
-                aria-label={visible ? "Hide password" : "Show password"}
-                onClick={() => setVisible(!visible)}
-              >
-                {visible ? <EyeOff size={18} /> : <Eye size={18} />}
-              </button>
             </div>
-            <Link className="forgot-link" to="/forgot-password">
-              Forgot password?
-            </Link>
-            <Button type="submit" busy={busy}>
-              Sign in {admin ? "to Admin" : ""}
+            <div className="login-field">
+              <div className="login-field-row">
+                <label htmlFor="password">Password</label>
+                <Link className="forgot-link" to="/forgot-password">
+                  Forgot password?
+                </Link>
+              </div>
+              <div className="password-input">
+                <Input
+                  id="password"
+                  autoComplete="current-password"
+                  type={visible ? "text" : "password"}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter your password"
+                />
+                <button
+                  type="button"
+                  aria-label={visible ? "Hide password" : "Show password"}
+                  onClick={() => setVisible(!visible)}
+                >
+                  {visible ? <EyeOff size={18} /> : <Eye size={18} />}
+                </button>
+              </div>
+            </div>
+            <Button type="submit" busy={busy} className="login-submit-btn">
+              <span>Sign in {admin ? "to Admin" : ""}</span>
               <ArrowRight size={17} />
             </Button>
           </form>
-          <div className="login-other">
-            <Link to={admin ? "/login" : "/admin/login"}>
-              {admin ? "User sign in" : "Admin Console"} <ArrowUp />
-            </Link>
-            {!admin && (
-              <Link to={intern ? "/login" : "/intern/login"}>
-                {intern ? "Staff sign in" : "Intern sign in"}{" "}
-                <ArrowRight size={13} />
-              </Link>
-            )}
-          </div>
-          <p className="login-security">
-            <ShieldCheck size={14} /> Role-based access · Audit logged
-          </p>
-        </div>
-        <small className="login-copyright">CRM Sales LH</small>
+
+          <footer className="login-card-foot">
+            <span>
+              <ShieldCheck size={13} /> Role-based access · Audit logged
+            </span>
+            <span>CRM Company</span>
+          </footer>
+        </section>
       </main>
     </div>
   );
-}
-function ArrowUp() {
-  return <ArrowRight size={14} />;
 }
 export function ActivationPage() {
   const token = new URLSearchParams(useLocation().search).get("token"),
