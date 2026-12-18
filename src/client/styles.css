@@ -1849,96 +1849,30 @@ main {
 .rt-login-shell {
   min-height: 100dvh;
   display: grid;
-  grid-template-columns: minmax(420px, 0.94fr) 1.06fr;
-  background: #fafbf8;
+  grid-template-columns: 52% 48%;
+  background-color: #fbfcfa;
+  background-image: url("/assets/relatree-login-bg.jpg");
+  background-repeat: no-repeat;
+  background-position: left center;
+  background-size: cover;
   color: var(--text);
 }
-.rt-login-aside {
-  position: relative;
-  background: #045f50;
-  color: #ffffff;
-  padding: 40px 52px 52px;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  overflow: hidden;
-  border-top-right-radius: 52% 96%;
-  border-bottom-right-radius: 52% 96%;
-  box-shadow: 14px 0 42px -24px rgba(4, 95, 80, 0.38);
-}
-.rt-login-watermark {
-  position: absolute;
-  inset: -4% -12% -6% -8%;
+.rt-login-spacer {
+  min-height: 100dvh;
   pointer-events: none;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-.rt-login-watermark svg {
-  width: 112%;
-  height: 112%;
-  max-width: none;
-}
-.rt-login-brand {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-}
-.rt-login-brand svg {
-  width: 42px;
-  height: 42px;
-  flex-shrink: 0;
-}
-.rt-login-brand-copy {
-  display: flex;
-  flex-direction: column;
-  line-height: 1.08;
-}
-.rt-login-brand-copy strong {
-  font-size: 24px;
-  font-weight: 700;
-  letter-spacing: -0.5px;
-  color: #ffffff;
-}
-.rt-login-brand-copy small {
-  font-size: 8.5px;
-  letter-spacing: 1.4px;
-  color: rgba(255, 255, 255, 0.82);
-  margin-top: 3px;
-}
-.rt-login-hero {
-  position: relative;
-  z-index: 1;
-  max-width: 390px;
-  padding-bottom: 12px;
-}
-.rt-login-hero h1 {
-  font-size: clamp(32px, 3.2vw, 42px);
-  line-height: 1.15;
-  font-weight: 700;
-  letter-spacing: -0.9px;
-  color: #ffffff;
-}
-.rt-login-hero p {
-  margin-top: 16px;
-  font-size: 14px;
-  line-height: 1.65;
-  color: rgba(235, 246, 242, 0.88);
 }
 .rt-login-main {
   display: flex;
   flex-direction: column;
   min-height: 100dvh;
-  padding: 28px 44px 36px;
-  background: #fafbf8;
+  padding: 28px 48px 36px;
+  background: transparent;
 }
 .rt-login-top {
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  gap: 14px;
+  gap: 12px;
   flex-wrap: wrap;
 }
 .rt-login-pill {
@@ -1947,7 +1881,7 @@ main {
   gap: 8px;
   padding: 6px 12px;
   border-radius: 9px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.92);
   border: 1px solid #e2e8e4;
   box-shadow: 0 1px 2px rgba(13, 21, 32, 0.04);
   font-size: 12px;
@@ -1962,10 +1896,10 @@ main {
 .rt-login-portals {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 3px;
   padding: 3px;
   border-radius: 9px;
-  background: #eff3f0;
+  background: rgba(239, 243, 240, 0.9);
   border: 1px solid #e2e8e4;
 }
 .rt-login-portals a {
@@ -1990,7 +1924,7 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 28px 0;
+  padding: 24px 0;
 }
 .rt-login-box {
   width: 100%;
@@ -2001,7 +1935,7 @@ main {
   margin-bottom: 28px;
 }
 .rt-login-head h1 {
-  font-size: 31px;
+  font-size: 32px;
   line-height: 1.2;
   font-weight: 700;
   letter-spacing: -0.7px;
@@ -2057,7 +1991,7 @@ main {
   min-height: 44px;
   font-size: 14px;
   border-radius: 10px;
-  background: #ffffff;
+  background: rgba(255, 255, 255, 0.96);
   border-color: #dbe3de;
 }
 .rt-submit-btn {
@@ -2075,9 +2009,8 @@ main {
   border-color: #034d41;
 }
 .rt-login-foot {
-  margin-top: 34px;
-  padding-top: 18px;
-  border-top: 1px solid #e6ece8;
+  margin-top: auto;
+  padding-top: 16px;
   text-align: center;
   display: flex;
   flex-direction: column;
@@ -2085,11 +2018,15 @@ main {
   gap: 6px;
 }
 .rt-login-foot p {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
   font-size: 12px;
   color: #64748b;
+}
+.rt-login-foot a {
+  color: #045f50;
+  font-weight: 600;
+}
+.rt-login-foot a:hover {
+  text-decoration: underline;
 }
 .rt-login-foot small {
   font-size: 11px;
@@ -2098,19 +2035,15 @@ main {
 @media (max-width: 960px) {
   .rt-login-shell {
     grid-template-columns: 1fr;
+    background-image: none;
+    background-color: #fbfcfa;
   }
-  .rt-login-aside {
-    border-top-right-radius: 0;
-    border-bottom-right-radius: 0;
-    padding: 28px 24px 32px;
-    gap: 24px;
-  }
-  .rt-login-hero h1 {
-    font-size: 28px;
+  .rt-login-spacer {
+    display: none;
   }
   .rt-login-main {
-    min-height: auto;
-    padding: 24px 20px 36px;
+    min-height: 100dvh;
+    padding: 24px 20px 32px;
   }
   .rt-login-top {
     justify-content: space-between;

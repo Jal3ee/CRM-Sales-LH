@@ -399,30 +399,7 @@ export function LoginPage({
   }
   return (
     <div className="rt-login-shell">
-      <aside className="rt-login-aside">
-        <div className="rt-login-watermark" aria-hidden="true">
-          <RelaTreeMark variant="watermark" />
-        </div>
-        <div className="rt-login-brand">
-          <RelaTreeMark variant="white" />
-          <div className="rt-login-brand-copy">
-            <strong>RelaTree</strong>
-            <small>CRM PLATFORM BY LINDUNGIHUTAN</small>
-          </div>
-        </div>
-        <div className="rt-login-hero">
-          <h1>
-            Hubungan Erat,
-            <br />
-            Dampak Hebat.
-          </h1>
-          <p>
-            Kelola relasi Mitra Hijau, pantau dampak penanaman, dan jalin
-            kolaborasi berkelanjutan dalam satu ruang kerja.
-          </p>
-        </div>
-      </aside>
-
+      <div className="rt-login-spacer" aria-hidden="true" />
       <main className="rt-login-main">
         <header className="rt-login-top">
           <div className="rt-login-pill">
@@ -517,82 +494,20 @@ export function LoginPage({
                 <ArrowRight size={17} />
               </Button>
             </form>
-
-            <footer className="rt-login-foot">
-              <p>
-                <ShieldCheck size={13} /> Role-based access · Audit logged
-              </p>
-              <small>© 2026 RelaTree CRM · LindungiHutan</small>
-            </footer>
           </div>
         </section>
+
+        <footer className="rt-login-foot">
+          <p>
+            Butuh bantuan akses?{" "}
+            <a href="mailto:sales@lindungihutan.com?subject=Bantuan%20Akses%20RelaTree%20CRM">
+              Hubungi Admin LindungiHutan
+            </a>
+          </p>
+          <small>© 2026 RelaTree CRM • LindungiHutan</small>
+        </footer>
       </main>
     </div>
-  );
-}
-function RelaTreeMark({
-  variant = "white",
-}: {
-  variant?: "white" | "watermark";
-}) {
-  const isWatermark = variant === "watermark";
-  const mainFill = isWatermark ? "#034b3f" : "#ffffff";
-  const rightFill = isWatermark ? "#2b9367" : "#ffffff";
-  const cutFill = "#045F50";
-  return (
-    <svg
-      viewBox="0 0 120 120"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <circle cx="60" cy="34" r="22" fill={mainFill} />
-      <circle cx="32" cy="62" r="22" fill={mainFill} />
-      <circle
-        cx="88"
-        cy="62"
-        r="22"
-        fill={rightFill}
-        opacity={isWatermark ? 0.52 : 1}
-      />
-      <path
-        d="M52 104C55.5 92 56.5 80 56.5 64C56.5 52 58 43 60 35"
-        stroke={cutFill}
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M57 79C49 71 42 66 32 62"
-        stroke={cutFill}
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M63 79C71 71 78 66 88 62"
-        stroke={cutFill}
-        strokeWidth="5.5"
-        strokeLinecap="round"
-      />
-      <path
-        d="M46 104H74C68 95 66 86 65 72H55C54 86 52 95 46 104Z"
-        fill={mainFill}
-      />
-      <circle cx="60" cy="34" r="6.5" fill={cutFill} />
-      <circle cx="32" cy="62" r="6.5" fill={cutFill} />
-      <circle cx="88" cy="62" r="6.5" fill={cutFill} />
-      <path
-        d="M27 38C40 48 48 56 54 68"
-        stroke={cutFill}
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-      <path
-        d="M93 38C80 48 72 56 66 68"
-        stroke={cutFill}
-        strokeWidth="4.2"
-        strokeLinecap="round"
-      />
-    </svg>
   );
 }
 export function ActivationPage() {
