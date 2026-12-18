@@ -399,7 +399,26 @@ export function LoginPage({
   }
   return (
     <div className="rt-login-shell">
-      <div className="rt-login-spacer" aria-hidden="true" />
+      <aside className="rt-login-aside">
+        <div className="rt-login-brand">
+          <img src="/assets/White-logo-CRM.png" alt="RelaTree" />
+          <div className="rt-login-brand-copy">
+            <strong>RelaTree</strong>
+            <small>CRM PLATFORM BY LINDUNGIHUTAN</small>
+          </div>
+        </div>
+        <div className="rt-login-hero">
+          <h1>
+            Hubungan Erat,
+            <br />
+            Dampak Hebat.
+          </h1>
+          <p>
+            Kelola relasi Mitra Hijau, pantau dampak penanaman, dan jalin
+            kolaborasi berkelanjutan dalam satu ruang kerja.
+          </p>
+        </div>
+      </aside>
       <main className="rt-login-main">
         <header className="rt-login-top">
           <div className="rt-login-pill">
