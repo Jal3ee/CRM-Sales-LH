@@ -379,7 +379,7 @@ type LoginNotice = {
   };
 };
 const ADMIN_CONTACT_HREF =
-  "mailto:sales@lindungihutan.com?subject=Bantuan%20Akses%20RelaTree%20CRM";
+  "https://wa.me/6287737469104?text=Halo%20Admin%20RelaTree%20CRM%2C%20saya%20butuh%20bantuan%20akses.";
 function mapLoginError(err: unknown): LoginNotice {
   const apiErr = err as Partial<ApiError> & { code?: string; message?: string; status?: number };
   const code = String(apiErr?.code || "");
@@ -578,7 +578,12 @@ function LoginNoticePopup({
             </Link>
           )}
           {notice.action?.href && (
-            <a href={notice.action.href} className="rt-notice-btn is-ghost">
+            <a
+              href={notice.action.href}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="rt-notice-btn is-ghost"
+            >
               {notice.action.label}
             </a>
           )}
@@ -702,9 +707,6 @@ export function LoginPage({
             <Link to="/intern/login" className={intern ? "is-active" : undefined}>
               Intern
             </Link>
-            <Link to="/admin/login" className={admin ? "is-active" : undefined}>
-              Admin
-            </Link>
           </nav>
         </header>
 
@@ -785,7 +787,11 @@ export function LoginPage({
         <footer className="rt-login-foot">
           <p>
             Butuh bantuan akses?{" "}
-            <a href="mailto:sales@lindungihutan.com?subject=Bantuan%20Akses%20RelaTree%20CRM">
+            <a
+              href={ADMIN_CONTACT_HREF}
+              target="_blank"
+              rel="noopener noreferrer"
+            >
               Hubungi Admin LindungiHutan
             </a>
           </p>
