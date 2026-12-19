@@ -168,15 +168,48 @@ authRoutes.post("/login", async (c) => {
     row?.password_hash ||
       `scrypt$131072$8$1$00000000000000000000000000000000$${"00".repeat(64)}`,
   );
-  const allowed =
-    !!row &&
-    row.active &&
-    (row.account_type !== "intern" || row.mentor_active) &&
-    (!row.access_expires_at ||
-      new Date(row.access_expires_at).getTime() > Date.now()) &&
-    valid &&
-    (body.portal !== "intern" || row.account_type === "intern") &&
-    (body.portal !== "admin" || canAdmin(row.role));
+  let failCode = "";
+  let failStatus = 401;
+  let failMessage =
+    "Username atau password tidak cocok. Periksa kembali kredensial kamu.";
+  if (!row || !valid) {
+    failCode = "LOGIN_FAILED";
+    failStatus = 401;
+    failMessage =
+      "Username atau password tidak cocok. Periksa kembali kredensial kamu.";
+  } else if (!row.active) {
+    failCode = "ACCOUNT_INACTIVE";
+    failStatus = 403;
+    failMessage =
+      "Akun kamu sedang dinonaktifkan. Hubungi Admin LindungiHutan untuk mengaktifkan kembali.";
+  } else if (
+    row.access_expires_at &&
+    new Date(row.access_expires_at).getTime() <= Date.now()
+  ) {
+    failCode =
+      row.account_type === "intern" ? "INTERN_EXPIRED" : "ACCESS_EXPIRED";
+    failStatus = 403;
+    failMessage =
+      row.account_type === "intern"
+        ? "Masa magang akun kamu telah berakhir. Hubungi Admin LindungiHutan untuk perpanjangan akses."
+        : "Masa aktif akun kamu telah berakhir. Hubungi Admin LindungiHutan untuk memperpanjang akses.";
+  } else if (row.account_type === "intern" && !row.mentor_active) {
+    failCode = "MENTOR_INACTIVE";
+    failStatus = 403;
+    failMessage =
+      "Akses akun magang memerlukan mentor yang aktif. Hubungi Admin LindungiHutan.";
+  } else if (body.portal === "intern" && row.account_type !== "intern") {
+    failCode = "PORTAL_MISMATCH";
+    failStatus = 403;
+    failMessage =
+      "Akun ini bukan akun magang (Intern). Silakan masuk melalui tab Workspace.";
+  } else if (body.portal === "admin" && !canAdmin(row.role)) {
+    failCode = "ADMIN_FORBIDDEN";
+    failStatus = 403;
+    failMessage =
+      "Role kamu tidak memiliki akses ke Admin Console. Silakan masuk melalui tab Workspace.";
+  }
+  const allowed = !failCode;
   await tx(async (db) => {
     await db.query(
       "INSERT INTO crm_lh.auth_attempts(key_hash,succeeded) VALUES($1,$2)",
@@ -189,17 +222,16 @@ authRoutes.post("/login", async (c) => {
         action: "auth.login",
         module: "auth",
         result: allowed ? "success" : "failed",
-        detail: { portal: body.portal, identityHash: key },
+        detail: {
+          portal: body.portal,
+          identityHash: key,
+          reason: failCode || undefined,
+        },
       },
       db,
     );
   });
-  if (!allowed)
-    throw new AppError(
-      401,
-      "LOGIN_FAILED",
-      "Username atau password tidak cocok, atau akun tidak memiliki akses.",
-    );
+  if (!allowed) throw new AppError(failStatus, failCode, failMessage);
   if (row.password_hash.startsWith("scrypt:")) {
     const upgraded = await hashPassword(body.password);
     await pool.query(

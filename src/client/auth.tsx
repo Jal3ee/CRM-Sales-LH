@@ -22,6 +22,15 @@ import {
   Mail,
   Check,
   Copy,
+  X,
+  KeyRound,
+  CalendarOff,
+  UserX,
+  Clock,
+  ShieldAlert,
+  AlertCircle,
+  WifiOff,
+  CheckCircle2,
 } from "lucide-react";
 import { api, post, setCsrf, ApiError, finishMfaPrompt } from "./api";
 import { Button, FormError, ErrorPanel, Modal, useToast } from "./ui";
@@ -358,6 +367,233 @@ export function Brand({ compact = false }: { compact?: boolean }) {
     </div>
   );
 }
+type LoginNotice = {
+  tone: "error" | "warning" | "success";
+  title: string;
+  message: string;
+  code?: string;
+  action?: {
+    label: string;
+    href?: string;
+    to?: string;
+  };
+};
+const ADMIN_CONTACT_HREF =
+  "mailto:sales@lindungihutan.com?subject=Bantuan%20Akses%20RelaTree%20CRM";
+function mapLoginError(err: unknown): LoginNotice {
+  const apiErr = err as Partial<ApiError> & { code?: string; message?: string; status?: number };
+  const code = String(apiErr?.code || "");
+  const message = String(apiErr?.message || "");
+  switch (code) {
+    case "LOGIN_FAILED":
+      return {
+        tone: "error",
+        code,
+        title: "Username atau Password Salah",
+        message:
+          message ||
+          "Periksa kembali username/email dan password kamu, lalu coba lagi.",
+        action: { label: "Lupa Password?", to: "/forgot-password" },
+      };
+    case "INTERN_EXPIRED":
+      return {
+        tone: "warning",
+        code,
+        title: "Masa Magang Berakhir",
+        message:
+          message ||
+          "Masa magang akun kamu telah berakhir. Hubungi Admin LindungiHutan untuk perpanjangan akses.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      };
+    case "ACCESS_EXPIRED":
+      return {
+        tone: "warning",
+        code,
+        title: "Masa Aktif Akun Berakhir",
+        message:
+          message ||
+          "Masa aktif akun kamu telah berakhir. Hubungi Admin LindungiHutan untuk memperpanjang akses.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      };
+    case "ACCOUNT_INACTIVE":
+      return {
+        tone: "warning",
+        code,
+        title: "Akun Tidak Aktif",
+        message:
+          message ||
+          "Akun kamu sedang dinonaktifkan. Hubungi Admin LindungiHutan untuk mengaktifkan kembali.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      };
+    case "MENTOR_INACTIVE":
+      return {
+        tone: "warning",
+        code,
+        title: "Mentor Tidak Aktif",
+        message:
+          message ||
+          "Akses akun magang memerlukan mentor yang aktif. Hubungi Admin LindungiHutan.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      };
+    case "LOGIN_COOLDOWN":
+      return {
+        tone: "error",
+        code,
+        title: "Terlalu Banyak Percobaan",
+        message:
+          message ||
+          "Demi keamanan, login sementara dibatasi. Silakan coba lagi dalam 15 menit.",
+        action: { label: "Reset Password", to: "/forgot-password" },
+      };
+    case "PORTAL_MISMATCH":
+      return {
+        tone: "warning",
+        code,
+        title: "Portal Tidak Sesuai",
+        message:
+          message ||
+          "Akun ini bukan akun magang (Intern). Silakan masuk melalui tab Workspace.",
+        action: { label: "Buka Workspace", to: "/login" },
+      };
+    case "ADMIN_FORBIDDEN":
+      return {
+        tone: "warning",
+        code,
+        title: "Akses Admin Ditolak",
+        message:
+          message ||
+          "Role kamu tidak memiliki akses ke Admin Console. Silakan masuk melalui tab Workspace.",
+        action: { label: "Buka Workspace", to: "/login" },
+      };
+    case "MAINTENANCE":
+      return {
+        tone: "warning",
+        code,
+        title: "Sedang Pemeliharaan",
+        message:
+          message || "Workspace sedang dalam pemeliharaan. Coba lagi nanti.",
+      };
+    case "DATABASE_UNAVAILABLE":
+      return {
+        tone: "error",
+        code,
+        title: "Koneksi Database Terputus",
+        message:
+          message ||
+          "Database belum dapat dihubungi saat ini. Hubungi Admin LindungiHutan.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      };
+    default:
+      if (apiErr?.status && apiErr.status >= 500) {
+        return {
+          tone: "error",
+          code: code || "INTERNAL_ERROR",
+          title: "Server Bermasalah",
+          message:
+            message ||
+            "Layanan belum dapat memproses permintaan. Coba beberapa saat lagi.",
+        };
+      }
+      return {
+        tone: "error",
+        code: code || "NETWORK_ERROR",
+        title: "Gagal Masuk",
+        message:
+          message ||
+          "Tidak dapat terhubung ke server. Periksa koneksi internet kamu dan coba lagi.",
+      };
+  }
+}
+function LoginNoticeIcon({ notice }: { notice: LoginNotice }) {
+  if (notice.tone === "success") return <CheckCircle2 size={24} />;
+  switch (notice.code) {
+    case "LOGIN_FAILED":
+      return <KeyRound size={24} />;
+    case "INTERN_EXPIRED":
+    case "ACCESS_EXPIRED":
+      return <CalendarOff size={24} />;
+    case "ACCOUNT_INACTIVE":
+    case "MENTOR_INACTIVE":
+      return <UserX size={24} />;
+    case "LOGIN_COOLDOWN":
+      return <Clock size={24} />;
+    case "PORTAL_MISMATCH":
+    case "ADMIN_FORBIDDEN":
+      return <ShieldAlert size={24} />;
+    case "DATABASE_UNAVAILABLE":
+    case "INTERNAL_ERROR":
+    case "NETWORK_ERROR":
+      return <WifiOff size={24} />;
+    default:
+      return <AlertCircle size={24} />;
+  }
+}
+function LoginNoticePopup({
+  notice,
+  onClose,
+}: {
+  notice: LoginNotice;
+  onClose: () => void;
+}) {
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+  return (
+    <div
+      className="rt-notice-backdrop"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="rt-notice-title"
+      onClick={onClose}
+    >
+      <div
+        className={`rt-notice-card is-${notice.tone}`}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="rt-notice-close"
+          aria-label="Tutup notifikasi"
+          onClick={onClose}
+        >
+          <X size={16} />
+        </button>
+        <div className="rt-notice-icon">
+          <LoginNoticeIcon notice={notice} />
+        </div>
+        <h2 id="rt-notice-title">{notice.title}</h2>
+        <p>{notice.message}</p>
+        <div className="rt-notice-actions">
+          {notice.action?.to && (
+            <Link
+              to={notice.action.to}
+              className="rt-notice-btn is-ghost"
+              onClick={onClose}
+            >
+              {notice.action.label}
+            </Link>
+          )}
+          {notice.action?.href && (
+            <a href={notice.action.href} className="rt-notice-btn is-ghost">
+              {notice.action.label}
+            </a>
+          )}
+          <button
+            type="button"
+            className="rt-notice-btn is-primary"
+            onClick={onClose}
+          >
+            {notice.tone === "success" ? "Lanjutkan" : "Mengerti"}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
 export function LoginPage({
   admin = false,
   intern = false,
@@ -369,7 +605,7 @@ export function LoginPage({
     [password, setPassword] = useState(""),
     [visible, setVisible] = useState(false),
     [busy, setBusy] = useState(false),
-    [error, setError] = useState<unknown>();
+    [notice, setNotice] = useState<LoginNotice | null>(null);
   const { user, reload } = useAuth(),
     navigate = useNavigate();
   const config = useQuery({
@@ -382,8 +618,28 @@ export function LoginPage({
     return <Navigate to={admin ? "/admin/overview" : "/"} replace />;
   async function submit(e: React.FormEvent) {
     e.preventDefault();
+    if (config.data?.databaseReady === false) {
+      setNotice({
+        tone: "error",
+        code: "DATABASE_UNAVAILABLE",
+        title: "Koneksi Database Terputus",
+        message:
+          "Sistem belum dapat memproses login karena database tidak tersedia. Hubungi Admin LindungiHutan.",
+        action: { label: "Hubungi Admin", href: ADMIN_CONTACT_HREF },
+      });
+      return;
+    }
+    if (!identifier.trim() || !password) {
+      setNotice({
+        tone: "warning",
+        code: "VALIDATION",
+        title: "Data Belum Lengkap",
+        message: "Silakan isi Username/Email dan Password terlebih dahulu.",
+      });
+      return;
+    }
     setBusy(true);
-    setError(undefined);
+    setNotice(null);
     try {
       const data = await post("/api/auth/login", {
         identifier,
@@ -392,10 +648,18 @@ export function LoginPage({
       });
       setCsrf(data.csrfToken);
       setPassword("");
+      setNotice({
+        tone: "success",
+        title: "Login Berhasil",
+        message: admin
+          ? "Verifikasi berhasil. Mengalihkan ke autentikasi MFA…"
+          : "Selamat datang kembali di RelaTree CRM.",
+      });
+      await new Promise((r) => setTimeout(r, 450));
       await reload();
       navigate(admin ? "/mfa" : "/", { replace: true });
     } catch (err) {
-      setError(err);
+      setNotice(mapLoginError(err));
     } finally {
       setBusy(false);
     }
@@ -470,7 +734,6 @@ export function LoginPage({
             )}
 
             <form noValidate onSubmit={submit} className="rt-login-form">
-              <FormError error={error} />
               <div className="rt-field">
                 <label htmlFor="identifier">Username or Email</label>
                 <div className="rt-input-icon">
@@ -529,6 +792,9 @@ export function LoginPage({
           <small>© 2026 RelaTree CRM • LindungiHutan</small>
         </footer>
       </main>
+      {notice && (
+        <LoginNoticePopup notice={notice} onClose={() => setNotice(null)} />
+      )}
     </div>
   );
 }
