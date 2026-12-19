@@ -18,7 +18,6 @@ import {
   Eye,
   EyeOff,
   ShieldCheck,
-  Leaf,
   LockKeyhole,
   Mail,
   Check,
@@ -344,7 +343,11 @@ export function Brand({ compact = false }: { compact?: boolean }) {
   return (
     <div className="brand">
       <span className="brand-symbol">
-        <Leaf size={21} strokeWidth={1.7} />
+        <img
+          src="/assets/relatree-app-icon.png"
+          alt="RelaTree"
+          className="brand-symbol-img"
+        />
       </span>
       {!compact && (
         <span>

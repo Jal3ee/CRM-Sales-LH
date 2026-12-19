@@ -362,21 +362,64 @@ function Shell() {
       : "CRM Sales LH";
     document.title = count > 0 ? `(${count}) ${baseTitle}` : baseTitle;
     const badgeLabel = count > 99 ? "99+" : String(count);
-    const badgeSvg =
-      count > 0
-        ? badgeLabel.length >= 3
-          ? `<rect x='20' y='0' width='44' height='36' rx='18' fill='%23dc2626' stroke='%23ffffff' stroke-width='3'/><text x='42' y='19' text-anchor='middle' dominant-baseline='central' fill='%23ffffff' font-family='Arial,sans-serif' font-weight='800' font-size='18'>${badgeLabel}</text>`
-          : `<circle cx='44' cy='20' r='20' fill='%23dc2626' stroke='%23ffffff' stroke-width='3'/><text x='44' y='21' text-anchor='middle' dominant-baseline='central' fill='%23ffffff' font-family='Arial,sans-serif' font-weight='800' font-size='${badgeLabel.length === 1 ? 26 : 21}'>${badgeLabel}</text>`
-        : "";
-    const faviconHref = `data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%25' stop-color='%231b7d60'/><stop offset='100%25' stop-color='%23135943'/></linearGradient></defs><rect width='64' height='64' rx='16' fill='url(%23g)'/><g transform='translate(14 14) scale(1.5)' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'><path d='M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.48 19 2c1 2 2 4.18 2 8 0 5.5-4.78 10-10 10Z'/><path d='M2 21c0-3 1.85-5.36 5.08-6C9.5 14.52 12 13 13 12'/></g>${badgeSvg}</svg>`;
     let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
     if (!link) {
       link = document.createElement("link");
       link.rel = "icon";
-      link.type = "image/svg+xml";
       document.head.appendChild(link);
     }
-    link.href = faviconHref;
+    const baseHref = "/assets/relatree-app-icon.png";
+    if (count <= 0) {
+      link.type = "image/png";
+      link.href = baseHref;
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.onload = () => {
+      if (cancelled || !link) return;
+      const canvas = document.createElement("canvas");
+      canvas.width = 64;
+      canvas.height = 64;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+      ctx.drawImage(img, 0, 0, 64, 64);
+      ctx.fillStyle = "#dc2626";
+      ctx.strokeStyle = "#ffffff";
+      ctx.lineWidth = 3;
+      if (badgeLabel.length >= 3) {
+        ctx.beginPath();
+        ctx.roundRect(18, 2, 44, 34, 17);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "800 18px Arial, sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeLabel, 40, 20);
+      } else {
+        ctx.beginPath();
+        ctx.arc(44, 20, 19, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `800 ${badgeLabel.length === 1 ? 26 : 20}px Arial, sans-serif`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(badgeLabel, 44, 21);
+      }
+      link.type = "image/png";
+      link.href = canvas.toDataURL("image/png");
+    };
+    img.onerror = () => {
+      if (cancelled || !link) return;
+      link.type = "image/png";
+      link.href = baseHref;
+    };
+    img.src = baseHref;
+    return () => {
+      cancelled = true;
+    };
   }, [catalog.data?.workspaceName, count]);
   const [navTooltip, setNavTooltip] = useState<{ label: string; top: number } | null>(null);
   function handleNavPointer(e: React.SyntheticEvent<HTMLElement>) {
