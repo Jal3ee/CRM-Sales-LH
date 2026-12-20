@@ -960,32 +960,6 @@ export function RecordForm({
               </div>
             );
           })()}
-          {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {module.key === "potential" && (() => {
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
@@ -1034,32 +1008,6 @@ export function RecordForm({
               </div>
             );
           })()}
-          {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {module.key === "potential" &&
             formTab === "identity" &&
             selectedLead.data?.record &&
@@ -1174,32 +1122,6 @@ export function RecordForm({
               );
             })()}
 
-          {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {module.key === "potential" && formTab === "bant" && (
             <div className="bant-panel">
               <strong>BANT</strong>
@@ -1384,33 +1306,7 @@ export function RecordForm({
                     <span className="required"> *</span>
                   )}
                 </label>
-                {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {module.key === "potential" &&
+                {module.key === "potential" &&
                 f.key === "nextAction" &&
                 weeklyPlan ? (
                   <div className="weekly-next-action-list">
@@ -1707,33 +1603,7 @@ export function RecordForm({
               <div className="field" data-field="status">
                 <label htmlFor="status">
                   {module.key === "potential" ? "Stage" : "Stage / Status"}
-                  {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
-          {module.key === "potential" && (
+                  {module.key === "potential" && (
                     <span className="required"> *</span>
                   )}
                 </label>
@@ -1904,32 +1774,6 @@ export function RecordForm({
           <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
-          {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
-          )}
           {module.key === "potential" && formTab !== "identity" && (
             <Button
               type="button"
@@ -1940,32 +1784,6 @@ export function RecordForm({
             >
               <ChevronLeft size={15} /> Back
             </Button>
-          )}
-          {module.key === "leads" && (
-            <div
-              className="form-step-tabs"
-              role="tablist"
-              aria-label="All Leads form sections"
-            >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
           )}
           {module.key === "potential" && formTab !== "pipeline" && (
             <Button

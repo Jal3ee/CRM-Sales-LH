@@ -360,7 +360,7 @@ export function Brand({ compact = false }: { compact?: boolean }) {
       </span>
       {!compact && (
         <span>
-          Sales<span className="brand-dot">.</span>
+          RelaTree<span className="brand-dot">.</span>
           <small>LINDUNGIHUTAN</small>
         </span>
       )}

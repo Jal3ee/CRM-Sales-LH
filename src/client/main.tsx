@@ -322,6 +322,8 @@ function Shell() {
             "/": "Dashboard",
             "/analytics": "Analytics",
             "/reports": "Reports",
+            "/routing": "Lead Routing",
+            "/files": "PARA Files",
             "/profile/security": "Account Security",
           } as Record<string, string>
         )[location.pathname] ||
@@ -470,7 +472,7 @@ function Shell() {
           </button>
           <Brand compact={collapsed} />
           <span className="workspace-label">
-            SALES WORKSPACE <span>2026</span>
+            CRM WORKSPACE <span>2026</span>
           </span>
         </div>
         <nav
@@ -641,7 +643,7 @@ function Shell() {
             >
               <Icons.Menu size={20} />
             </button>
-            <span>{catalog.data?.workspaceName || "Workspace"}</span>
+            <span>RelaTree CRM</span>
             <Icons.ChevronRight size={14} />
             <strong>{name}</strong>
           </div>
@@ -803,7 +805,7 @@ function Shell() {
           <Outlet />
         </main>
         <footer className="app-footer">
-          <span>CRM Sales LH</span>
+          <span>RelaTree CRM</span>
           <span>Asia/Makassar</span>
         </footer>
       </div>

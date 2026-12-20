@@ -778,7 +778,7 @@ export function ParaFilesPage() {
                     <td>
                       <div className="row-actions">
                         <a
-                          className="btn btn-secondary btn-sm"
+                          className="button secondary"
                           href={`/api/v1/drive/files/${f.id}/download`}
                         >
                           <Download size={14} /> Download
