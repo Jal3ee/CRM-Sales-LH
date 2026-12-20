@@ -653,7 +653,10 @@ export function RecordForm({
     [error, setError] = useState<unknown>(),
     [quick, setQuick] = useState(false),
     [dirty, setDirty] = useState(false),
-    [inlineContact, setInlineContact] = useState(false);
+    [inlineContact, setInlineContact] = useState(false),
+    [leadFormTab, setLeadFormTab] = useState<
+      "identity" | "acquisition" | "qualification"
+    >("identity");
   const weeklyPlan =
     module.key === "potential"
       ? buildPotentialNextActionWeeks({
@@ -849,6 +852,32 @@ export function RecordForm({
           {["leads", "potential", "outbound"].includes(module.key) && (
             <EntryStamp record={record} kind={module.key} />
           )}
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {module.key === "potential" && (() => {
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
@@ -931,6 +960,32 @@ export function RecordForm({
               </div>
             );
           })()}
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {module.key === "potential" && (() => {
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
@@ -979,6 +1034,32 @@ export function RecordForm({
               </div>
             );
           })()}
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {module.key === "potential" &&
             formTab === "identity" &&
             selectedLead.data?.record &&
@@ -1093,6 +1174,32 @@ export function RecordForm({
               );
             })()}
 
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {module.key === "potential" && formTab === "bant" && (
             <div className="bant-panel">
               <strong>BANT</strong>
@@ -1277,7 +1384,33 @@ export function RecordForm({
                     <span className="required"> *</span>
                   )}
                 </label>
-                {module.key === "potential" &&
+                {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {module.key === "potential" &&
                 f.key === "nextAction" &&
                 weeklyPlan ? (
                   <div className="weekly-next-action-list">
@@ -1574,7 +1707,33 @@ export function RecordForm({
               <div className="field" data-field="status">
                 <label htmlFor="status">
                   {module.key === "potential" ? "Stage" : "Stage / Status"}
-                  {module.key === "potential" && (
+                  {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
+          {module.key === "potential" && (
                     <span className="required"> *</span>
                   )}
                 </label>
@@ -1606,23 +1765,57 @@ export function RecordForm({
                     ? ["amount", "authority", "needs", "timeline"]
                     : ["pipeline", "nextAction", "dueOn", "notes"]
                 : module.key === "leads"
-                  ? [
-                      "company",
-                      "owner",
-                      "industry",
-                      "scale",
-                      "city",
-                      "contact",
-                      "jobTitle",
-                      "phone",
-                      "email",
-                      "website",
-                      "source",
-                      "channel",
-                      "status",
-                      "address",
-                      "notes",
-                    ]
+                  ? leadFormTab === "identity"
+                    ? [
+                        "company",
+                        "leadType",
+                        "segment",
+                        "owner",
+                        "industry",
+                        "scale",
+                        "city",
+                        "contact",
+                        "jobTitle",
+                        "decisionMakerStatus",
+                        "decisionMakerName",
+                        "phone",
+                        "email",
+                        "website",
+                        "socialProfile",
+                        "address",
+                      ]
+                    : leadFormTab === "acquisition"
+                      ? [
+                          "sourceType",
+                          "source",
+                          "channel",
+                          "campaignName",
+                          "landingAsset",
+                          "primaryNeed",
+                          "programInterest",
+                          "problemObjective",
+                          "targetLocation",
+                          "previousCsrExperience",
+                          "plannedCollaboration",
+                        ]
+                      : [
+                          "lifecycleStage",
+                          "mqlStatus",
+                          "mqlDate",
+                          "mqlReason",
+                          "disqualificationReason",
+                          "leadPriority",
+                          "budgetStatus",
+                          "budgetRange",
+                          "budgetNotes",
+                          "timeline",
+                          "expectedStartDate",
+                          "urgency",
+                          "routingDestination",
+                          "status",
+                          "followUpNotes",
+                          "notes",
+                        ]
                   : module.key === "outbound"
                     ? [
                         "company",
@@ -1711,6 +1904,32 @@ export function RecordForm({
           <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+          )}
           {module.key === "potential" && formTab !== "identity" && (
             <Button
               type="button"
@@ -1721,6 +1940,32 @@ export function RecordForm({
             >
               <ChevronLeft size={15} /> Back
             </Button>
+          )}
+          {module.key === "leads" && (
+            <div
+              className="form-step-tabs"
+              role="tablist"
+              aria-label="All Leads form sections"
+            >
+              {(
+                [
+                  ["identity", "1. Identity & Contact"],
+                  ["acquisition", "2. Acquisition & Need"],
+                  ["qualification", "3. Qualification & Routing"],
+                ] as const
+              ).map(([key, label]) => (
+                <button
+                  key={key}
+                  type="button"
+                  role="tab"
+                  aria-selected={leadFormTab === key}
+                  className={leadFormTab === key ? "active" : ""}
+                  onClick={() => setLeadFormTab(key)}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
           )}
           {module.key === "potential" && formTab !== "pipeline" && (
             <Button
@@ -3526,6 +3771,7 @@ export function RecordDrawer({
     [action, setAction] = useState<{ type: string; target?: ModuleKey } | null>(
       null,
     ),
+    [routeModal, setRouteModal] = useState(false),
     [busy, setBusy] = useState(false);
   const r = detail.data?.record as RecordItem | undefined,
     module = r ? getModule(r.type)! : null,
@@ -3697,6 +3943,12 @@ export function RecordDrawer({
                   )}
                   {writable && r.type === "leads" && (
                     <>
+                      <Button
+                        variant="secondary"
+                        onClick={() => setRouteModal(true)}
+                      >
+                        Route Lead <ArrowRight size={14} />
+                      </Button>
                       <Button
                         onClick={() =>
                           setAction({ type: "promote", target: "potential" })
@@ -4815,6 +5067,16 @@ export function RecordDrawer({
           }}
         />
       )}
+      {routeModal && r && (
+        <RouteLeadModal
+          record={r}
+          onClose={() => setRouteModal(false)}
+          onDone={() => {
+            setRouteModal(false);
+            refresh();
+          }}
+        />
+      )}
     </>
   );
 }
@@ -5269,6 +5531,8 @@ function FilesTab({
   writable: boolean;
 }) {
   const [file, setFile] = useState<File | null>(null),
+    [paraCategory, setParaCategory] = useState<string>("Projects"),
+    [paraPath, setParaPath] = useState<string>(""),
     [busy, setBusy] = useState(false),
     [progress, setProgress] = useState(0),
     [error, setError] = useState<unknown>();
@@ -5284,9 +5548,13 @@ function FilesTab({
     setBusy(true);
     setError(undefined);
     try {
-      await upload(file, record.id, setProgress);
-      toast("File saved to Google Drive.");
+      await upload(file, record.id, setProgress, {
+        paraCategory,
+        ...(paraPath.trim() ? { paraPath: paraPath.trim() } : {}),
+      });
+      toast("File saved to Google Drive (PARA organized).");
       setFile(null);
+      setParaPath("");
       refresh();
     } catch (e) {
       setError(e);
@@ -5331,6 +5599,23 @@ function FilesTab({
               <span>
                 {file.name} · {(file.size / 1024).toFixed(0)} KB
               </span>
+              <div style={{ display: "flex", gap: 8, flexWrap: "wrap", width: "100%", maxWidth: 420 }}>
+                <Select
+                  aria-label="PARA category"
+                  value={paraCategory}
+                  onChange={(e) => setParaCategory(e.target.value)}
+                >
+                  <option value="Projects">1. Projects (Active)</option>
+                  <option value="Areas">2. Areas (Ongoing Ops)</option>
+                  <option value="Resources">3. Resources (Templates)</option>
+                  <option value="Archives">4. Archives (Inactive)</option>
+                </Select>
+                <Input
+                  placeholder="Folder (auto if blank, e.g. Projects/Sales)"
+                  value={paraPath}
+                  onChange={(e) => setParaPath(e.target.value)}
+                />
+              </div>
               <Button
                 onClick={save}
                 busy={busy}
@@ -5359,6 +5644,7 @@ function FilesTab({
                 <strong>{f.name}</strong>
                 <small>
                   {(Number(f.byte_size) / 1024).toFixed(0)} KB ·{" "}
+                  {f.para_category ? `${f.para_category} (${f.para_path || "General"}) · ` : ""}
                   {date(f.created_at)}
                 </small>
               </span>
@@ -5456,5 +5742,150 @@ function PaymentHistory({
         </Modal>
       )}
     </>
+  );
+}
+
+function RouteLeadModal({
+  record,
+  onClose,
+  onDone,
+}: {
+  record: RecordItem;
+  onClose: () => void;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const catalog = useQuery({
+    queryKey: ["catalog"],
+    queryFn: () => api("/api/v1/catalog"),
+  });
+  const users: any[] = catalog.data?.users || [];
+  const defaultDest =
+    record.data?.routingDestination === "Partnership" ||
+    record.data?.segment === "B2C" ||
+    record.data?.segment === "Community/Institution"
+      ? "Partnership"
+      : record.data?.routingDestination === "Marketing"
+        ? "Marketing"
+        : "Sales";
+  const defaultSeg =
+    record.data?.segment === "B2C" ||
+    record.data?.segment === "Community/Institution"
+      ? String(record.data.segment)
+      : "B2B";
+  const [destination, setDestination] = useState(defaultDest);
+  const [segment, setSegment] = useState(defaultSeg);
+  const [assignedTo, setAssignedTo] = useState("");
+  const [slaHours, setSlaHours] = useState(24);
+  const [reason, setReason] = useState("");
+  const [notes, setNotes] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<unknown>();
+
+  async function submit(e: React.FormEvent) {
+    e.preventDefault();
+    setBusy(true);
+    setError(undefined);
+    try {
+      await post(`/api/v1/routing/${record.id}/route`, {
+        destination,
+        segment,
+        assignedTo: assignedTo || null,
+        slaHours: Number(slaHours) || 24,
+        ...(reason.trim() ? { reason: reason.trim() } : {}),
+        ...(notes.trim() ? { notes: notes.trim() } : {}),
+      });
+      toast(`Lead routed to ${destination}.`);
+      qc.invalidateQueries({ queryKey: ["routing"] });
+      onDone();
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Modal
+      title={`Route Lead · ${record.company}`}
+      description={`${record.code} · Send to Sales, Partnership, or Marketing`}
+      onClose={onClose}
+    >
+      <form onSubmit={submit} className="action-form">
+        <FormError error={error} />
+        <label>
+          Destination Team
+          <Select
+            value={destination}
+            onChange={(e) => setDestination(e.target.value)}
+          >
+            <option value="Sales">Sales (B2B / Corporate)</option>
+            <option value="Partnership">Partnership (B2C / Community / Kolaborasi)</option>
+            <option value="Marketing">Marketing (Nurture / Re-qualify)</option>
+          </Select>
+        </label>
+        <label>
+          Lead Segment
+          <Select
+            value={segment}
+            onChange={(e) => setSegment(e.target.value)}
+          >
+            <option value="B2B">B2B</option>
+            <option value="B2C">B2C</option>
+            <option value="Community/Institution">Community / Institution</option>
+          </Select>
+        </label>
+        <label>
+          Assign PIC (Optional)
+          <Select
+            value={assignedTo}
+            onChange={(e) => setAssignedTo(e.target.value)}
+          >
+            <option value="">Unassigned (Team Queue)</option>
+            {users.map((u: any) => (
+              <option key={u.id} value={u.id}>
+                {u.name} · {u.role}
+              </option>
+            ))}
+          </Select>
+        </label>
+        <label>
+          Response SLA (Hours)
+          <Input
+            type="number"
+            min={1}
+            max={336}
+            value={slaHours}
+            onChange={(e) => setSlaHours(Number(e.target.value) || 24)}
+          />
+        </label>
+        <label>
+          Routing Reason / Context
+          <Input
+            value={reason}
+            onChange={(e) => setReason(e.target.value)}
+            placeholder="e.g. MQL verified, B2B CSR budget confirmed"
+          />
+        </label>
+        <label>
+          Handover Notes
+          <textarea
+            rows={3}
+            value={notes}
+            onChange={(e) => setNotes(e.target.value)}
+            placeholder="Key pain points, program interest, or follow-up instructions..."
+          />
+        </label>
+        <div className="dialog-footer">
+          <Button type="button" variant="secondary" onClick={onClose}>
+            Cancel
+          </Button>
+          <Button type="submit" busy={busy}>
+            Send to {destination}
+          </Button>
+        </div>
+      </form>
+    </Modal>
   );
 }

@@ -19,6 +19,7 @@ import {
 } from "@tanstack/react-query";
 import * as Icons from "lucide-react";
 import { MODULES, getModule, type RecordItem } from "../shared/modules";
+import { LeadRoutingPage, ParaFilesPage } from "./lead-routing";
 import { canAdmin, canAccessModule } from "../shared/permissions";
 import { api, post, money, date, ApiError } from "./api";
 import {
@@ -517,11 +518,29 @@ function Shell() {
                     </NavLink>
                   );
                 })}
+                {group === "ACQUISITION" && (
+                  <NavLink
+                    to="/routing"
+                    className="nav-link"
+                    data-nav-label="Lead Routing"
+                  >
+                    <Icons.GitBranch size={18} strokeWidth={1.6} />
+                    <span>Lead Routing</span>
+                  </NavLink>
+                )}
               </div>
             ),
           )}
           <div className="nav-group">
             <span className="nav-group-label">INSIGHTS</span>
+            <NavLink
+              to="/files"
+              className="nav-link"
+              data-nav-label="PARA Files"
+            >
+              <Icons.FolderKanban size={18} />
+              <span>PARA Files</span>
+            </NavLink>
             <NavLink
               to="/analytics"
               className="nav-link"
@@ -1218,6 +1237,8 @@ function App() {
                       ))}
                       <Route path="analytics" element={<AnalyticsPage />} />
                       <Route path="reports" element={<ReportsPage />} />
+                      <Route path="routing" element={<LeadRoutingPage />} />
+                      <Route path="files" element={<ParaFilesPage />} />
                       <Route
                         path="profile/security"
                         element={<SecurityPage />}

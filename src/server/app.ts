@@ -14,6 +14,7 @@ import { authRoutes, requireAuth } from "./auth";
 import { adminRoutes } from "./admin";
 import { importRoutes } from "./imports";
 import { driveRoutes, uploadDrive, driveStatus } from "./drive";
+import { routingRoutes } from "./lead-routing";
 import { audit } from "./audit";
 import ExcelJS from "exceljs";
 import { MODULES, getModule } from "../shared/modules";
@@ -218,7 +219,7 @@ app.get("/api/v1/record/:id", async (c) => {
     [r.id],
   );
   const files = await pool.query(
-    "SELECT id,name,mime_type,byte_size,created_at FROM crm_lh.files WHERE record_id=$1 ORDER BY created_at DESC",
+    "SELECT id,name,mime_type,byte_size,para_category,para_path,department_scope,para_tags,archived_at,created_at FROM crm_lh.files WHERE record_id=$1 ORDER BY created_at DESC",
     [r.id],
   );
   const allowed = MODULES.filter(
@@ -904,6 +905,7 @@ app.post("/api/v1/client-actions", async (c) => {
   return c.json({ ok: true });
 });
 app.route("/api/v1/drive", driveRoutes);
+app.route("/api/v1/routing", routingRoutes);
 app.route("/api/v1/imports", importRoutes);
 app.route("/api/v1/admin", adminRoutes);
 app.notFound((c) =>

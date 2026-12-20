@@ -14,6 +14,11 @@ import {
   type ModuleKey,
 } from "../shared/permissions";
 import { setting } from "./settings";
+import {
+  PARA_CATEGORIES,
+  suggestParaMetadata,
+  type ParaCategory,
+} from "../shared/crm-fields";
 type GoogleTokens = {
   refreshToken: string;
   accessToken?: string;
@@ -127,7 +132,23 @@ export async function uploadDrive(
   recordId: string | null,
   actor: { id: string; role: any },
   requestId: string,
-) {
+  para?: {
+    paraCategory?: ParaCategory;
+    paraPath?: string;
+    departmentScope?: string;
+    paraTags?: string[];
+  },
+): Promise<{
+  id: string;
+  name: string;
+  mime_type: string;
+  byte_size: number;
+  created_at: string;
+  para_category?: string;
+  para_path?: string;
+  department_scope?: string;
+  para_tags?: string[];
+}> {
   const row = await integration();
   if (!row)
     throw new AppError(
@@ -147,11 +168,13 @@ export async function uploadDrive(
             ? "imports"
             : "documents";
   let parent = meta.folders[categoryKey] || meta.rootId;
+  let recordMeta: any = null;
   if (recordId) {
     const record = await recordById(recordId, {
       user: actor as any,
       requestId,
     });
+    recordMeta = record;
     const q = `mimeType='application/vnd.google-apps.folder' and trashed=false and '${parent}' in parents and appProperties has { key='crmRecordId' and value='${recordId}' }`;
     const found = await driveFetch(
       `files?q=${encodeURIComponent(q)}&fields=files(id)&pageSize=1`,
@@ -213,10 +236,26 @@ export async function uploadDrive(
     access,
   );
   const uploaded = (await res.json()) as any;
+  const suggestedPara = suggestParaMetadata({
+    recordType: recordMeta?.type,
+    recordStatus: recordMeta?.status,
+    outcome: recordMeta?.outcome,
+    routingDestination: recordMeta?.data?.routingDestination,
+    category,
+    fileName: filename,
+  });
+  const paraCategory = para?.paraCategory || suggestedPara.paraCategory;
+  const paraPath = para?.paraPath?.trim() || suggestedPara.paraPath;
+  const departmentScope =
+    para?.departmentScope?.trim() || suggestedPara.departmentScope;
+  const paraTags = Array.isArray(para?.paraTags) ? para.paraTags : [];
   try {
     await tx(async (db) => {
       await db.query(
-        "INSERT INTO crm_lh.files(id,record_id,drive_id,name,mime_type,byte_size,sha256,category,actor_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)",
+        `INSERT INTO crm_lh.files(
+           id,record_id,drive_id,name,mime_type,byte_size,sha256,category,actor_id,
+           para_category,para_path,department_scope,para_tags,archived_at
+         ) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb,$14)`,
         [
           fileId,
           recordId,
@@ -227,6 +266,11 @@ export async function uploadDrive(
           createHash("sha256").update(bytes).digest("hex"),
           category,
           actor.id,
+          paraCategory,
+          paraPath,
+          departmentScope,
+          JSON.stringify(paraTags),
+          paraCategory === "Archives" ? new Date().toISOString() : null,
         ],
       );
       await audit(
@@ -258,6 +302,10 @@ export async function uploadDrive(
     name: filename,
     mime_type: mime,
     byte_size: bytes.length,
+    para_category: paraCategory,
+    para_path: paraPath,
+    department_scope: departmentScope,
+    para_tags: paraTags,
     created_at: new Date().toISOString(),
   };
 }
@@ -433,6 +481,15 @@ driveRoutes.post("/upload", async (c) => {
       "FILE_SIZE",
       "File kosong atau melebihi batas ukuran workspace.",
     );
+  const rawParaCat =
+    typeof body.paraCategory === "string" &&
+    PARA_CATEGORIES.includes(body.paraCategory as ParaCategory)
+      ? (body.paraCategory as ParaCategory)
+      : undefined;
+  const rawParaPath =
+    typeof body.paraPath === "string" ? body.paraPath : undefined;
+  const rawDeptScope =
+    typeof body.departmentScope === "string" ? body.departmentScope : undefined;
   return c.json(
     await uploadDrive(
       Buffer.from(await file.arrayBuffer()),
@@ -442,6 +499,11 @@ driveRoutes.post("/upload", async (c) => {
       recordId,
       actor.user,
       actor.requestId,
+      {
+        paraCategory: rawParaCat,
+        paraPath: rawParaPath,
+        departmentScope: rawDeptScope,
+      },
     ),
     201,
   );
@@ -527,4 +589,129 @@ driveRoutes.get("/files/:id/download", async (c) => {
       "Cache-Control": "no-store",
     },
   });
+});
+
+driveRoutes.get("/para", async (c) => {
+  const category = c.req.query("paraCategory") || "";
+  const paraPath = c.req.query("paraPath") || "";
+  const dept = c.req.query("departmentScope") || "";
+  const q = (c.req.query("q") || "").trim();
+  const user = c.get("user");
+
+  const where: string[] = ["1=1"];
+  const params: any[] = [];
+  const add = (v: unknown) => {
+    params.push(v);
+    return `$${params.length}`;
+  };
+
+  if (user.accountType === "intern") {
+    where.push(`(f.record_id IS NOT NULL OR f.actor_id = ${add(user.id)})`);
+  }
+  if (category && PARA_CATEGORIES.includes(category as ParaCategory)) {
+    where.push(`f.para_category = ${add(category)}`);
+  }
+  if (paraPath) {
+    where.push(`f.para_path = ${add(paraPath)}`);
+  }
+  if (dept) {
+    where.push(`f.department_scope = ${add(dept)}`);
+  }
+  if (q) {
+    const p = add(`%${q}%`);
+    where.push(
+      `(f.name ILIKE ${p} OR f.para_path ILIKE ${p} OR coalesce(r.company,'') ILIKE ${p} OR coalesce(r.code,'') ILIKE ${p})`,
+    );
+  }
+
+  const [filesRes, summaryRes, foldersRes] = await Promise.all([
+    pool.query(
+      `SELECT f.id, f.record_id, f.name, f.mime_type, f.byte_size, f.category,
+              f.para_category, f.para_path, f.department_scope, f.para_tags,
+              f.archived_at, f.created_at, f.updated_at,
+              u.name AS actor_name,
+              r.code AS record_code, r.company AS record_company, r.type AS record_type
+       FROM crm_lh.files f
+       LEFT JOIN crm_lh.users u ON u.id = f.actor_id
+       LEFT JOIN crm_lh.records r ON r.id = f.record_id
+       WHERE ${where.join(" AND ")}
+       ORDER BY f.updated_at DESC, f.created_at DESC
+       LIMIT 250`,
+      params,
+    ),
+    pool.query(
+      `SELECT
+         count(*)::int AS total,
+         count(*) FILTER (WHERE para_category = 'Projects')::int AS projects,
+         count(*) FILTER (WHERE para_category = 'Areas')::int AS areas,
+         count(*) FILTER (WHERE para_category = 'Resources')::int AS resources,
+         count(*) FILTER (WHERE para_category = 'Archives')::int AS archives
+       FROM crm_lh.files`,
+    ),
+    pool.query(
+      `SELECT para_category, para_path, count(*)::int AS count
+       FROM crm_lh.files
+       GROUP BY para_category, para_path
+       ORDER BY para_category, count(*) DESC, para_path`,
+    ),
+  ]);
+
+  return c.json({
+    items: filesRes.rows,
+    summary: summaryRes.rows[0] || {
+      total: 0,
+      projects: 0,
+      areas: 0,
+      resources: 0,
+      archives: 0,
+    },
+    folders: foldersRes.rows,
+  });
+});
+
+driveRoutes.patch("/files/:id/para", async (c) => {
+  const id = z.uuid().parse(c.req.param("id"));
+  const user = c.get("user");
+  if (["Viewer", "Analyst"].includes(user.role)) {
+    throw new AppError(403, "FORBIDDEN", "Tidak memiliki akses untuk mengatur folder PARA.");
+  }
+  const body = z
+    .object({
+      paraCategory: z.enum(["Projects", "Areas", "Resources", "Archives"]),
+      paraPath: z.string().trim().min(1).max(160),
+      departmentScope: z.string().trim().min(1).max(60).default("Shared"),
+      paraTags: z.array(z.string().trim().min(1).max(40)).max(12).optional(),
+    })
+    .parse(await c.req.json());
+
+  const { rows } = await pool.query(
+    `UPDATE crm_lh.files
+     SET para_category = $2,
+         para_path = $3,
+         department_scope = $4,
+         para_tags = COALESCE($5::jsonb, para_tags),
+         archived_at = CASE WHEN $2 = 'Archives' THEN COALESCE(archived_at, now()) ELSE NULL END,
+         updated_at = now()
+     WHERE id = $1
+     RETURNING id, name, para_category, para_path, department_scope, para_tags, archived_at, updated_at`,
+    [
+      id,
+      body.paraCategory,
+      body.paraPath,
+      body.departmentScope,
+      body.paraTags ? JSON.stringify(body.paraTags) : null,
+    ],
+  );
+  if (!rows[0]) {
+    throw new AppError(404, "FILE_NOT_FOUND", "File tidak ditemukan.");
+  }
+  await audit({
+    requestId: c.get("requestId"),
+    actor: user,
+    action: "file.para.move",
+    module: "files",
+    target: id,
+    detail: body,
+  });
+  return c.json(rows[0]);
 });

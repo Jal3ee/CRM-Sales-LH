@@ -772,3 +772,209 @@ export function evaluateReceivableMetrics(
     agingActionQuality,
   };
 }
+
+export const LEAD_TYPES = [
+  "Brand",
+  "Company",
+  "Individual",
+  "Community",
+  "NGO",
+  "School / Univ",
+  "Gov Institution",
+] as const;
+
+export const LEAD_SEGMENTS = ["B2B", "B2C", "Community/Institution"] as const;
+
+export const SOURCE_TYPES = [
+  "Paid",
+  "Organic",
+  "Referral",
+  "Collaboration",
+  "Outbound",
+] as const;
+
+export const LIFECYCLE_STAGES = [
+  "Lead",
+  "MQL",
+  "SQL",
+  "Disqualified",
+] as const;
+
+export const MQL_STATUSES = ["MQL", "Non-MQL", "Pending Review"] as const;
+
+export const ROUTING_DESTINATIONS = [
+  "Sales",
+  "Partnership",
+  "Marketing",
+] as const;
+
+export const ROUTING_STATUSES = [
+  "Pending",
+  "Sent",
+  "Accepted",
+  "Returned",
+  "Rerouted",
+  "Rejected",
+  "Nurture",
+] as const;
+
+export const DECISION_MAKER_STATUSES = [
+  "Decision Maker",
+  "PIC / User",
+  "Influencer",
+  "Unknown",
+] as const;
+
+export const BUDGET_STATUSES = [
+  "Confirmed",
+  "Budgeting",
+  "Estimated",
+  "Unknown",
+] as const;
+
+export const BUDGET_RANGES = [
+  "< Rp10 Juta",
+  "Rp10-25 Juta",
+  "Rp25-50 Juta",
+  "Rp50-100 Juta",
+  "Rp100-250 Juta",
+  "> Rp250 Juta",
+  "Unknown",
+] as const;
+
+export const PRIMARY_NEEDS = [
+  "CSR Environment",
+  "Brand Campaign",
+  "ESG / Sustainability",
+  "Tree Planting",
+  "Donation / Funding",
+  "Partnership / Collaboration",
+  "Employee Volunteering",
+  "Community Engagement",
+  "Other",
+] as const;
+
+export const PROGRAM_INTERESTS = [
+  "CorporaTree",
+  "CollaboraTree",
+  "SustainabiliTree",
+  "EducaTree",
+  "Green Buddy",
+  "Campaigner",
+  "Carbon Offset",
+  "Other",
+] as const;
+
+export const URGENCY_LEVELS = ["High", "Medium", "Low", "Unknown"] as const;
+export const LEAD_PRIORITIES = ["Hot", "Warm", "Cold"] as const;
+export const PREVIOUS_CSR_OPTIONS = [
+  "Yes",
+  "No",
+  "First Time",
+  "Unknown",
+] as const;
+
+export const PARA_CATEGORIES = [
+  "Projects",
+  "Areas",
+  "Resources",
+  "Archives",
+] as const;
+export type ParaCategory = (typeof PARA_CATEGORIES)[number];
+
+export const PARA_FOLDER_PRESETS: Record<ParaCategory, string[]> = {
+  Projects: [
+    "Projects/Sales",
+    "Projects/Partnership",
+    "Projects/Marketing",
+    "Projects/General",
+  ],
+  Areas: [
+    "Areas/Sales Ops",
+    "Areas/Partnership Ops",
+    "Areas/Marketing Ops",
+    "Areas/Finance & Admin",
+  ],
+  Resources: [
+    "Resources/Templates",
+    "Resources/Proposals & Decks",
+    "Resources/Guidelines & SOP",
+  ],
+  Archives: [
+    `Archives/${new Date().getFullYear()}`,
+    "Archives/Closed Won",
+    "Archives/Closed Lost",
+  ],
+};
+
+export function suggestParaMetadata(opts: {
+  recordType?: string;
+  recordStatus?: string;
+  outcome?: string;
+  routingDestination?: string;
+  category?: string;
+  fileName?: string;
+}): {
+  paraCategory: ParaCategory;
+  paraPath: string;
+  departmentScope: string;
+} {
+  const dest =
+    opts.routingDestination === "Partnership"
+      ? "Partnership"
+      : opts.routingDestination === "Marketing"
+        ? "Marketing"
+        : "Sales";
+  const cat = String(opts.category || "");
+  const fileName = String(opts.fileName || "");
+  const year = new Date().getFullYear();
+
+  if (cat === "backup" || cat.startsWith("export:")) {
+    return {
+      paraCategory: "Archives",
+      paraPath: `Archives/${year}`,
+      departmentScope: "Shared",
+    };
+  }
+  if (cat.startsWith("report:")) {
+    return {
+      paraCategory: "Areas",
+      paraPath: "Areas/Finance & Admin",
+      departmentScope: "Shared",
+    };
+  }
+  if (
+    opts.outcome === "won" ||
+    opts.outcome === "lost" ||
+    opts.outcome === "rejected" ||
+    opts.recordStatus === "Archived"
+  ) {
+    return {
+      paraCategory: "Archives",
+      paraPath:
+        opts.outcome === "won"
+          ? "Archives/Closed Won"
+          : "Archives/Closed Lost",
+      departmentScope: dest,
+    };
+  }
+  if (/template|sop|guide|guideline|deck|brochure|playbook/i.test(fileName)) {
+    return {
+      paraCategory: "Resources",
+      paraPath: "Resources/Templates",
+      departmentScope: "Shared",
+    };
+  }
+  if (opts.recordType === "documents" || opts.recordType === "receivables") {
+    return {
+      paraCategory: "Projects",
+      paraPath: `Projects/${dest}`,
+      departmentScope: dest,
+    };
+  }
+  return {
+    paraCategory: "Projects",
+    paraPath: `Projects/${dest}`,
+    departmentScope: dest,
+  };
+}

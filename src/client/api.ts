@@ -54,7 +54,7 @@ export async function api<T = any>(
   } catch {
     throw new ApiError(
       "NETWORK_ERROR",
-      "Koneksi terputus. Hasil penyimpanan belum terkonfirmasi.",
+      "Connection lost. Please check your network and try again.",
       0,
     );
   }
@@ -63,7 +63,7 @@ export async function api<T = any>(
     .catch(() => ({
       error: {
         code: "UNEXPECTED_RESPONSE",
-        message: "Respons layanan tidak dapat dibaca.",
+        message: "Unable to read server response.",
       },
     }));
   if (!response.ok) {
@@ -80,7 +80,7 @@ export async function api<T = any>(
     }
     throw new ApiError(
       data.error?.code || "ERROR",
-      data.error?.message || "Permintaan belum berhasil.",
+      data.error?.message || "Request failed.",
       response.status,
       data.error?.fieldErrors || {},
       data.error?.requestId,
@@ -108,7 +108,7 @@ export async function downloadBlob(
   } catch {
     throw new ApiError(
       "NETWORK_ERROR",
-      "Koneksi terputus saat mengunduh berkas.",
+      "Connection lost while downloading file.",
       0,
     );
   }
@@ -126,7 +126,7 @@ export async function downloadBlob(
     }
     throw new ApiError(
       data.error?.code || "EXPORT_FAILED",
-      data.error?.message || "Gagal mengunduh berkas Excel.",
+      data.error?.message || "Failed to export Excel file.",
       response.status,
     );
   }
@@ -162,6 +162,11 @@ export function upload(
   file: File,
   recordId: string,
   onProgress: (progress: number) => void,
+  para?: {
+    paraCategory?: string;
+    paraPath?: string;
+    departmentScope?: string;
+  },
 ): Promise<any> {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -171,52 +176,64 @@ export function upload(
       if (e.lengthComputable)
         onProgress(Math.round((e.loaded / e.total) * 100));
     };
-    xhr.onerror = () =>
-      reject(
-        new ApiError(
-          "NETWORK_ERROR",
-          "Koneksi unggahan terputus. Periksa daftar berkas sebelum mencoba lagi.",
-          0,
-        ),
-      );
-    xhr.onload = () => {
-      try {
-        const data = JSON.parse(xhr.responseText);
-        if (xhr.status >= 200 && xhr.status < 300) resolve(data);
-        else
+      xhr.onerror = () =>
+        reject(
+          new ApiError(
+            "NETWORK_ERROR",
+            "Upload connection lost. Please retry.",
+            0,
+          ),
+        );
+      xhr.onload = () => {
+        try {
+          const data = JSON.parse(xhr.responseText);
+          if (xhr.status >= 200 && xhr.status < 300) resolve(data);
+          else
+            reject(
+              new ApiError(
+                data.error?.code || "UPLOAD_FAILED",
+                data.error?.message || "Upload failed.",
+                xhr.status,
+              ),
+            );
+        } catch {
           reject(
             new ApiError(
-              data.error?.code || "UPLOAD_FAILED",
-              data.error?.message || "Unggahan gagal.",
+              "UPLOAD_FAILED",
+              "Invalid upload response.",
               xhr.status,
             ),
           );
-      } catch {
-        reject(
-          new ApiError(
-            "UPLOAD_FAILED",
-            "Respons unggahan tidak dapat dibaca.",
-            xhr.status,
-          ),
-        );
-      }
-    };
-    const form = new FormData();
-    form.append("recordId", recordId);
-    form.append("file", file);
-    xhr.send(form);
-  });
+        }
+      };
+      const form = new FormData();
+      form.append("recordId", recordId);
+      if (para?.paraCategory) form.append("paraCategory", para.paraCategory);
+      if (para?.paraPath) form.append("paraPath", para.paraPath);
+      if (para?.departmentScope)
+        form.append("departmentScope", para.departmentScope);
+      form.append("file", file);
+      xhr.send(form);
+    });
 }
-export function money(value:unknown){
- if(value===null||value===undefined||value==='')return 'Belum diisi';
- const raw=String(value);if(!/^-?\d+(\.\d{1,2})?$/.test(raw))return 'Nilai belum valid';
- const [whole,fraction='']=raw.split('.'),base=new Intl.NumberFormat('id-ID',{style:'currency',currency:'IDR',maximumFractionDigits:0}).format(BigInt(whole));
- return fraction&&Number(fraction)!==0?`${base},${fraction.padEnd(2,'0')}`:base;
+export function money(value: unknown) {
+  if (value === null || value === undefined || value === "") return "—";
+  const raw = String(value);
+  if (!/^-?\d+(\.\d{1,2})?$/.test(raw)) return "Invalid amount";
+  const [whole, fraction = ""] = raw.split("."),
+    base = new Intl.NumberFormat("id-ID", {
+      style: "currency",
+      currency: "IDR",
+      maximumFractionDigits: 0,
+    }).format(BigInt(whole));
+  return fraction && Number(fraction) !== 0
+    ? `${base},${fraction.padEnd(2, "0")}`
+    : base;
 }
 export const date = (value: unknown, withTime = false) =>
   !value
     ? "—"
-    : new Intl.DateTimeFormat("id-ID", {
+    : new Intl.DateTimeFormat("en-GB", {
         dateStyle: "medium",
         ...(withTime ? { timeStyle: "short" as const } : {}),
         timeZone: "Asia/Makassar",
