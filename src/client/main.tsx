@@ -358,9 +358,7 @@ function Shell() {
       ? inbox.data.unreadCount
       : inbox.data?.items?.filter((n: any) => !n.read_at).length || 0;
   useEffect(() => {
-    const baseTitle = catalog.data?.workspaceName
-      ? `${catalog.data.workspaceName} · Sales`
-      : "CRM Sales LH";
+    const baseTitle = "RelaTree CRM";
     document.title = count > 0 ? `(${count}) ${baseTitle}` : baseTitle;
     const badgeLabel = count > 99 ? "99+" : String(count);
     let link = document.querySelector<HTMLLinkElement>("link[rel='icon']");
