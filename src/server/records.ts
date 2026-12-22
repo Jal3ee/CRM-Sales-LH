@@ -355,8 +355,29 @@ function validateInput(type: ModuleKey, input: unknown, partial = false) {
         }
       }, "Format nilai uang tidak valid.");
     else if (f.type === "date") validator = z.iso.date();
+    else if (f.type === "month")
+      validator = z
+        .string()
+        .trim()
+        .refine(
+          (v) => /^\d{4}-\d{2}$/.test(v) || v.length <= 80,
+          "Format bulan tidak valid (YYYY-MM).",
+        );
     else if (f.type === "products")
       validator = z.array(z.string().max(120)).max(30);
+    else if (f.type === "multiselect")
+      validator = z.preprocess(
+        (v) =>
+          typeof v === "string"
+            ? v.trim()
+              ? v
+                  .split(",")
+                  .map((s) => s.trim())
+                  .filter(Boolean)
+              : []
+            : v,
+        z.array(z.string().max(160)).max(30),
+      );
     else if (f.type === "select" && f.options)
       validator = z
         .string()

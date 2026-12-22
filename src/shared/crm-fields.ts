@@ -874,6 +874,58 @@ export const PREVIOUS_CSR_OPTIONS = [
   "Unknown",
 ] as const;
 
+export const JOB_LEVELS = [
+  "C-Level / Executive",
+  "Owner / Founder",
+  "VP / Director",
+  "Head / General Manager",
+  "Manager",
+  "Supervisor / Team Lead",
+  "Staff / Specialist",
+  "Admin / Coordinator",
+  "Unknown",
+] as const;
+
+export const AUTHORITY_LEVELS = [
+  "Decision Maker (C-Level / Director)",
+  "Decision Maker (Manager / Head)",
+  "Decision Maker (Owner / Founder)",
+  "Key Influencer / Recommender",
+  "PIC / Operational User",
+  "Procurement / Finance Gatekeeper",
+  "Unknown",
+] as const;
+
+export const TARGET_LOCATIONS = [
+  "National / Multi-Province",
+  "Online / Virtual",
+  "DKI Jakarta",
+  "Banten",
+  "Jawa Barat",
+  "Jawa Tengah",
+  "DI Yogyakarta",
+  "Jawa Timur",
+  "Bali",
+  "Sumatera Utara",
+  "Sumatera Barat",
+  "Sumatera Selatan",
+  "Riau",
+  "Kepulauan Riau",
+  "Lampung",
+  "Kalimantan Barat",
+  "Kalimantan Tengah",
+  "Kalimantan Selatan",
+  "Kalimantan Timur",
+  "Kalimantan Utara",
+  "Sulawesi Selatan",
+  "Sulawesi Tengah",
+  "Sulawesi Utara",
+  "NTB",
+  "NTT",
+  "Maluku",
+  "Papua",
+] as const;
+
 export const PARA_CATEGORIES = [
   "Projects",
   "Areas",

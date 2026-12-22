@@ -467,7 +467,16 @@ const POTENTIAL_FORM_TABS = [
   {
     key: "bant",
     label: "2. BANT",
-    fields: ["amount", "authority", "needs", "timeline"],
+    fields: [
+      "amount",
+      "budgetStatus",
+      "authority",
+      "jobLevel",
+      "needs",
+      "needsNotes",
+      "timeline",
+      "targetLocation",
+    ],
   },
   {
     key: "pipeline",
@@ -1297,7 +1306,7 @@ export function RecordForm({
             const renderField = (f: Field) => (
               <div
                 data-field={f.key}
-                className={`field ${f.type === "textarea" || f.type === "products" || (module.key === "potential" && f.key === "nextAction") ? "full" : ""}`}
+                className={`field ${f.type === "textarea" || f.type === "products" || f.type === "multiselect" || (module.key === "potential" && f.key === "nextAction") ? "full" : ""}`}
                 key={f.key}
               >
                 <label htmlFor={`field-${f.key}`}>
@@ -1469,6 +1478,50 @@ export function RecordForm({
                       </label>
                     ))}
                   </div>
+                ) : f.type === "multiselect" ? (
+                  (() => {
+                    const rawVal = values[f.key];
+                    const selected: string[] = Array.isArray(rawVal)
+                      ? rawVal.map(String)
+                      : typeof rawVal === "string" && rawVal.trim()
+                        ? rawVal
+                            .split(",")
+                            .map((s) => s.trim())
+                            .filter(Boolean)
+                        : [];
+                    const opts = f.options || [];
+                    return (
+                      <div className="multiselect-wrap">
+                        <div className="multiselect-pills" role="group" aria-label={f.label}>
+                          {opts.map((opt) => {
+                            const active = selected.includes(opt);
+                            return (
+                              <button
+                                key={opt}
+                                type="button"
+                                className={`multiselect-pill ${active ? "active" : ""}`}
+                                aria-pressed={active}
+                                onClick={() => {
+                                  const next = active
+                                    ? selected.filter((v) => v !== opt)
+                                    : [...selected, opt];
+                                  set(f.key, next);
+                                }}
+                              >
+                                {active ? "✓ " : ""}
+                                {opt}
+                              </button>
+                            );
+                          })}
+                        </div>
+                        {selected.length > 0 && (
+                          <small className="muted">
+                            {selected.length} selected: {selected.join(", ")}
+                          </small>
+                        )}
+                      </div>
+                    );
+                  })()
                 ) : f.type === "textarea" ? (
                   <textarea
                     id={`field-${f.key}`}
@@ -1556,7 +1609,9 @@ export function RecordForm({
                           ? "email"
                           : f.type === "date"
                             ? "date"
-                            : "text"
+                            : f.type === "month"
+                              ? "month"
+                              : "text"
                     }
                     inputMode={f.type === "number" ? "decimal" : undefined}
                     value={values[f.key] || ""}
@@ -1632,7 +1687,16 @@ export function RecordForm({
                 ? formTab === "identity"
                   ? ["leadId", "title", "owner", "funnel", "products"]
                   : formTab === "bant"
-                    ? ["amount", "authority", "needs", "timeline"]
+                    ? [
+                        "amount",
+                        "budgetStatus",
+                        "authority",
+                        "jobLevel",
+                        "needs",
+                        "needsNotes",
+                        "timeline",
+                        "targetLocation",
+                      ]
                     : ["pipeline", "nextAction", "dueOn", "notes"]
                 : module.key === "leads"
                   ? leadFormTab === "identity"
@@ -1646,6 +1710,7 @@ export function RecordForm({
                         "city",
                         "contact",
                         "jobTitle",
+                        "jobLevel",
                         "decisionMakerStatus",
                         "decisionMakerName",
                         "phone",

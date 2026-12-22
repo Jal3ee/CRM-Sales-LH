@@ -24,11 +24,17 @@ export function missingBant(record: {
     ["authority", "Authority"],
     ["needs", "Needs"],
     ["timeline", "Timeline"],
-  ] as const)
-    if (
-      !String(record.data[key] || "").trim() ||
-      /^(?:-|n\/?a|unknown|belum)$/i.test(String(record.data[key]).trim())
-    )
+  ] as const) {
+    const raw = record.data[key];
+    if (Array.isArray(raw)) {
+      if (raw.filter((x) => String(x || "").trim()).length === 0)
+        missing.push(label);
+    } else if (
+      !String(raw || "").trim() ||
+      /^(?:-|n\/?a|unknown|belum)$/i.test(String(raw).trim())
+    ) {
       missing.push(label);
+    }
+  }
   return missing;
 }

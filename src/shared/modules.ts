@@ -5,6 +5,11 @@ import {
   RECEIVABLE_LAG_STATUSES,
   RECEIVABLE_AGING_QUALITY,
   RECEIVABLE_MONTHS,
+  JOB_LEVELS,
+  AUTHORITY_LEVELS,
+  TARGET_LOCATIONS,
+  PRIMARY_NEEDS,
+  BUDGET_STATUSES,
 } from "./crm-fields";
 import type { ModuleKey } from "./permissions";
 export type Field = {
@@ -14,9 +19,11 @@ export type Field = {
     | "text"
     | "email"
     | "date"
+    | "month"
     | "number"
     | "textarea"
     | "select"
+    | "multiselect"
     | "lead"
     | "potential"
     | "deal"
@@ -143,6 +150,12 @@ export const MODULES: ModuleDefinition[] = [
         placeholder: "e.g. CSR Manager, HRD",
       },
       {
+        key: "jobLevel",
+        label: "Job Level",
+        type: "select",
+        options: [...JOB_LEVELS],
+      },
+      {
         key: "decisionMakerStatus",
         label: "Decision Maker Status",
         type: "select",
@@ -220,18 +233,8 @@ export const MODULES: ModuleDefinition[] = [
       {
         key: "primaryNeed",
         label: "Primary Need",
-        type: "select",
-        options: [
-          "CSR Environment",
-          "Brand Campaign",
-          "ESG / Sustainability",
-          "Tree Planting",
-          "Donation / Funding",
-          "Partnership / Collaboration",
-          "Employee Volunteering",
-          "Community Engagement",
-          "Other",
-        ],
+        type: "multiselect",
+        options: [...PRIMARY_NEEDS],
       },
       {
         key: "programInterest",
@@ -281,8 +284,9 @@ export const MODULES: ModuleDefinition[] = [
       },
       {
         key: "timeline",
-        label: "Program Timeline",
-        placeholder: "e.g. Q1 2026 / 3 months",
+        label: "Program Timeline (Month)",
+        type: "month",
+        placeholder: "Select target month",
       },
       {
         key: "expectedStartDate",
@@ -298,7 +302,8 @@ export const MODULES: ModuleDefinition[] = [
       {
         key: "targetLocation",
         label: "Target Planting / Event Location",
-        placeholder: "e.g. Jawa Tengah, Kalimantan Timur",
+        type: "multiselect",
+        options: [...TARGET_LOCATIONS],
       },
       {
         key: "previousCsrExperience",
@@ -362,6 +367,12 @@ export const MODULES: ModuleDefinition[] = [
         label: "PIC Role / Title",
         placeholder: "e.g. CSR Manager, HRD",
       },
+      {
+        key: "jobLevel",
+        label: "Job Level",
+        type: "select",
+        options: [...JOB_LEVELS],
+      },
       { key: "phone", label: "WhatsApp", placeholder: "812-3456-7890" },
       {
         key: "email",
@@ -373,6 +384,12 @@ export const MODULES: ModuleDefinition[] = [
         key: "linkedin",
         label: "LinkedIn",
         placeholder: "https://www.linkedin.com/in/...",
+      },
+      {
+        key: "targetLocation",
+        label: "Target Location",
+        type: "multiselect",
+        options: [...TARGET_LOCATIONS],
       },
       { key: "campaign", label: "Campaign / List" },
       {
@@ -407,15 +424,53 @@ export const MODULES: ModuleDefinition[] = [
       { key: "products", label: "Products", type: "products" },
       { key: "amount", label: "Estimated Budget (Rp)", type: "number" },
       {
+        key: "budgetStatus",
+        label: "Budget Status",
+        type: "select",
+        options: [...BUDGET_STATUSES],
+      },
+      {
         key: "temperature",
         label: "Intensity",
         required: true,
         type: "select",
         options: ["Cold", "Warm", "Hot"],
       },
-      { key: "authority", label: "Decision Maker (Authority)" },
-      { key: "needs", label: "Client Needs", type: "textarea" },
-      { key: "timeline", label: "Project Timeline" },
+      {
+        key: "authority",
+        label: "Authority Role (Decision Maker)",
+        type: "select",
+        options: [...AUTHORITY_LEVELS],
+      },
+      {
+        key: "jobLevel",
+        label: "Authority Job Level",
+        type: "select",
+        options: [...JOB_LEVELS],
+      },
+      {
+        key: "needs",
+        label: "Client Needs",
+        type: "multiselect",
+        options: [...PRIMARY_NEEDS],
+      },
+      {
+        key: "needsNotes",
+        label: "Needs Detail / Brief",
+        type: "textarea",
+        placeholder: "Specific goals, participant count, or requirements",
+      },
+      {
+        key: "timeline",
+        label: "Project Timeline (Month)",
+        type: "month",
+      },
+      {
+        key: "targetLocation",
+        label: "Target Location",
+        type: "multiselect",
+        options: [...TARGET_LOCATIONS],
+      },
       ...next,
       notes,
     ],
@@ -477,8 +532,26 @@ export const MODULES: ModuleDefinition[] = [
       {
         key: "needs",
         label: "Brief / Needs",
-        type: "textarea",
+        type: "multiselect",
+        options: [...PRIMARY_NEEDS],
         required: true,
+      },
+      {
+        key: "needsNotes",
+        label: "Brief Details",
+        type: "textarea",
+        placeholder: "Detailed brief, goals, or scope",
+      },
+      {
+        key: "timeline",
+        label: "Target Timeline (Month)",
+        type: "month",
+      },
+      {
+        key: "targetLocation",
+        label: "Target Location",
+        type: "multiselect",
+        options: [...TARGET_LOCATIONS],
       },
       { key: "idea", label: "Proposed Concept", type: "textarea" },
       ...next,
@@ -512,6 +585,18 @@ export const MODULES: ModuleDefinition[] = [
         options: ["Connector", "Inner Circle", "NGO/Komunitas"],
       },
       ...contact,
+      {
+        key: "jobLevel",
+        label: "Job Level",
+        type: "select",
+        options: [...JOB_LEVELS],
+      },
+      {
+        key: "targetLocation",
+        label: "Target Location",
+        type: "multiselect",
+        options: [...TARGET_LOCATIONS],
+      },
       { key: "instagram", label: "Instagram" },
       { key: "linkedin", label: "LinkedIn" },
       ...next,

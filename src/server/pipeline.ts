@@ -141,8 +141,15 @@ export async function transitionPotential(
               "Budget harus angka rupiah.",
             ),
           authority: z.string().trim().max(500),
-          needs: z.string().trim().max(10000),
+          jobLevel: z.string().trim().max(120).optional(),
+          budgetStatus: z.string().trim().max(80).optional(),
+          needs: z.union([
+            z.string().trim().max(10000),
+            z.array(z.string().trim().max(160)).max(30),
+          ]),
+          needsNotes: z.string().trim().max(10000).optional(),
           timeline: z.string().trim().max(500),
+          targetLocation: z.array(z.string().trim().max(160)).max(30).optional(),
         })
         .strict()
         .optional(),
