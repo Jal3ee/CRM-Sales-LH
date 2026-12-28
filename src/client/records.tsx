@@ -25,7 +25,7 @@ import {
   evaluateReceivableMetrics,
 } from "../shared/crm-fields";
 import { Input, Select } from "./controls";
-import { useState, useEffect, type FormEvent } from "react";
+import { useState, useEffect, useRef, type FormEvent } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ImportButton } from "./imports";
@@ -484,6 +484,220 @@ const POTENTIAL_FORM_TABS = [
     fields: ["temperature", "nextAction", "dueOn", "notes"],
   },
 ];
+const LEAD_FORM_TABS = [
+  {
+    key: "identity" as const,
+    label: "1. Company & Contact",
+    primary: [
+      "company",
+      "owner",
+      "leadType",
+      "segment",
+      "contact",
+      "phone",
+      "email",
+      "jobTitle",
+      "jobLevel",
+      "city",
+      "industry",
+      "scale",
+    ],
+    optional: [
+      "decisionMakerStatus",
+      "decisionMakerName",
+      "website",
+      "socialProfile",
+      "address",
+    ],
+  },
+  {
+    key: "acquisition" as const,
+    label: "2. Source & Need",
+    primary: [
+      "source",
+      "sourceType",
+      "channel",
+      "campaignName",
+      "programInterest",
+      "primaryNeed",
+      "targetLocation",
+      "problemObjective",
+    ],
+    optional: [
+      "landingAsset",
+      "previousCsrExperience",
+      "plannedCollaboration",
+    ],
+  },
+  {
+    key: "qualification" as const,
+    label: "3. Qualification & Routing",
+    primary: [
+      "status",
+      "routingDestination",
+      "leadPriority",
+      "lifecycleStage",
+      "budgetStatus",
+      "budgetRange",
+      "timeline",
+      "urgency",
+      "notes",
+    ],
+    optional: [
+      "expectedStartDate",
+      "mqlStatus",
+      "mqlDate",
+      "mqlReason",
+      "disqualificationReason",
+      "budgetNotes",
+      "followUpNotes",
+    ],
+  },
+];
+
+function CompactMultiSelect({
+  label,
+  options,
+  selected,
+  onChange,
+}: {
+  label: string;
+  options: string[];
+  selected: string[];
+  onChange: (next: string[]) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  const [filterText, setFilterText] = useState("");
+  const rootRef = useRef<HTMLDivElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    function onDocDown(e: MouseEvent) {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", onDocDown);
+    return () => document.removeEventListener("mousedown", onDocDown);
+  }, [open]);
+
+  const filtered = filterText.trim()
+    ? options.filter((o) =>
+        o.toLowerCase().includes(filterText.trim().toLowerCase()),
+      )
+    : options;
+
+  return (
+    <div className="compact-ms" ref={rootRef}>
+      <div
+        role="button"
+        tabIndex={0}
+        aria-expanded={open}
+        aria-label={label}
+        className={`compact-ms-trigger ${open ? "is-open" : ""}`}
+        onClick={() => setOpen((v) => !v)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            setOpen((v) => !v);
+          } else if (e.key === "Escape") {
+            setOpen(false);
+          }
+        }}
+      >
+        <div className="compact-ms-chips">
+          {selected.length === 0 ? (
+            <span className="compact-ms-placeholder">Select options…</span>
+          ) : (
+            <>
+              {selected.slice(0, 3).map((item) => (
+                <span key={item} className="compact-ms-chip">
+                  {item}
+                  <button
+                    type="button"
+                    aria-label={`Remove ${item}`}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onChange(selected.filter((x) => x !== item));
+                    }}
+                  >
+                    ×
+                  </button>
+                </span>
+              ))}
+              {selected.length > 3 && (
+                <span className="compact-ms-more">+{selected.length - 3}</span>
+              )}
+            </>
+          )}
+        </div>
+        <span className="compact-ms-caret" aria-hidden="true">
+          ▾
+        </span>
+      </div>
+      {open && (
+        <div className="compact-ms-popover">
+          {options.length > 8 && (
+            <div className="compact-ms-search">
+              <Input
+                placeholder={`Filter ${label.toLowerCase()}…`}
+                value={filterText}
+                onChange={(e) => setFilterText(e.target.value)}
+              />
+            </div>
+          )}
+          <div className="compact-ms-options" role="group" aria-label={label}>
+            {filtered.length === 0 ? (
+              <small className="muted">No matching option</small>
+            ) : (
+              filtered.map((opt) => {
+                const active = selected.includes(opt);
+                return (
+                  <button
+                    key={opt}
+                    type="button"
+                    className={`multiselect-pill ${active ? "active" : ""}`}
+                    aria-pressed={active}
+                    onClick={() =>
+                      onChange(
+                        active
+                          ? selected.filter((v) => v !== opt)
+                          : [...selected, opt],
+                      )
+                    }
+                  >
+                    {active ? "✓ " : ""}
+                    {opt}
+                  </button>
+                );
+              })
+            )}
+          </div>
+          <div className="compact-ms-footer">
+            {selected.length > 0 ? (
+              <button
+                type="button"
+                className="text-button"
+                onClick={() => onChange([])}
+              >
+                Clear ({selected.length})
+              </button>
+            ) : (
+              <span />
+            )}
+            <button
+              type="button"
+              className="text-button"
+              onClick={() => setOpen(false)}
+            >
+              Done
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
 function buildPotentialDefaults(
   source: RecordItem,
   current: Record<string, any> = {},
@@ -665,7 +879,10 @@ export function RecordForm({
     [inlineContact, setInlineContact] = useState(false),
     [leadFormTab, setLeadFormTab] = useState<
       "identity" | "acquisition" | "qualification"
-    >("identity");
+    >("identity"),
+    [showLeadOptional, setShowLeadOptional] = useState<
+      Record<string, boolean>
+    >({});
   const weeklyPlan =
     module.key === "potential"
       ? buildPotentialNextActionWeeks({
@@ -723,6 +940,18 @@ export function RecordForm({
   }
   async function save(e: FormEvent) {
     e.preventDefault();
+    if (module.key === "leads") {
+      if (!String(values.company || "").trim()) {
+        setError({ message: "Company name is required." });
+        setLeadFormTab("identity");
+        return;
+      }
+      if (!String(values.source || "").trim()) {
+        setError({ message: "Please select Original Source in step 2." });
+        setLeadFormTab("acquisition");
+        return;
+      }
+    }
     if (module.key === "potential") {
       if (!String(values.leadId || "").trim()) {
         setError({ message: "Please select or create a Lead first." });
@@ -840,6 +1069,17 @@ export function RecordForm({
     } catch (e) {
       setError(e);
       const field = Object.keys((e as ApiError).fields || {})[0];
+      if (module.key === "leads" && field) {
+        const lStep = LEAD_FORM_TABS.find(
+          (t) => t.primary.includes(field) || t.optional.includes(field),
+        );
+        if (lStep) {
+          setLeadFormTab(lStep.key);
+          if (lStep.optional.includes(field)) {
+            setShowLeadOptional((prev) => ({ ...prev, [lStep.key]: true }));
+          }
+        }
+      }
       const step = POTENTIAL_FORM_TABS.find((t) => t.fields.includes(field));
       if (step) setFormTab(step.key);
       if ((e as ApiError).code === "BANT_REQUIRED") setFormTab("bant");
@@ -858,117 +1098,39 @@ export function RecordForm({
       <form noValidate onSubmit={save} className="record-form">
         <div className="record-form-body">
           <FormError error={error} />
-          {["leads", "potential", "outbound"].includes(module.key) && (
-            <EntryStamp record={record} kind={module.key} />
-          )}
           {module.key === "leads" && (
             <div
               className="form-step-tabs"
               role="tablist"
               aria-label="All Leads form sections"
             >
-              {(
-                [
-                  ["identity", "1. Identity & Contact"],
-                  ["acquisition", "2. Acquisition & Need"],
-                  ["qualification", "3. Qualification & Routing"],
-                ] as const
-              ).map(([key, label]) => (
-                <button
-                  key={key}
-                  type="button"
-                  role="tab"
-                  aria-selected={leadFormTab === key}
-                  className={leadFormTab === key ? "active" : ""}
-                  onClick={() => setLeadFormTab(key)}
-                >
-                  {label}
-                </button>
-              ))}
+              {LEAD_FORM_TABS.map((t) => {
+                const isDone =
+                  t.key === "identity"
+                    ? Boolean(String(values.company || "").trim())
+                    : t.key === "acquisition"
+                      ? Boolean(String(values.source || "").trim())
+                      : true;
+                return (
+                  <button
+                    key={t.key}
+                    type="button"
+                    role="tab"
+                    aria-selected={leadFormTab === t.key}
+                    className={leadFormTab === t.key ? "active" : ""}
+                    onClick={() => setLeadFormTab(t.key)}
+                  >
+                    {t.label}
+                    {t.key !== "qualification" && (
+                      <small style={{ opacity: 0.75, marginLeft: 5 }}>
+                        {isDone ? "✓" : "•"}
+                      </small>
+                    )}
+                  </button>
+                );
+              })}
             </div>
           )}
-          {module.key === "potential" && (() => {
-            const checklist = potentialMandatoryChecklist({
-              amount: values.amount,
-              dueOn: values.dueOn,
-              entered_at: record?.entered_at,
-              outcome: record?.outcome || "open",
-              status: values.status || record?.status,
-              data: { ...selectedLead.data?.record?.data, ...values },
-            });
-            const missing = checklist.items.filter((i) => !i.ok);
-            return (
-              <div
-                className="callout"
-                style={{
-                  margin: "0 0 14px",
-                  padding: "10px 14px",
-                  display: "flex",
-                  flexDirection: "column",
-                  gap: 8,
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    justifyContent: "space-between",
-                    alignItems: "center",
-                    gap: 10,
-                    flexWrap: "wrap",
-                  }}
-                >
-                  <strong style={{ fontSize: 12 }}>
-                    Required Fields: {checklist.completed}/{checklist.total} (
-                    {checklist.pct}%)
-                  </strong>
-                  <Badge tone={missing.length === 0 ? "success" : "warning"}>
-                    {missing.length === 0
-                      ? "✓ Complete"
-                      : `${missing.length} required left`}
-                  </Badge>
-                </div>
-                <div
-                  style={{
-                    height: 6,
-                    borderRadius: 999,
-                    background: "var(--inset)",
-                    overflow: "hidden",
-                  }}
-                >
-                  <div
-                    style={{
-                      width: `${checklist.pct}%`,
-                      height: "100%",
-                      background:
-                        missing.length === 0
-                          ? "var(--success, #2fb370)"
-                          : "var(--warning, #e5a00d)",
-                      transition: "width 0.2s ease",
-                    }}
-                  />
-                </div>
-                {missing.length > 0 && (
-                  <div
-                    className="inline-actions"
-                    style={{ flexWrap: "wrap", gap: 6 }}
-                  >
-                    <small className="muted">Jump to:</small>
-                    {missing.map((m) => (
-                      <button
-                        key={m.key}
-                        type="button"
-                        className="text-button"
-                        style={{ fontSize: 11 }}
-                        onClick={() => setFormTab(m.tab)}
-                      >
-                        + {m.label}
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
-            );
-          })()}
           {module.key === "potential" && (() => {
             const checklist = potentialMandatoryChecklist({
               amount: values.amount,
@@ -1131,35 +1293,6 @@ export function RecordForm({
               );
             })()}
 
-          {module.key === "potential" && formTab === "bant" && (
-            <div className="bant-panel">
-              <strong>BANT</strong>
-              <p>Required for Warm and Hot stages.</p>
-              <div className="bant-checks">
-                {["Budget", "Authority", "Needs", "Timeline"].map((label) => (
-                  <Badge
-                    key={label}
-                    tone={
-                      missingBant({
-                        amount: values.amount,
-                        data: values,
-                      }).includes(label)
-                        ? "warning"
-                        : "success"
-                    }
-                  >
-                    {missingBant({
-                      amount: values.amount,
-                      data: values,
-                    }).includes(label)
-                      ? "○"
-                      : "✓"}{" "}
-                    {label}
-                  </Badge>
-                ))}
-              </div>
-            </div>
-          )}
           {["leads", "outbound"].includes(module.key) &&
             (duplicates.data?.items?.length || 0) > 0 && (
               <div
@@ -1298,20 +1431,50 @@ export function RecordForm({
             const activeTab =
               POTENTIAL_FORM_TABS.find((t) => t.key === formTab) ||
               POTENTIAL_FORM_TABS[0];
-            const visible = module.fields.filter(
-              (f) =>
-                module.key !== "potential" ||
-                activeTab.fields.includes(f.key),
+            const activeLeadTab =
+              LEAD_FORM_TABS.find((t) => t.key === leadFormTab) ||
+              LEAD_FORM_TABS[0];
+            const hasLeadOptionalValues =
+              module.key === "leads" &&
+              activeLeadTab.optional.some((k) => {
+                const v = values[k];
+                return Array.isArray(v)
+                  ? v.length > 0
+                  : Boolean(String(v ?? "").trim());
+              });
+            const leadOptionalOpen =
+              Boolean(showLeadOptional[activeLeadTab.key]) ||
+              hasLeadOptionalValues;
+            const activeLeadKeys = [
+              ...activeLeadTab.primary,
+              ...(leadOptionalOpen ? activeLeadTab.optional : []),
+            ];
+            const visible = module.fields.filter((f) =>
+              module.key === "potential"
+                ? activeTab.fields.includes(f.key)
+                : module.key === "leads"
+                  ? activeLeadKeys.includes(f.key)
+                  : true,
             );
+            const bantRequiredNow =
+              module.key === "potential" &&
+              ["Warm", "Hot"].includes(String(values.temperature || ""));
             const renderField = (f: Field) => (
               <div
                 data-field={f.key}
-                className={`field ${f.type === "textarea" || f.type === "products" || f.type === "multiselect" || (module.key === "potential" && f.key === "nextAction") ? "full" : ""}`}
+                className={`field ${f.type === "textarea" || f.type === "products" || (module.key === "potential" && f.key === "nextAction") ? "full" : ""}`}
                 key={f.key}
               >
                 <label htmlFor={`field-${f.key}`}>
                   {f.label}
-                  {(f.required || (module.key === "potential" && f.key === "nextAction" && weeklyPlan?.isActive)) && (
+                  {(f.required ||
+                    (bantRequiredNow &&
+                      ["amount", "authority", "needs", "timeline"].includes(
+                        f.key,
+                      )) ||
+                    (module.key === "potential" &&
+                      f.key === "nextAction" &&
+                      weeklyPlan?.isActive)) && (
                     <span className="required"> *</span>
                   )}
                 </label>
@@ -1489,37 +1652,13 @@ export function RecordForm({
                             .map((s) => s.trim())
                             .filter(Boolean)
                         : [];
-                    const opts = f.options || [];
                     return (
-                      <div className="multiselect-wrap">
-                        <div className="multiselect-pills" role="group" aria-label={f.label}>
-                          {opts.map((opt) => {
-                            const active = selected.includes(opt);
-                            return (
-                              <button
-                                key={opt}
-                                type="button"
-                                className={`multiselect-pill ${active ? "active" : ""}`}
-                                aria-pressed={active}
-                                onClick={() => {
-                                  const next = active
-                                    ? selected.filter((v) => v !== opt)
-                                    : [...selected, opt];
-                                  set(f.key, next);
-                                }}
-                              >
-                                {active ? "✓ " : ""}
-                                {opt}
-                              </button>
-                            );
-                          })}
-                        </div>
-                        {selected.length > 0 && (
-                          <small className="muted">
-                            {selected.length} selected: {selected.join(", ")}
-                          </small>
-                        )}
-                      </div>
+                      <CompactMultiSelect
+                        label={f.label}
+                        options={f.options || []}
+                        selected={selected}
+                        onChange={(next) => set(f.key, next)}
+                      />
                     );
                   })()
                 ) : f.type === "textarea" ? (
@@ -1699,58 +1838,7 @@ export function RecordForm({
                       ]
                     : ["pipeline", "nextAction", "dueOn", "notes"]
                 : module.key === "leads"
-                  ? leadFormTab === "identity"
-                    ? [
-                        "company",
-                        "leadType",
-                        "segment",
-                        "owner",
-                        "industry",
-                        "scale",
-                        "city",
-                        "contact",
-                        "jobTitle",
-                        "jobLevel",
-                        "decisionMakerStatus",
-                        "decisionMakerName",
-                        "phone",
-                        "email",
-                        "website",
-                        "socialProfile",
-                        "address",
-                      ]
-                    : leadFormTab === "acquisition"
-                      ? [
-                          "sourceType",
-                          "source",
-                          "channel",
-                          "campaignName",
-                          "landingAsset",
-                          "primaryNeed",
-                          "programInterest",
-                          "problemObjective",
-                          "targetLocation",
-                          "previousCsrExperience",
-                          "plannedCollaboration",
-                        ]
-                      : [
-                          "lifecycleStage",
-                          "mqlStatus",
-                          "mqlDate",
-                          "mqlReason",
-                          "disqualificationReason",
-                          "leadPriority",
-                          "budgetStatus",
-                          "budgetRange",
-                          "budgetNotes",
-                          "timeline",
-                          "expectedStartDate",
-                          "urgency",
-                          "routingDestination",
-                          "status",
-                          "followUpNotes",
-                          "notes",
-                        ]
+                  ? activeLeadKeys
                   : module.key === "outbound"
                     ? [
                         "company",
@@ -1800,37 +1888,59 @@ export function RecordForm({
                 !(module.key === "potential" && f.key === "temperature"),
             );
             return (
-              <div
-                className={`record-input-grid record-input-grid--${module.key}`}
-                data-form-tab={formTab}
-              >
-                {[...order, ...extra.map((f) => f.key)].map((key) => {
-                  if (key === "owner")
-                    return (
-                      <div className="field-slot" data-field="owner" key={key}>
-                        {ownerField}
-                      </div>
-                    );
-                  if (key === "status")
-                    return record ||
-                      ["outbound", "leads"].includes(module.key) ? (
-                      <div className="field-slot" data-field="status" key={key}>
-                        {statusField}
-                      </div>
-                    ) : null;
-                  if (key === "pipeline")
-                    return (
-                      <div className="stage-intensity-grid" key={key}>
-                        {statusField}
-                        {renderField(
-                          module.fields.find((f) => f.key === "temperature")!,
-                        )}
-                      </div>
-                    );
-                  const field = visible.find((f) => f.key === key);
-                  return field ? renderField(field) : null;
-                })}
-              </div>
+              <>
+                <div
+                  className={`record-input-grid record-input-grid--${module.key}`}
+                  data-form-tab={module.key === "leads" ? leadFormTab : formTab}
+                >
+                  {[...order, ...extra.map((f) => f.key)].map((key) => {
+                    if (key === "owner")
+                      return (
+                        <div className="field-slot" data-field="owner" key={key}>
+                          {ownerField}
+                        </div>
+                      );
+                    if (key === "status")
+                      return record ||
+                        ["outbound", "leads"].includes(module.key) ? (
+                        <div className="field-slot" data-field="status" key={key}>
+                          {statusField}
+                        </div>
+                      ) : null;
+                    if (key === "pipeline")
+                      return (
+                        <div className="stage-intensity-grid" key={key}>
+                          {statusField}
+                          {renderField(
+                            module.fields.find((f) => f.key === "temperature")!,
+                          )}
+                        </div>
+                      );
+                    const field = visible.find((f) => f.key === key);
+                    return field ? renderField(field) : null;
+                  })}
+                </div>
+                {module.key === "leads" &&
+                  activeLeadTab.optional.length > 0 &&
+                  !hasLeadOptionalValues && (
+                    <div className="optional-toggle-row">
+                      <button
+                        type="button"
+                        className="text-button"
+                        onClick={() =>
+                          setShowLeadOptional((prev) => ({
+                            ...prev,
+                            [activeLeadTab.key]: !leadOptionalOpen,
+                          }))
+                        }
+                      >
+                        {leadOptionalOpen
+                          ? "− Hide optional fields"
+                          : `+ More optional fields (${activeLeadTab.optional.length})`}
+                      </button>
+                    </div>
+                  )}
+              </>
             );
           })()}
         </div>
@@ -1839,6 +1949,36 @@ export function RecordForm({
           <Button type="button" variant="secondary" onClick={close}>
             Cancel
           </Button>
+          {module.key === "leads" && leadFormTab !== "identity" && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                setLeadFormTab(
+                  leadFormTab === "qualification" ? "acquisition" : "identity",
+                )
+              }
+            >
+              <ChevronLeft size={15} /> Back
+            </Button>
+          )}
+          {module.key === "leads" && leadFormTab !== "qualification" && (
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() =>
+                setLeadFormTab(
+                  leadFormTab === "identity" ? "acquisition" : "qualification",
+                )
+              }
+            >
+              Next:{" "}
+              {leadFormTab === "identity"
+                ? "Source & Need"
+                : "Qualification"}{" "}
+              <ChevronRight size={15} />
+            </Button>
+          )}
           {module.key === "potential" && formTab !== "identity" && (
             <Button
               type="button"
@@ -4154,89 +4294,6 @@ export function RecordDrawer({
                 )}
                 {tab === "overview" && (
                   <>
-                    <EntryStamp record={r} />
-                    {r.type === "potential" &&
-                      r.outcome === "open" &&
-                      (() => {
-                        const checklist = potentialMandatoryChecklist(r as any);
-                        const missing = checklist.items.filter((i) => !i.ok);
-                        return (
-                          <div
-                            className="callout"
-                            style={{
-                              margin: "0 0 14px",
-                              padding: "10px 14px",
-                              display: "flex",
-                              flexDirection: "column",
-                              gap: 8,
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: "flex",
-                                justifyContent: "space-between",
-                                alignItems: "center",
-                                gap: 10,
-                                flexWrap: "wrap",
-                              }}
-                            >
-                              <strong style={{ fontSize: 12 }}>
-                                Required Fields:{" "}
-                                {checklist.completed}/{checklist.total} (
-                                {checklist.pct}%)
-                              </strong>
-                              <Badge
-                                tone={missing.length === 0 ? "success" : "warning"}
-                              >
-                                {missing.length === 0
-                                  ? "✓ Complete"
-                                  : `${missing.length} missing`}
-                              </Badge>
-                            </div>
-                            <div
-                              style={{
-                                height: 5,
-                                borderRadius: 999,
-                                background: "var(--inset)",
-                                overflow: "hidden",
-                              }}
-                            >
-                              <div
-                                style={{
-                                  width: `${checklist.pct}%`,
-                                  height: "100%",
-                                  background:
-                                    missing.length === 0
-                                      ? "var(--success, #2fb370)"
-                                      : "var(--warning, #e5a00d)",
-                                }}
-                              />
-                            </div>
-                            {missing.length > 0 && writable && (
-                              <div
-                                className="inline-actions"
-                                style={{ flexWrap: "wrap", gap: 6 }}
-                              >
-                                <small className="muted">Complete:</small>
-                                {missing.map((m) => (
-                                  <button
-                                    key={m.key}
-                                    type="button"
-                                    className="text-button"
-                                    style={{ fontSize: 11 }}
-                                    onClick={() => {
-                                      setEditTab(m.tab);
-                                      setEditing(true);
-                                    }}
-                                  >
-                                    + {m.label}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
-                          </div>
-                        );
-                      })()}
                     {r.type === "leads" &&
                       canAdmin(user!.role) &&
                       (r.data.duplicateReview as any)?.status === "pending" &&
@@ -5666,7 +5723,7 @@ function RouteLeadModal({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>();
 
-  async function submit(e: React.FormEvent) {
+  async function submit(e: FormEvent) {
     e.preventDefault();
     setBusy(true);
     setError(undefined);

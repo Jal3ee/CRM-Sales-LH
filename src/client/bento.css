@@ -36,10 +36,7 @@
 .record-input-grid > [data-field="discovery"],
 .record-input-grid > [data-field="funnel"],
 .record-input-grid > [data-field="owner"],
-.record-input-grid > [data-field="dueOn"],
-.record-input-grid--leads > [data-field="contact"],
-.record-input-grid--leads > [data-field="phone"],
-.record-input-grid--leads > [data-field="email"] {
+.record-input-grid > [data-field="dueOn"] {
   grid-column: span 4;
 }
 .record-input-grid > .full,
@@ -54,23 +51,16 @@
 .record-input-grid > [data-field="address"] {
   grid-column: span 8;
 }
-.record-input-grid--leads > [data-field="industry"],
-.record-input-grid--leads > [data-field="scale"],
-.record-input-grid--leads > [data-field="city"],
-.record-input-grid--leads > [data-field="contact"],
-.record-input-grid--leads > [data-field="jobTitle"],
-.record-input-grid--leads > [data-field="phone"],
-.record-input-grid--leads > [data-field="source"],
-.record-input-grid--leads > [data-field="channel"],
-.record-input-grid--leads > [data-field="status"] {
-  grid-column: span 4;
-}
-.record-input-grid--leads > [data-field="email"],
-.record-input-grid--leads > [data-field="website"] {
+.record-input-grid--leads > .field,
+.record-input-grid--leads > .field-slot {
   grid-column: span 6;
 }
+.record-input-grid--leads > .full,
 .record-input-grid--leads > [data-field="address"],
-.record-input-grid--leads > [data-field="notes"] {
+.record-input-grid--leads > [data-field="notes"],
+.record-input-grid--leads > [data-field="problemObjective"],
+.record-input-grid--leads > [data-field="plannedCollaboration"],
+.record-input-grid--leads > [data-field="followUpNotes"] {
   grid-column: 1 / -1;
 }
 .record-input-grid--outbound > [data-field="industry"],
@@ -103,8 +93,9 @@
 .record-input-grid--potential[data-form-tab="identity"] > [data-field="email"] {
   grid-column: span 6;
 }
-.record-input-grid--potential[data-form-tab="bant"] > [data-field="timeline"] {
-  grid-column: 1/-1;
+.record-input-grid--potential[data-form-tab="bant"] > [data-field="timeline"],
+.record-input-grid--potential[data-form-tab="bant"] > [data-field="targetLocation"] {
+  grid-column: span 6;
 }
 .record-input-grid .field > label {
   font-size: 13px;
