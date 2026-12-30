@@ -758,12 +758,16 @@ export function RecordForm({
   record,
   defaults = {},
   initialTab = "identity",
+  inline = false,
+  readOnly = false,
 }: {
   module: ModuleDefinition;
   onClose: () => void;
   record?: RecordItem;
   defaults?: Record<string, any>;
   initialTab?: string;
+  inline?: boolean;
+  readOnly?: boolean;
 }) {
   const catalog = useCatalog(),
     refresh = useRefresh(),
@@ -1058,12 +1062,13 @@ export function RecordForm({
         }
       }
       await refresh();
+      setDirty(false);
       toast(
         record
           ? "Changes saved."
           : `${module.singular[0].toUpperCase() + module.singular.slice(1)} created.`,
       );
-      onClose();
+      if (!inline) onClose();
       return result;
     } catch (e) {
       setError(e);
@@ -1087,14 +1092,16 @@ export function RecordForm({
       setBusy(false);
     }
   }
-  return (
-    <Modal
-      title={record ? `Edit ${module.singular}` : module.primary}
-      description={record ? record.code : undefined}
-      onClose={close}
-      wide
+  const formEl = (
+    <form
+      noValidate
+      onSubmit={save}
+      className={`record-form ${inline ? "record-form--inline" : ""}`}
     >
-      <form noValidate onSubmit={save} className="record-form">
+      <fieldset
+        disabled={readOnly}
+        style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}
+      >
         <div className="record-form-body">
           <FormError error={error} />
           {module.key === "leads" && (
@@ -1943,11 +1950,16 @@ export function RecordForm({
             );
           })()}
         </div>
+      </fieldset>
         <div className="dialog-footer">
-          <span className="muted small">* Required</span>
-          <Button type="button" variant="secondary" onClick={close}>
-            Cancel
-          </Button>
+          <span className="muted small">
+            {readOnly ? "Read-only" : "* Required"}
+          </span>
+          {!inline && (
+            <Button type="button" variant="secondary" onClick={close}>
+              Cancel
+            </Button>
+          )}
           {module.key === "leads" && leadFormTab !== "identity" && (
             <Button
               type="button"
@@ -2001,12 +2013,24 @@ export function RecordForm({
               <ChevronRight size={15} />
             </Button>
           )}
-          <Button busy={busy} type="submit">
-            <Check size={16} />{" "}
-            {record ? "Save changes" : `Save ${module.singular}`}
-          </Button>
+          {!readOnly && (
+            <Button busy={busy} type="submit">
+              <Check size={16} />{" "}
+              {record ? "Save changes" : `Save ${module.singular}`}
+            </Button>
+          )}
         </div>
       </form>
+  );
+  if (inline) return formEl;
+  return (
+    <Modal
+      title={record ? `Edit ${module.singular}` : module.primary}
+      description={record ? record.code : undefined}
+      onClose={close}
+      wide
+    >
+      {formEl}
     </Modal>
   );
 }
@@ -3783,7 +3807,7 @@ export function RecordDrawer({
     toast = useToast(),
     navigate = useNavigate();
   const [projectBusy, setProjectBusy] = useState(false);
-  const [tab, setTab] = useState("overview"),
+  const [tab, setTab] = useState("edit"),
     [operation, setOperation] = useState<
       "edit" | "handover" | "archive" | "restore" | "void" | null
     >(null),
@@ -3940,17 +3964,6 @@ export function RecordDrawer({
                       >
                         <Pencil size={14} />
                         Edit details
-                      </Button>
-                    )}
-                  {writable &&
-                    module!.fields.length > 0 &&
-                    !["receivables"].includes(r.type) &&
-                    (r.type !== "potential" || r.outcome === "open") && (
-                      <Button
-                        variant="secondary"
-                        onClick={() => setEditing(true)}
-                      >
-                        <Pencil size={14} /> Edit
                       </Button>
                     )}
                   {writable && r.type === "outbound" && !r.lead_id && (
@@ -4198,7 +4211,7 @@ export function RecordDrawer({
                 </fieldset>
                 <div className="detail-tabs">
                   {[
-                    ["overview", "Overview"],
+                    ["edit", writable ? "Edit" : "Details"],
                     ...(r.type === "potential"
                       ? [
                           ["bant", "BANT"],
@@ -4280,12 +4293,29 @@ export function RecordDrawer({
                     writable={writable && r.outcome === "open"}
                     onOpenFullEdit={() => {
                       setEditTab("bant");
-                      setEditing(true);
+                      setTab("edit");
                     }}
                   />
                 )}
-                {tab === "overview" && (
+                {tab === "edit" && (
                   <>
+                    {module && module.fields.length > 0 && (
+                      <div style={{ marginBottom: 18 }}>
+                        <RecordForm
+                          key={`${r.id}-${r.version}-${editTab}`}
+                          module={module}
+                          record={r}
+                          initialTab={editTab}
+                          inline
+                          readOnly={
+                            !writable ||
+                            (r.type === "potential" && r.outcome !== "open") ||
+                            r.type === "receivables"
+                          }
+                          onClose={() => {}}
+                        />
+                      </div>
+                    )}
                     {r.type === "leads" &&
                       canAdmin(user!.role) &&
                       (r.data.duplicateReview as any)?.status === "pending" &&

@@ -4095,6 +4095,9 @@ main {
 .record-form {
   padding: 18px 24px 20px;
 }
+.record-form--inline {
+  padding: 4px 0 8px;
+}
 .record-form .form-step-tabs {
   display: inline-flex;
   flex-wrap: wrap;
