@@ -13,7 +13,7 @@ RELEASE="/opt/crm-sales-lh/releases/v0.6-health-20261019"
 install -d -o crm-sales-lh -g crm-sales-lh -m 755 "$RELEASE"
 
 python3 - "$ARCHIVE" "$RELEASE" <<'PY'
-import sys
+import shutil, sys
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -23,6 +23,11 @@ with ZipFile(archive_path) as z:
     for name in z.namelist():
         if not (root / name).resolve().is_relative_to(root):
             raise RuntimeError(f"Unsafe path in archive: {name}")
+    # Remove stale source directories so deleted files don't break TypeScript builds
+    for stale_dir in ("src", "db", "tests", "tools", "public"):
+        target = root / stale_dir
+        if target.exists():
+            shutil.rmtree(target)
     z.extractall(root)
 PY
 
