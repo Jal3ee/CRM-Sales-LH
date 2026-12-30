@@ -14,7 +14,6 @@ import { authRoutes, requireAuth } from "./auth";
 import { adminRoutes } from "./admin";
 import { importRoutes } from "./imports";
 import { driveRoutes, uploadDrive, driveStatus } from "./drive";
-import { routingRoutes } from "./lead-routing";
 import { audit } from "./audit";
 import ExcelJS from "exceljs";
 import { MODULES, getModule } from "../shared/modules";
@@ -905,7 +904,6 @@ app.post("/api/v1/client-actions", async (c) => {
   return c.json({ ok: true });
 });
 app.route("/api/v1/drive", driveRoutes);
-app.route("/api/v1/routing", routingRoutes);
 app.route("/api/v1/imports", importRoutes);
 app.route("/api/v1/admin", adminRoutes);
 app.notFound((c) =>

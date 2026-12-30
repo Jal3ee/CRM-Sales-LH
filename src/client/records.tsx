@@ -531,10 +531,9 @@ const LEAD_FORM_TABS = [
   },
   {
     key: "qualification" as const,
-    label: "3. Qualification & Routing",
+    label: "3. Qualification & Notes",
     primary: [
       "status",
-      "routingDestination",
       "leadPriority",
       "lifecycleStage",
       "budgetStatus",
@@ -3794,7 +3793,6 @@ export function RecordDrawer({
     [action, setAction] = useState<{ type: string; target?: ModuleKey } | null>(
       null,
     ),
-    [routeModal, setRouteModal] = useState(false),
     [busy, setBusy] = useState(false);
   const r = detail.data?.record as RecordItem | undefined,
     module = r ? getModule(r.type)! : null,
@@ -3966,12 +3964,6 @@ export function RecordDrawer({
                   )}
                   {writable && r.type === "leads" && (
                     <>
-                      <Button
-                        variant="secondary"
-                        onClick={() => setRouteModal(true)}
-                      >
-                        Route Lead <ArrowRight size={14} />
-                      </Button>
                       <Button
                         onClick={() =>
                           setAction({ type: "promote", target: "potential" })
@@ -5007,16 +4999,6 @@ export function RecordDrawer({
           }}
         />
       )}
-      {routeModal && r && (
-        <RouteLeadModal
-          record={r}
-          onClose={() => setRouteModal(false)}
-          onDone={() => {
-            setRouteModal(false);
-            refresh();
-          }}
-        />
-      )}
     </>
   );
 }
@@ -5682,150 +5664,5 @@ function PaymentHistory({
         </Modal>
       )}
     </>
-  );
-}
-
-function RouteLeadModal({
-  record,
-  onClose,
-  onDone,
-}: {
-  record: RecordItem;
-  onClose: () => void;
-  onDone: () => void;
-}) {
-  const toast = useToast();
-  const qc = useQueryClient();
-  const catalog = useQuery({
-    queryKey: ["catalog"],
-    queryFn: () => api("/api/v1/catalog"),
-  });
-  const users: any[] = catalog.data?.users || [];
-  const defaultDest =
-    record.data?.routingDestination === "Partnership" ||
-    record.data?.segment === "B2C" ||
-    record.data?.segment === "Community/Institution"
-      ? "Partnership"
-      : record.data?.routingDestination === "Marketing"
-        ? "Marketing"
-        : "Sales";
-  const defaultSeg =
-    record.data?.segment === "B2C" ||
-    record.data?.segment === "Community/Institution"
-      ? String(record.data.segment)
-      : "B2B";
-  const [destination, setDestination] = useState(defaultDest);
-  const [segment, setSegment] = useState(defaultSeg);
-  const [assignedTo, setAssignedTo] = useState("");
-  const [slaHours, setSlaHours] = useState(24);
-  const [reason, setReason] = useState("");
-  const [notes, setNotes] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<unknown>();
-
-  async function submit(e: FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(undefined);
-    try {
-      await post(`/api/v1/routing/${record.id}/route`, {
-        destination,
-        segment,
-        assignedTo: assignedTo || null,
-        slaHours: Number(slaHours) || 24,
-        ...(reason.trim() ? { reason: reason.trim() } : {}),
-        ...(notes.trim() ? { notes: notes.trim() } : {}),
-      });
-      toast(`Lead routed to ${destination}.`);
-      qc.invalidateQueries({ queryKey: ["routing"] });
-      onDone();
-    } catch (err) {
-      setError(err);
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Modal
-      title={`Route Lead · ${record.company}`}
-      description={`${record.code} · Send to Sales, Partnership, or Marketing`}
-      onClose={onClose}
-    >
-      <form onSubmit={submit} className="action-form">
-        <FormError error={error} />
-        <label>
-          Destination Team
-          <Select
-            value={destination}
-            onChange={(e) => setDestination(e.target.value)}
-          >
-            <option value="Sales">Sales (B2B / Corporate)</option>
-            <option value="Partnership">Partnership (B2C / Community / Kolaborasi)</option>
-            <option value="Marketing">Marketing (Nurture / Re-qualify)</option>
-          </Select>
-        </label>
-        <label>
-          Lead Segment
-          <Select
-            value={segment}
-            onChange={(e) => setSegment(e.target.value)}
-          >
-            <option value="B2B">B2B</option>
-            <option value="B2C">B2C</option>
-            <option value="Community/Institution">Community / Institution</option>
-          </Select>
-        </label>
-        <label>
-          Assign PIC (Optional)
-          <Select
-            value={assignedTo}
-            onChange={(e) => setAssignedTo(e.target.value)}
-          >
-            <option value="">Unassigned (Team Queue)</option>
-            {users.map((u: any) => (
-              <option key={u.id} value={u.id}>
-                {u.name} · {u.role}
-              </option>
-            ))}
-          </Select>
-        </label>
-        <label>
-          Response SLA (Hours)
-          <Input
-            type="number"
-            min={1}
-            max={336}
-            value={slaHours}
-            onChange={(e) => setSlaHours(Number(e.target.value) || 24)}
-          />
-        </label>
-        <label>
-          Routing Reason / Context
-          <Input
-            value={reason}
-            onChange={(e) => setReason(e.target.value)}
-            placeholder="e.g. MQL verified, B2B CSR budget confirmed"
-          />
-        </label>
-        <label>
-          Handover Notes
-          <textarea
-            rows={3}
-            value={notes}
-            onChange={(e) => setNotes(e.target.value)}
-            placeholder="Key pain points, program interest, or follow-up instructions..."
-          />
-        </label>
-        <div className="dialog-footer">
-          <Button type="button" variant="secondary" onClick={onClose}>
-            Cancel
-          </Button>
-          <Button type="submit" busy={busy}>
-            Send to {destination}
-          </Button>
-        </div>
-      </form>
-    </Modal>
   );
 }

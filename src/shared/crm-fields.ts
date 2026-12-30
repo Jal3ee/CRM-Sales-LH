@@ -802,22 +802,6 @@ export const LIFECYCLE_STAGES = [
 
 export const MQL_STATUSES = ["MQL", "Non-MQL", "Pending Review"] as const;
 
-export const ROUTING_DESTINATIONS = [
-  "Sales",
-  "Partnership",
-  "Marketing",
-] as const;
-
-export const ROUTING_STATUSES = [
-  "Pending",
-  "Sent",
-  "Accepted",
-  "Returned",
-  "Rerouted",
-  "Rejected",
-  "Nurture",
-] as const;
-
 export const DECISION_MAKER_STATUSES = [
   "Decision Maker",
   "PIC / User",

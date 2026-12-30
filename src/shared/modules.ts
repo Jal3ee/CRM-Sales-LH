@@ -318,12 +318,6 @@ export const MODULES: ModuleDefinition[] = [
         placeholder: "Past CSR type or collaboration plan",
       },
       {
-        key: "routingDestination",
-        label: "Handover Destination",
-        type: "select",
-        options: ["Sales", "Partnership", "Marketing"],
-      },
-      {
         key: "address",
         label: "Office Address",
         type: "textarea",
