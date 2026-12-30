@@ -159,34 +159,34 @@ function RecordSelect({
   const scoredMatches =
     field.type === "lead"
       ? [...(records.data?.items || [])]
-          .map((r: RecordItem) => {
-            const comp = (r.company || "").toLowerCase(),
-              code = (r.code || "").toLowerCase(),
-              city = String(r.data?.city || "").toLowerCase(),
-              ind = String(r.data?.industry || "").toLowerCase();
-            let score = 0;
-            if (!queryNorm) score = 1;
-            else if (comp === queryNorm || code === queryNorm) score = 100;
-            else if (comp.startsWith(queryNorm) || code.startsWith(queryNorm))
-              score = 80;
-            else if (comp.includes(queryNorm) || code.includes(queryNorm))
-              score = 60;
-            else if (city.includes(queryNorm) || ind.includes(queryNorm))
-              score = 40;
-            else {
-              const tokens = queryNorm.split(/\s+/).filter(Boolean);
-              const hits = tokens.filter(
-                (t) =>
-                  comp.includes(t) || code.includes(t) || city.includes(t),
-              ).length;
-              score = hits * 15;
-            }
-            return { r, score };
-          })
-          .filter((x) => x.score > 0)
-          .sort((a, b) => b.score - a.score)
-          .slice(0, 4)
-          .map((x) => x.r)
+        .map((r: RecordItem) => {
+          const comp = (r.company || "").toLowerCase(),
+            code = (r.code || "").toLowerCase(),
+            city = String(r.data?.city || "").toLowerCase(),
+            ind = String(r.data?.industry || "").toLowerCase();
+          let score = 0;
+          if (!queryNorm) score = 1;
+          else if (comp === queryNorm || code === queryNorm) score = 100;
+          else if (comp.startsWith(queryNorm) || code.startsWith(queryNorm))
+            score = 80;
+          else if (comp.includes(queryNorm) || code.includes(queryNorm))
+            score = 60;
+          else if (city.includes(queryNorm) || ind.includes(queryNorm))
+            score = 40;
+          else {
+            const tokens = queryNorm.split(/\s+/).filter(Boolean);
+            const hits = tokens.filter(
+              (t) =>
+                comp.includes(t) || code.includes(t) || city.includes(t),
+            ).length;
+            score = hits * 15;
+          }
+          return { r, score };
+        })
+        .filter((x) => x.score > 0)
+        .sort((a, b) => b.score - a.score)
+        .slice(0, 4)
+        .map((x) => x.r)
       : [];
   const activeRecord =
     choices.find((r) => r.id === value) || selected.data?.record;
@@ -291,11 +291,11 @@ function RecordSelect({
           {records.isPending
             ? "Loading…"
             : "Select " +
-              (field.type === "lead"
-                ? "lead"
-                : field.type === "potential"
-                  ? "Potential"
-                  : "Sales Deal")}
+            (field.type === "lead"
+              ? "lead"
+              : field.type === "potential"
+                ? "Potential"
+                : "Sales Deal")}
         </option>
         {choices.map((r: RecordItem) => (
           <option key={r.id} value={r.id}>
@@ -559,11 +559,13 @@ function CompactMultiSelect({
   options,
   selected,
   onChange,
+  disabled = false,
 }: {
   label: string;
   options: string[];
   selected: string[];
   onChange: (next: string[]) => void;
+  disabled?: boolean;
 }) {
   const [open, setOpen] = useState(false);
   const [filterText, setFilterText] = useState("");
@@ -582,20 +584,24 @@ function CompactMultiSelect({
 
   const filtered = filterText.trim()
     ? options.filter((o) =>
-        o.toLowerCase().includes(filterText.trim().toLowerCase()),
-      )
+      o.toLowerCase().includes(filterText.trim().toLowerCase()),
+    )
     : options;
 
   return (
     <div className="compact-ms" ref={rootRef}>
       <div
         role="button"
-        tabIndex={0}
+        tabIndex={disabled ? -1 : 0}
         aria-expanded={open}
+        aria-disabled={disabled}
         aria-label={label}
-        className={`compact-ms-trigger ${open ? "is-open" : ""}`}
-        onClick={() => setOpen((v) => !v)}
+        className={`compact-ms-trigger ${open ? "is-open" : ""} ${disabled ? "is-disabled" : ""}`}
+        onClick={() => {
+          if (!disabled) setOpen((v) => !v);
+        }}
         onKeyDown={(e) => {
+          if (disabled) return;
           if (e.key === "Enter" || e.key === " ") {
             e.preventDefault();
             setOpen((v) => !v);
@@ -612,16 +618,18 @@ function CompactMultiSelect({
               {selected.slice(0, 3).map((item) => (
                 <span key={item} className="compact-ms-chip">
                   {item}
-                  <button
-                    type="button"
-                    aria-label={`Remove ${item}`}
-                    onClick={(e) => {
-                      e.stopPropagation();
-                      onChange(selected.filter((x) => x !== item));
-                    }}
-                  >
-                    ×
-                  </button>
+                  {!disabled && (
+                    <button
+                      type="button"
+                      aria-label={`Remove ${item}`}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onChange(selected.filter((x) => x !== item));
+                      }}
+                    >
+                      ×
+                    </button>
+                  )}
                 </span>
               ))}
               {selected.length > 3 && (
@@ -778,57 +786,57 @@ export function RecordForm({
   const [values, setValues] = useState<Record<string, any>>(() => ({
     ...(module.key === "potential"
       ? {
-          funnel: catalog.data?.funnels?.[0] || "Prospect",
-          temperature: "Cold",
-          status: catalog.data?.stages?.[0] || "Pre-Meeting",
-        }
+        funnel: catalog.data?.funnels?.[0] || "Prospect",
+        temperature: "Cold",
+        status: catalog.data?.stages?.[0] || "Pre-Meeting",
+      }
       : module.key === "outbound"
         ? { contactStatus: "Not contacted yet", status: "Awareness" }
         : {}),
     ...record?.data,
     ...(record
       ? {
-          title: record.title,
-          company: record.company,
-          amount: record.amount || "",
-          ownerId: record.owner_id,
-          status: record.status,
-          dueOn: record.due_on?.slice(0, 10) || "",
-          leadId: record.lead_id || "",
-          opportunityId: record.opportunity_id || "",
-          dealId: record.deal_id || "",
-        }
+        title: record.title,
+        company: record.company,
+        amount: record.amount || "",
+        ownerId: record.owner_id,
+        status: record.status,
+        dueOn: record.due_on?.slice(0, 10) || "",
+        leadId: record.lead_id || "",
+        opportunityId: record.opportunity_id || "",
+        dealId: record.deal_id || "",
+      }
       : module.key === "receivables"
         ? (() => {
-            const defaultDue = new Date(
-              new Date(today() + "T12:00:00Z").getTime() +
-                (catalog.data?.defaultTermDays ?? 30) * 86400000,
-            )
-              .toISOString()
-              .slice(0, 10);
-            return {
-              invoiceNumber: `${catalog.data?.invoicePrefix || "INV-LH"}-${today().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`,
-              dueOn: defaultDue,
-              paymentTerm: "One Time Payment",
-              paymentMonth: monthNameFromDate(defaultDue),
-              lagStatus: "On-going",
-              agingActionQuality: "Ongoing Next Action",
-            };
-          })()
+          const defaultDue = new Date(
+            new Date(today() + "T12:00:00Z").getTime() +
+            (catalog.data?.defaultTermDays ?? 30) * 86400000,
+          )
+            .toISOString()
+            .slice(0, 10);
+          return {
+            invoiceNumber: `${catalog.data?.invoicePrefix || "INV-LH"}-${today().replaceAll("-", "")}-${crypto.randomUUID().slice(0, 5).toUpperCase()}`,
+            dueOn: defaultDue,
+            paymentTerm: "One Time Payment",
+            paymentMonth: monthNameFromDate(defaultDue),
+            lagStatus: "On-going",
+            agingActionQuality: "Ongoing Next Action",
+          };
+        })()
         : module.key === "documents"
           ? {
-              documentType: "Invoice",
-              requestType: getDocumentRequestOptions("Invoice")[0]?.label || "",
-              requestedOn: today(),
-              dueOn: addWorkingDays(
-                today(),
-                getDocumentSlaDays(
-                  "Invoice",
-                  getDocumentRequestOptions("Invoice")[0]?.label,
-                ),
+            documentType: "Invoice",
+            requestType: getDocumentRequestOptions("Invoice")[0]?.label || "",
+            requestedOn: today(),
+            dueOn: addWorkingDays(
+              today(),
+              getDocumentSlaDays(
+                "Invoice",
+                getDocumentRequestOptions("Invoice")[0]?.label,
               ),
-              status: "Requested",
-            }
+            ),
+            status: "Requested",
+          }
           : {}),
     ...defaults,
   }));
@@ -889,17 +897,17 @@ export function RecordForm({
   const weeklyPlan =
     module.key === "potential"
       ? buildPotentialNextActionWeeks({
-          enteredAt: record?.entered_at,
-          outcome: record?.outcome || "open",
-          archivedAt: record?.archived_at,
-          status: values.status || record?.status,
-          closedAt: record?.closed_at,
-          lostAt: record?.lost_at,
-          rejectedAt: record?.rejected_at,
-          updatedAt: record?.updated_at,
-          existingWeekly: values.nextActionWeekly,
-          fallbackNextAction: values.nextAction,
-        })
+        enteredAt: record?.entered_at,
+        outcome: record?.outcome || "open",
+        archivedAt: record?.archived_at,
+        status: values.status || record?.status,
+        closedAt: record?.closed_at,
+        lostAt: record?.lost_at,
+        rejectedAt: record?.rejected_at,
+        updatedAt: record?.updated_at,
+        existingWeekly: values.nextActionWeekly,
+        fallbackNextAction: values.nextAction,
+      })
       : null;
   async function close() {
     if (busy) return;
@@ -915,7 +923,7 @@ export function RecordForm({
       post("/api/v1/client-actions", {
         action: "form.cancel",
         module: module.key,
-      }).catch(() => {});
+      }).catch(() => { });
       onClose();
     }
   }
@@ -1481,12 +1489,12 @@ export function RecordForm({
                     (module.key === "potential" &&
                       f.key === "nextAction" &&
                       weeklyPlan?.isActive)) && (
-                    <span className="required"> *</span>
-                  )}
+                      <span className="required"> *</span>
+                    )}
                 </label>
                 {module.key === "potential" &&
-                f.key === "nextAction" &&
-                weeklyPlan ? (
+                  f.key === "nextAction" &&
+                  weeklyPlan ? (
                   <div className="weekly-next-action-list">
                     {weeklyPlan.slots.map((slot) => (
                       <div
@@ -1565,13 +1573,13 @@ export function RecordForm({
                             module.key === "potential"
                               ? buildPotentialDefaults(source, { ...old, leadId: v })
                               : {
-                                  ...old,
-                                  leadId: v,
-                                  company: source.company || old.company || "",
-                                  contact: source.data.contact || "",
-                                  email: source.data.email || "",
-                                  phone: source.data.phone || "",
-                                },
+                                ...old,
+                                leadId: v,
+                                company: source.company || old.company || "",
+                                contact: source.data.contact || "",
+                                email: source.data.email || "",
+                                phone: source.data.phone || "",
+                              },
                           );
                         if (f.type === "potential" && source)
                           setValues((old) => ({
@@ -1638,8 +1646,8 @@ export function RecordForm({
                               e.target.checked
                                 ? [...(values[f.key] || []), p]
                                 : (values[f.key] || []).filter(
-                                    (v: string) => v !== p,
-                                  ),
+                                  (v: string) => v !== p,
+                                ),
                             )
                           }
                         />
@@ -1654,15 +1662,16 @@ export function RecordForm({
                       ? rawVal.map(String)
                       : typeof rawVal === "string" && rawVal.trim()
                         ? rawVal
-                            .split(",")
-                            .map((s) => s.trim())
-                            .filter(Boolean)
+                          .split(",")
+                          .map((s) => s.trim())
+                          .filter(Boolean)
                         : [];
                     return (
                       <CompactMultiSelect
                         label={f.label}
                         options={f.options || []}
                         selected={selected}
+                        disabled={readOnly}
                         onChange={(next) => set(f.key, next)}
                       />
                     );
@@ -1833,38 +1842,38 @@ export function RecordForm({
                   ? ["leadId", "title", "owner", "funnel", "products"]
                   : formTab === "bant"
                     ? [
-                        "amount",
-                        "budgetStatus",
-                        "authority",
-                        "jobLevel",
-                        "needs",
-                        "needsNotes",
-                        "timeline",
-                        "targetLocation",
-                      ]
+                      "amount",
+                      "budgetStatus",
+                      "authority",
+                      "jobLevel",
+                      "needs",
+                      "needsNotes",
+                      "timeline",
+                      "targetLocation",
+                    ]
                     : ["pipeline", "nextAction", "dueOn", "notes"]
                 : module.key === "leads"
                   ? activeLeadKeys
                   : module.key === "outbound"
                     ? [
-                        "company",
-                        "owner",
-                        "industry",
-                        "scale",
-                        "city",
-                        "contact",
-                        "jobTitle",
-                        "phone",
-                        "email",
-                        "linkedin",
-                        "campaign",
-                        "contactStatus",
-                        "status",
-                        "nextAction",
-                        "dueOn",
-                        "notes",
-                      ]
-                  : [
+                      "company",
+                      "owner",
+                      "industry",
+                      "scale",
+                      "city",
+                      "contact",
+                      "jobTitle",
+                      "phone",
+                      "email",
+                      "linkedin",
+                      "campaign",
+                      "contactStatus",
+                      "status",
+                      "nextAction",
+                      "dueOn",
+                      "notes",
+                    ]
+                    : [
                       "company",
                       "owner",
                       "title",
@@ -1951,76 +1960,76 @@ export function RecordForm({
           })()}
         </div>
       </fieldset>
-        <div className="dialog-footer">
-          <span className="muted small">
-            {readOnly ? "Read-only" : "* Required"}
-          </span>
-          {!inline && (
-            <Button type="button" variant="secondary" onClick={close}>
-              Cancel
-            </Button>
-          )}
-          {module.key === "leads" && leadFormTab !== "identity" && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setLeadFormTab(
-                  leadFormTab === "qualification" ? "acquisition" : "identity",
-                )
-              }
-            >
-              <ChevronLeft size={15} /> Back
-            </Button>
-          )}
-          {module.key === "leads" && leadFormTab !== "qualification" && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setLeadFormTab(
-                  leadFormTab === "identity" ? "acquisition" : "qualification",
-                )
-              }
-            >
-              Next:{" "}
-              {leadFormTab === "identity"
-                ? "Source & Need"
-                : "Qualification"}{" "}
-              <ChevronRight size={15} />
-            </Button>
-          )}
-          {module.key === "potential" && formTab !== "identity" && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setFormTab(formTab === "pipeline" ? "bant" : "identity")
-              }
-            >
-              <ChevronLeft size={15} /> Back
-            </Button>
-          )}
-          {module.key === "potential" && formTab !== "pipeline" && (
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() =>
-                setFormTab(formTab === "identity" ? "bant" : "pipeline")
-              }
-            >
-              Next: {formTab === "identity" ? "BANT" : "Pipeline"}{" "}
-              <ChevronRight size={15} />
-            </Button>
-          )}
-          {!readOnly && (
-            <Button busy={busy} type="submit">
-              <Check size={16} />{" "}
-              {record ? "Save changes" : `Save ${module.singular}`}
-            </Button>
-          )}
-        </div>
-      </form>
+      <div className="dialog-footer">
+        <span className="muted small">
+          {readOnly ? "Read-only" : "* Required"}
+        </span>
+        {!inline && (
+          <Button type="button" variant="secondary" onClick={close}>
+            Cancel
+          </Button>
+        )}
+        {module.key === "leads" && leadFormTab !== "identity" && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              setLeadFormTab(
+                leadFormTab === "qualification" ? "acquisition" : "identity",
+              )
+            }
+          >
+            <ChevronLeft size={15} /> Back
+          </Button>
+        )}
+        {module.key === "leads" && leadFormTab !== "qualification" && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              setLeadFormTab(
+                leadFormTab === "identity" ? "acquisition" : "qualification",
+              )
+            }
+          >
+            Next:{" "}
+            {leadFormTab === "identity"
+              ? "Source & Need"
+              : "Qualification"}{" "}
+            <ChevronRight size={15} />
+          </Button>
+        )}
+        {module.key === "potential" && formTab !== "identity" && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              setFormTab(formTab === "pipeline" ? "bant" : "identity")
+            }
+          >
+            <ChevronLeft size={15} /> Back
+          </Button>
+        )}
+        {module.key === "potential" && formTab !== "pipeline" && (
+          <Button
+            type="button"
+            variant="secondary"
+            onClick={() =>
+              setFormTab(formTab === "identity" ? "bant" : "pipeline")
+            }
+          >
+            Next: {formTab === "identity" ? "BANT" : "Pipeline"}{" "}
+            <ChevronRight size={15} />
+          </Button>
+        )}
+        {!readOnly && (
+          <Button busy={busy} type="submit">
+            <Check size={16} />{" "}
+            {record ? "Save changes" : `Save ${module.singular}`}
+          </Button>
+        )}
+      </div>
+    </form>
   );
   if (inline) return formEl;
   return (
@@ -2187,7 +2196,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
     post("/api/v1/client-actions", {
       action: "filter.apply",
       module: module.key,
-    }).catch(() => {});
+    }).catch(() => { });
   }
   return (
     <div className="page">
@@ -2905,12 +2914,12 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                     {["potential", "deals", "receivables"].includes(
                       module.key,
                     ) && (
-                      <th className="numeric">
-                        {module.key === "receivables"
-                          ? "Balance Due"
-                          : "Value / Budget"}
-                      </th>
-                    )}
+                        <th className="numeric">
+                          {module.key === "receivables"
+                            ? "Balance Due"
+                            : "Value / Budget"}
+                        </th>
+                      )}
                     {module.key === "leads" && (
                       <>
                         <th>Primary Contact</th>
@@ -3000,7 +3009,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                                 ? ` · ID: ${String(r.data.plantingId)}`
                                 : ""}
                               {r.type === "receivables" &&
-                              (r.data.paymentTerm || r.data.receivableLabel)
+                                (r.data.paymentTerm || r.data.receivableLabel)
                                 ? ` · ${[r.data.paymentTerm, r.data.receivableLabel].filter(Boolean).join(" / ")}`
                                 : ""}
                             </small>
@@ -3012,7 +3021,7 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                         {r.type === "leads" &&
                           canAdmin(user.role) &&
                           (r.data.duplicateReview as any)?.status ===
-                            "pending" && (
+                          "pending" && (
                             <small className="cell-subtext">
                               <Badge
                                 tone="warning"
@@ -3086,27 +3095,27 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                       {["potential", "deals", "receivables"].includes(
                         module.key,
                       ) && (
-                        <td className="numeric money-cell">
-                          {r.type === "receivables" ? (
-                            (() => {
-                              const m = evaluateReceivableMetrics(r);
-                              return (
-                                <>
-                                  <strong>{money(m.kurangBayar)}</strong>
-                                  <small className="cell-subtext">
-                                    Total {money(m.amount)}
-                                    {m.taxAmount > 0
-                                      ? ` · Tax ${money(m.taxAmount)}`
-                                      : ""}
-                                  </small>
-                                </>
-                              );
-                            })()
-                          ) : (
-                            money(r.amount)
-                          )}
-                        </td>
-                      )}
+                          <td className="numeric money-cell">
+                            {r.type === "receivables" ? (
+                              (() => {
+                                const m = evaluateReceivableMetrics(r);
+                                return (
+                                  <>
+                                    <strong>{money(m.kurangBayar)}</strong>
+                                    <small className="cell-subtext">
+                                      Total {money(m.amount)}
+                                      {m.taxAmount > 0
+                                        ? ` · Tax ${money(m.taxAmount)}`
+                                        : ""}
+                                    </small>
+                                  </>
+                                );
+                              })()
+                            ) : (
+                              money(r.amount)
+                            )}
+                          </td>
+                        )}
                       {r.type === "leads" && (
                         <>
                           <td>
@@ -3515,8 +3524,8 @@ export function ModulePage({ module }: { module: ModuleDefinition }) {
                   <span>
                     {r.type === "leads"
                       ? [r.data.contact, r.data.phone || r.data.email]
-                          .filter(Boolean)
-                          .join(" · ") || r.title
+                        .filter(Boolean)
+                        .join(" · ") || r.title
                       : r.title}
                   </span>
                   <small>
@@ -3798,10 +3807,10 @@ export function RecordDrawer({
   onClose: () => void;
 }) {
   const detail = useQuery({
-      queryKey: ["record", id],
-      refetchInterval: 60_000,
-      queryFn: () => api(`/api/v1/record/${id}`),
-    }),
+    queryKey: ["record", id],
+    refetchInterval: 60_000,
+    queryFn: () => api(`/api/v1/record/${id}`),
+  }),
     { user } = useAuth(),
     refresh = useRefresh(),
     toast = useToast(),
@@ -3858,30 +3867,30 @@ export function RecordDrawer({
   function createdDefaults() {
     return r
       ? {
-          title: r.title,
-          company: r.company,
-          ...(creating === "tracking"
-            ? {
-                opportunityId: r.id,
-                nextAction: String(r.data?.nextAction || ""),
-                dueOn: r.due_on ? String(r.due_on).slice(0, 10) : "",
-                ownerId: r.owner_id || "",
-              }
-            : {}),
-          ...(creating === "documents" ? { opportunityId: r.id } : {}),
-          ...(creating === "receivables"
-            ? {
-                dealId: r.id,
-                ...(r.amount ? { amount: String(r.amount) } : {}),
-                ...(r.data?.plantingOn
-                  ? { plantingDate: String(r.data.plantingOn).slice(0, 10) }
-                  : {}),
-              }
-            : {}),
-          ...(["ideation", "bd", "documents"].includes(creating || "")
-            ? { leadId: r.type === "leads" ? r.id : r.lead_id }
-            : {}),
-        }
+        title: r.title,
+        company: r.company,
+        ...(creating === "tracking"
+          ? {
+            opportunityId: r.id,
+            nextAction: String(r.data?.nextAction || ""),
+            dueOn: r.due_on ? String(r.due_on).slice(0, 10) : "",
+            ownerId: r.owner_id || "",
+          }
+          : {}),
+        ...(creating === "documents" ? { opportunityId: r.id } : {}),
+        ...(creating === "receivables"
+          ? {
+            dealId: r.id,
+            ...(r.amount ? { amount: String(r.amount) } : {}),
+            ...(r.data?.plantingOn
+              ? { plantingDate: String(r.data.plantingOn).slice(0, 10) }
+              : {}),
+          }
+          : {}),
+        ...(["ideation", "bd", "documents"].includes(creating || "")
+          ? { leadId: r.type === "leads" ? r.id : r.lead_id }
+          : {}),
+      }
       : {};
   }
   const [quickStage, setQuickStage] = useState(false);
@@ -4144,7 +4153,7 @@ export function RecordDrawer({
                   {writable &&
                     r.type === "receivables" &&
                     evaluateReceivableMetrics(r).agingActionQuality !==
-                      "Done, solved" && (
+                    "Done, solved" && (
                       <Button
                         variant="secondary"
                         busy={busy}
@@ -4211,15 +4220,15 @@ export function RecordDrawer({
                 </fieldset>
                 <div className="detail-tabs">
                   {[
-                    ["edit", writable ? "Edit" : "Details"],
+                    ["edit", "Edit"],
                     ...(r.type === "potential"
                       ? [
-                          ["bant", "BANT"],
-                          ["meetings", "Meetings"],
-                          ["proposals", "Proposals / LoI"],
-                          ["handover", "Handover & Closing"],
-                          ["stages", "Stage History"],
-                        ]
+                        ["bant", "BANT"],
+                        ["meetings", "Meetings"],
+                        ["proposals", "Proposals / LoI"],
+                        ["handover", "Handover & Closing"],
+                        ["stages", "Stage History"],
+                      ]
                       : []),
                     ["timeline", "Activity"],
                     ["files", `Files (${detail.data.files.length})`],
@@ -4312,7 +4321,7 @@ export function RecordDrawer({
                             (r.type === "potential" && r.outcome !== "open") ||
                             r.type === "receivables"
                           }
-                          onClose={() => {}}
+                          onClose={() => { }}
                         />
                       </div>
                     )}
@@ -4722,7 +4731,7 @@ export function RecordDrawer({
                                 <p className="small">
                                   {String(
                                     r.data.initialMeetSummary ||
-                                      "No initial meeting logged.",
+                                    "No initial meeting logged.",
                                   )}
                                 </p>
                                 {Boolean(r.data.initialMeetNotes) && (
@@ -4762,7 +4771,7 @@ export function RecordDrawer({
                                 <p className="small">
                                   {String(
                                     r.data.negoMeetSummary ||
-                                      "No negotiation meeting logged.",
+                                    "No negotiation meeting logged.",
                                   )}
                                 </p>
                                 {Boolean(r.data.negoMeetNotes) && (
@@ -5178,13 +5187,13 @@ export function ActionModal({
 }) {
   const catalog = useCatalog();
   const [values, setValues] = useState<Record<string, string>>({
-      title: `${r.company} / ${getModule(action.target || "potential")?.label}`,
-      amount: r.amount || "",
-      dealOn: today(),
-      receivedOn: today(),
-      scope: String(r.data.needs || ""),
-      outcome: action.initialOutcome || "lost",
-    }),
+    title: `${r.company} / ${getModule(action.target || "potential")?.label}`,
+    amount: r.amount || "",
+    dealOn: today(),
+    receivedOn: today(),
+    scope: String(r.data.needs || ""),
+    outcome: action.initialOutcome || "lost",
+  }),
     [busy, setBusy] = useState(false),
     [error, setError] = useState<unknown>();
   const toast = useToast();
@@ -5370,8 +5379,8 @@ function Checklist({ r, writable }: { r: RecordItem; writable: boolean }) {
     toast = useToast();
   useEffect(() => setItems((r.data.checklist as any[]) || []), [r.version]);
   const required = items.filter(
-      (i) => i.required && i.status !== "not_applicable",
-    ),
+    (i) => i.required && i.status !== "not_applicable",
+  ),
     done = required.filter((i) => i.status === "completed").length;
   async function save() {
     setBusy(true);

@@ -4165,6 +4165,12 @@ main {
 .compact-ms-trigger.is-open {
   box-shadow: 0 0 0 3px rgba(23, 107, 82, 0.12);
 }
+.compact-ms-trigger.is-disabled {
+  background: #f3f6f4;
+  color: var(--muted, #62726b);
+  cursor: not-allowed;
+  opacity: 0.78;
+}
 .compact-ms-chips {
   display: flex;
   flex-wrap: wrap;
