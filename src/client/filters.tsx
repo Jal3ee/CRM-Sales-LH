@@ -150,9 +150,7 @@ export function AdvancedFilters({
               ["leads", "potential", "deals", "tracking"].includes(module)) &&
               list("source", "Lead Source", q.data?.sources || [])}
             {(!module ||
-              ["potential", "tracking", "ideation", "deals"].includes(
-                module,
-              )) &&
+              ["potential", "tracking", "deals"].includes(module)) &&
               list("product", "Product", q.data?.products || [])}
             {select("dateField", "Date Field", [
               { value: "entered", label: "Created / Entered" },

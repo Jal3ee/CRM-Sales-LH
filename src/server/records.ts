@@ -35,8 +35,6 @@ const prefixes: Record<ModuleKey, string> = {
   outbound: "OB",
   potential: "OPP",
   tracking: "ACT",
-  ideation: "IDE",
-  bd: "BD",
   documents: "DOC",
   deals: "DL",
   "deal-admin": "ADM",
@@ -1064,9 +1062,7 @@ export async function promoteRecord(
       canWrite(actor, target);
       const valid =
         (r.type === "outbound" && target === "leads") ||
-        (r.type === "leads" &&
-          ["potential", "ideation", "bd"].includes(target)) ||
-        (["ideation", "bd"].includes(r.type) && target === "potential");
+        (r.type === "leads" && target === "potential");
       if (!valid)
         throw new AppError(
           422,
@@ -1075,8 +1071,6 @@ export async function promoteRecord(
         );
       if (r.type === "outbound" && r.lead_id)
         return recordById(r.lead_id, actor, db);
-      if (["ideation", "bd"].includes(r.type) && r.opportunity_id)
-        return recordById(r.opportunity_id, actor, db);
       const leadId = r.type === "leads" ? r.id : r.lead_id;
       const stages =
         target === "potential"
@@ -1117,11 +1111,6 @@ export async function promoteRecord(
       if (r.type === "outbound")
         await db.query(
           "UPDATE crm_lh.records SET lead_id=$1,version=version+1,updated_at=now() WHERE id=$2",
-          [created.id, r.id],
-        );
-      if (["ideation", "bd"].includes(r.type))
-        await db.query(
-          "UPDATE crm_lh.records SET opportunity_id=$1,version=version+1,updated_at=now() WHERE id=$2",
           [created.id, r.id],
         );
       await event(

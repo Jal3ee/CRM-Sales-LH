@@ -1863,8 +1863,6 @@ export function LogsPage() {
                 "outbound",
                 "potential",
                 "tracking",
-                "ideation",
-                "bd",
                 "documents",
                 "deals",
                 "deal-admin",

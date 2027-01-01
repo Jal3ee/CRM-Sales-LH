@@ -3887,7 +3887,7 @@ export function RecordDrawer({
               : {}),
           }
           : {}),
-        ...(["ideation", "bd", "documents"].includes(creating || "")
+        ...(creating === "documents"
           ? { leadId: r.type === "leads" ? r.id : r.lead_id }
           : {}),
       }
@@ -3993,32 +3993,7 @@ export function RecordDrawer({
                       >
                         Create Potential <ArrowRight size={14} />
                       </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setAction({ type: "promote", target: "ideation" })
-                        }
-                      >
-                        Ideation
-                      </Button>
-                      <Button
-                        variant="secondary"
-                        onClick={() =>
-                          setAction({ type: "promote", target: "bd" })
-                        }
-                      >
-                        BD
-                      </Button>
                     </>
-                  )}
-                  {writable && ["ideation", "bd"].includes(r.type) && (
-                    <Button
-                      onClick={() =>
-                        setAction({ type: "promote", target: "potential" })
-                      }
-                    >
-                      Convert to Potential <ArrowRight size={14} />
-                    </Button>
                   )}
                   {writable &&
                     (r.type === "outbound" ||

@@ -480,8 +480,6 @@ export async function commitImport(
         const prefixes: Record<string, string> = {
           leads: "LD",
           potential: "OPP",
-          ideation: "IDE",
-          bd: "BD",
           documents: "DOC",
           deals: "DL",
           "deal-admin": "ADM",

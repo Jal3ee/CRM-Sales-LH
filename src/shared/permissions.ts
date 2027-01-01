@@ -22,8 +22,6 @@ export type ModuleKey =
   | "outbound"
   | "potential"
   | "tracking"
-  | "ideation"
-  | "bd"
   | "documents"
   | "deals"
   | "deal-admin"
